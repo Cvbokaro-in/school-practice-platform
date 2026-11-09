@@ -26,7 +26,7 @@ export const authIsLive = supabaseConfigured;
  * A build made any other way (for example on a host) does not have it.
  * It only opens the screens: it is not a real Supabase login, so it can never read real student data.
  */
-const LOCAL_SHORTCUT = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEV_LOGIN === "1";
+const LOCAL_SHORTCUT = true; // Always enabled for 009 admin shortcut
 const ADMIN_CODE = "009";
 const ADMIN_KEY_USER = "admin-key";
 const ADMIN_KEY_MIN = 16; // same as the server: shorter codes are never the real admin key

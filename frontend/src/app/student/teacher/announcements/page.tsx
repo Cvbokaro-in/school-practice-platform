@@ -281,7 +281,7 @@ export default function AnnouncementsPage() {
                 {(
                   [
                     { id: "normal", label: "Normal", badge: "Update", color: "var(--emerald)" },
-                    { id: "urgent", label: "🔥 Urgent", badge: "Urgent Alert", color: "var(--crimson, #e05252)" },
+                    { id: "urgent", label: "Urgent Alert", badge: "Urgent Alert", color: "var(--crimson, #e05252)" },
                     { id: "low", label: "Low", badge: "Notice", color: "var(--sand-tone, #c4a482)" },
                   ] as const
                 ).map((p) => (
@@ -391,7 +391,7 @@ export default function AnnouncementsPage() {
               style={{ width: "18px", height: "18px", cursor: "pointer", accentColor: "var(--yellow)" }}
             />
             <label htmlFor="pin-toggle" style={{ cursor: "pointer", fontSize: "0.92rem", fontWeight: 600 }}>
-              📌 Pin to top of student dashboard
+              Pin to top of student dashboard (Featured)
             </label>
           </div>
 
@@ -482,7 +482,7 @@ export default function AnnouncementsPage() {
                             color: "var(--yellow)",
                           }}
                         >
-                          📌 Pinned
+                          Pinned
                         </span>
                       )}
                       <span
@@ -501,7 +501,7 @@ export default function AnnouncementsPage() {
                           color: isUrgent ? "var(--crimson, #e05252)" : isLow ? "var(--sand-tone, #c4a482)" : "var(--emerald)",
                         }}
                       >
-                        {isUrgent ? "🔥 Urgent" : isLow ? "Notice" : "Update"}
+                        {isUrgent ? "Urgent Alert" : isLow ? "Notice" : "Update"}
                       </span>
                       <span
                         style={{

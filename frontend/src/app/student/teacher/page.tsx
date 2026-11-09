@@ -13,6 +13,7 @@ import StarBorder from "@/components/reactbits/StarBorder/StarBorder";
 import { gsap, prefersReducedMotion } from "@/lib/fx";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
 import { loadAllDoubts, type Doubt } from "@/lib/doubts";
+import { loadAllAnnouncements, type Announcement } from "@/lib/announcements";
 import {
   ACTIVITIES,
   CLASSES,
@@ -125,15 +126,24 @@ export default function TeacherHome() {
   const [reqs] = useStored<Item[]>("boardprep.teacher.requests", []);
   const [pulseOpen, setPulseOpen] = useState(false);
   const [liveDoubts, setLiveDoubts] = useState<Doubt[] | null>(null);
+  const [liveAnnouncements, setLiveAnnouncements] = useState<Announcement[] | null>(null);
   const ribbonRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
-    loadAllDoubts().then((list) => {
-      if (!cancelled) setLiveDoubts(list);
-    });
+    const fetchLive = () => {
+      loadAllDoubts().then((list) => {
+        if (!cancelled) setLiveDoubts(list);
+      }).catch(() => {});
+      loadAllAnnouncements().then((list) => {
+        if (!cancelled) setLiveAnnouncements(list);
+      }).catch(() => {});
+    };
+    fetchLive();
+    const interval = setInterval(fetchLive, 6000);
     return () => {
       cancelled = true;
+      clearInterval(interval);
     };
   }, []);
 
@@ -178,6 +188,16 @@ export default function TeacherHome() {
     : DOUBTS.filter((d) => inSel(sel, d.classId)).sort((a, b) => b.days - a.days);
 
   const doubts = filteredDoubts.length;
+  const activeAnnouncementsCount = (liveAnnouncements ?? []).filter((a) => {
+    const isExpired = a.expiresAt ? new Date(a.expiresAt).getTime() < Date.now() : false;
+    if (!a.isActive || isExpired) return false;
+    if (!sel || sel === "all") return true;
+    const targetClasses = a.targetClasses || [];
+    if (targetClasses.includes("all")) return true;
+    if (sel.startsWith("10") && targetClasses.includes("10")) return true;
+    if (sel.startsWith("12") && targetClasses.includes("12")) return true;
+    return false;
+  }).length;
   const ready = (qotd[sel] ?? []).filter((s) => s.question.trim() && s.answer.trim()).length;
   const mock = ACTIVITIES[1];
   const mockDid = classes.reduce((n, c) => n + Math.round((c.students * (mock.did[c.id] ?? 0)) / 100), 0);
@@ -220,7 +240,7 @@ export default function TeacherHome() {
     {
       href: "announcements",
       title: "Announcements",
-      line: `${(notes[sel] ?? []).length} posted`,
+      line: liveAnnouncements === null ? "Checking active..." : `${activeAnnouncementsCount} active posted`,
       icon: "megaphone",
       tone: "sand",
       doodle: "wave",

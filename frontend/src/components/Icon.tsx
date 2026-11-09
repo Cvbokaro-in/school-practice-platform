@@ -21,6 +21,10 @@ const paths = {
   send: (<><path d="M21 4L3 11l7 3 3 7 8-17z" /><path d="M10 14L21 4" /></>),
   users: (<><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="16.5" cy="9.5" r="2.3" /><path d="M15 19a4.5 4.5 0 0 1 5.5-4.3" /></>),
   check: (<path d="M5 12.5l4.5 4.5L19 7.5" />),
+  pin: (<><line x1="12" y1="17" x2="12" y2="22" /><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24z" /></>),
+  clock: (<><circle cx="12" cy="12" r="9" /><polyline points="12 6 12 12 16 14" /></>),
+  calendar: (<><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></>),
+  bell: (<><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" /></>),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;
