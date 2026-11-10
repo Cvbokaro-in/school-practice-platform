@@ -21,21 +21,26 @@ const CODE_LENGTH = 6;
 export const authIsLive = supabaseConfigured;
 
 /*
- * LOCAL ADMIN SHORTCUT. Typing ADMIN_CODE in the email box or in the school registration box signs in as the admin
- * at once. It works under `next dev` and in builds made by start.bat or start.sh, which set NEXT_PUBLIC_DEV_LOGIN=1.
+ * LOCAL DEMO SHORTCUT. Typing DEMO_CODE in the email box or in the school registration box signs in at once as a
+ * demo student on the student portal or a demo teacher on the teacher portal. It works under `next dev` and in
+ * builds made by start.bat, start.sh, student.bat or teacher.bat, which set NEXT_PUBLIC_DEV_LOGIN=1.
  * A build made any other way (for example on a host) does not have it.
  * It only opens the screens: it is not a real Supabase login, so it can never read real student data.
  */
 const LOCAL_SHORTCUT = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_DEV_LOGIN === "1";
-const ADMIN_CODE = "009";
+const DEMO_CODE = "009";
 const ADMIN_KEY_USER = "admin-key";
 const ADMIN_KEY_MIN = 16; // same as the server: shorter codes are never the real admin key
+const DEMO_STUDENT_ID = "demo-student";
+const DEMO_TEACHER_ID = "demo-teacher";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const regNoPattern = /^[A-Za-z0-9][A-Za-z0-9\-/ ]{2,19}$/;
 
 type Result = { ok: true } | { ok: false; error: string };
 export type SignInResult = { ok: true; direct?: boolean } | { ok: false; error: string; field?: "email" | "regNo" };
+/** Which sign-in screen started this flow. Both roles use the same Supabase auth, but they land on separate dashboards. */
+export type LoginPortal = "student" | "teacher";
 
 function withTimeout<T>(promise: PromiseLike<T>, ms: number): Promise<T | null> {
   return new Promise((resolve) => {
@@ -73,7 +78,7 @@ function validate(rawEmail: string, rawRegNo: string): { ok: true; email: string
   return { ok: true, email, regNo };
 }
 
-type Pending = { email: string; regNo: string; sentAt: number; sends: number };
+type Pending = { email: string; regNo: string; sentAt: number; sends: number; portal: LoginPortal };
 
 function readPending(): Pending | null {
   try {
@@ -92,17 +97,30 @@ function writePending(p: Pending) {
   }
 }
 
+/** The demo session behind DEMO_CODE. Students and teachers land in their own portal. */
+function demoSession(portal: LoginPortal): AppSession {
+  return portal === "teacher"
+    ? {
+        userId: DEMO_TEACHER_ID,
+        role: "teacher",
+        displayName: "Ms. Sharma",
+        email: "teacher@boardprep.local",
+        subject: "Mathematics",
+      }
+    : {
+        userId: DEMO_STUDENT_ID,
+        role: "student",
+        displayName: "Aarav Sharma",
+        email: "student@boardprep.local",
+        regNo: DEMO_CODE,
+        section: "A",
+      };
+}
+
 // ---------------------------------------------------------------- step 1: ask for a code
-export async function requestOtp(rawEmail: string, rawRegNo: string): Promise<SignInResult> {
-  if (LOCAL_SHORTCUT && (rawEmail.trim() === ADMIN_CODE || rawRegNo.trim() === ADMIN_CODE)) {
-    const saved = saveSession({
-      userId: "admin",
-      role: "student",
-      displayName: "Admin",
-      email: "admin@boardprep.local",
-      section: "A",
-      admin: true,
-    });
+export async function requestOtp(rawEmail: string, rawRegNo: string, portal: LoginPortal = "student"): Promise<SignInResult> {
+  if (LOCAL_SHORTCUT && (rawEmail.trim() === DEMO_CODE || rawRegNo.trim() === DEMO_CODE)) {
+    const saved = saveSession(demoSession(portal));
     return saved.ok ? { ok: true, direct: true } : saved;
   }
   // A long secret typed in the email box is the admin key. The server checks it (see backend/src/config/adminKey.ts).
@@ -111,7 +129,7 @@ export async function requestOtp(rawEmail: string, rawRegNo: string): Promise<Si
   const checked = validate(rawEmail, rawRegNo);
   if (!checked.ok) return checked;
   if (!authIsLive) return { ok: false, error: "BoardPrep is not connected to its database. Please tell the person who manages it." };
-  return requestLive(checked.email, checked.regNo);
+  return requestLive(checked.email, checked.regNo, portal);
 }
 
 async function adminKeySignIn(key: string): Promise<SignInResult> {
@@ -133,7 +151,7 @@ async function adminKeySignIn(key: string): Promise<SignInResult> {
   return saved.ok ? { ok: true, direct: true } : saved;
 }
 
-async function requestLive(email: string, regNo: string): Promise<SignInResult> {
+async function requestLive(email: string, regNo: string, portal: LoginPortal): Promise<SignInResult> {
   const now = Date.now();
   const before = readPending();
   const same = before?.email === email ? before : null;
@@ -167,7 +185,7 @@ async function requestLive(email: string, regNo: string): Promise<SignInResult> 
   if (sent.error) {
     return { ok: false, error: sent.error.status === 429 ? "Too many codes requested. Wait a few minutes and try again." : "We could not send the code. Try again in a moment." };
   }
-  writePending({ email, regNo, sentAt: now, sends: (same?.sends ?? 0) + 1 });
+  writePending({ email, regNo, sentAt: now, sends: (same?.sends ?? 0) + 1, portal });
   return { ok: true };
 }
 
@@ -178,6 +196,7 @@ export function getChallenge() {
   return {
     email: p.email,
     regNo: p.regNo,
+    portal: p.portal ?? "student",
     codeLength: CODE_LENGTH,
     resendInSeconds: Math.max(0, Math.ceil((p.sentAt + RESEND_COOLDOWN_MS - Date.now()) / 1000)),
   };
@@ -315,10 +334,10 @@ export async function refreshSession(): Promise<AppSession | null> {
     }
     return s;
   }
-  // The local admin shortcut is not a Supabase login, so Supabase cannot vouch for it.
+  // The local shortcuts are not Supabase logins, so Supabase cannot vouch for them.
   const local = getSession();
-  if (LOCAL_SHORTCUT && local && local.userId === "admin") {
-    return local.section ? local : { ...local, section: "A" };
+  if (LOCAL_SHORTCUT && local && (local.userId === "admin" || local.userId === DEMO_STUDENT_ID || local.userId === DEMO_TEACHER_ID)) {
+    return local;
   }
   const cached = getSession();
   const authRes = await withTimeout(supabase().auth.getSession(), 3000);

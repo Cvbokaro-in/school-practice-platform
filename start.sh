@@ -42,7 +42,7 @@ if [ ! -d node_modules ]; then
   npm install
 fi
 
-# 4. Local admin shortcut (009 in the email box). Only on your own computer.
+# 4. Local demo shortcut (009 in the email box). Only on your own computer.
 export NEXT_PUBLIC_DEV_LOGIN=1
 
 # 5. Build both parts, unless "dev"
@@ -79,7 +79,7 @@ API_PID=$!
 trap 'kill $API_PID 2>/dev/null' EXIT
 
 echo "Starting BoardPrep at http://localhost:$PORT . Press Ctrl+C to stop."
-echo "Sign in with your school email. Tip: type 009 in the email box for the local admin screens."
+echo "Sign in with your school email. Tip: type 009 in the email box for a demo sign-in (student.bat or teacher.bat opens each portal)."
 cd frontend
 if [ "$1" = "dev" ]; then
   npm run dev -- -p "$PORT"

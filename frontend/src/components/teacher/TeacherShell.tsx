@@ -11,7 +11,7 @@ import StatOrb from "@/components/StatOrb";
 import SplitText from "@/components/reactbits/SplitText/SplitText";
 import TextType from "@/components/reactbits/TextType/TextType";
 import { useDashboardIntro } from "@/components/useDashboardIntro";
-import { CLASSES, ClassChoiceProvider, SUBJECT, inSel, scopeText, useStored } from "@/components/teacher/teacher";
+import { CLASSES, ClassChoiceProvider, DOUBTS, SUBJECT, inSel, scopeText, useStored } from "@/components/teacher/teacher";
 
 /* Shared frame for every teacher page (/teacher routes),
     with cheerful student-dashboard header, StatOrbs, and centered class chips. */
@@ -29,14 +29,6 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
 
   const teacherHubHref = "/teacher/dashboard";
 
-  if (session.role !== "teacher" && !session.admin) {
-    return (
-      <div className="tch">
-        <p className="notice">The teacher dashboard is a preview and is open to teachers and admins only for now.</p>
-      </div>
-    );
-  }
-
   const teacherSubject = session.subject || SUBJECT;
   const chosen = CLASSES.filter((c) => inSel(sel, c.id));
   const totalStudents = chosen.reduce((n, c) => n + c.students, 0);
@@ -44,26 +36,11 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   const activePct = Math.round((totalActive / Math.max(totalStudents, 1)) * 100);
   const avgScore = Math.round(chosen.reduce((n, c) => n + c.avg * c.students, 0) / Math.max(totalStudents, 1));
   const allCount = CLASSES.reduce((n, c) => n + c.students, 0);
+  const openDoubts = DOUBTS.filter((d) => inSel(sel, d.classId));
 
   return (
     <ClassChoiceProvider value={{ sel, setSel }}>
       <div className="stack sd tch" ref={rootRef}>
-        <div 
-          className="tch-banner-note" 
-          role="status" 
-          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-            <span className="tch-banner-dot" aria-hidden="true" />
-            <span>
-              <strong>Teacher Dashboard</strong> · Active session for {session.displayName}
-            </span>
-          </div>
-          <Link href="/student/dashboard" className="tch-switch-btn" style={{ fontSize: "0.82rem", color: "var(--ink-muted)", textDecoration: "underline" }}>
-            Switch to Student View →
-          </Link>
-        </div>
-
         {!home && (
           <div className="tch-back-wrap">
             <Link href={teacherHubHref} className="tch-back">
@@ -97,22 +74,36 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
             />
           </div>
 
-          <div className="stats tch-orbs" aria-label="Classroom pulse">
-            <StatOrb
-              tone="streak"
-              value={activePct}
-              tip={`${activePct}% active this week (${totalActive} of ${totalStudents} students in ${scopeText(sel)}).`}
-            >
-              <Icon name="flame" size={18} />
-            </StatOrb>
-            <StatOrb
-              tone="xp"
-              value={avgScore}
-              tip={`${avgScore}% class average score across ${scopeText(sel)}.`}
-            >
-              <span className="orb-xp-l">AVG %</span>
-            </StatOrb>
-          </div>
+          {home ? (
+            <div className="tch-head-actions">
+              <Link href="/teacher/mock" className="tch-quick tch-quick-primary">
+                <Icon name="upload" size={16} />
+                New mock test
+              </Link>
+              <Link href="/teacher/doubts" className="tch-quick">
+                <Icon name="doubt" size={16} />
+                Answer doubts
+                {openDoubts.length > 0 && <span className="tch-quick-count">{openDoubts.length}</span>}
+              </Link>
+            </div>
+          ) : (
+            <div className="stats tch-orbs" aria-label="Classroom pulse">
+              <StatOrb
+                tone="streak"
+                value={activePct}
+                tip={`${activePct}% active this week (${totalActive} of ${totalStudents} students in ${scopeText(sel)}).`}
+              >
+                <Icon name="flame" size={18} />
+              </StatOrb>
+              <StatOrb
+                tone="xp"
+                value={avgScore}
+                tip={`${avgScore}% class average score across ${scopeText(sel)}.`}
+              >
+                <span className="orb-xp-l">AVG %</span>
+              </StatOrb>
+            </div>
+          )}
         </header>
 
         {!isUpload && (

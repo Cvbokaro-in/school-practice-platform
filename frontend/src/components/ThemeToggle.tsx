@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import SquishSwitch from "@/components/reactbits/SquishSwitch/SquishSwitch";
 
-const KEY = "boardprep.theme";
-
-/* Dark is the default. The choice is remembered in this browser. ReactBits Squish Switch. */
+/* Dark is the default. The choice is saved in a cookie so the server paints the right theme. ReactBits Squish Switch. */
 export default function ThemeToggle() {
   const [light, setLight] = useState(false);
 
@@ -15,9 +13,10 @@ export default function ThemeToggle() {
 
   function change(next: boolean) {
     setLight(next);
-    document.documentElement.dataset.theme = next ? "light" : "dark";
+    const theme = next ? "light" : "dark";
+    document.documentElement.dataset.theme = theme;
     try {
-      localStorage.setItem(KEY, next ? "light" : "dark");
+      document.cookie = `boardprep.theme=${theme}; path=/; max-age=31536000; samesite=lax`;
     } catch {
       /* the choice just is not remembered */
     }

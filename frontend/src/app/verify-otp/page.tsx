@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getChallenge, getSession, requestOtp, verifyOtp } from "@/lib/auth";
+import { getChallenge, getSession, requestOtp, signOut, verifyOtp, type LoginPortal } from "@/lib/auth";
 import AuthShell from "@/components/AuthShell";
 
 export default function VerifyOtpPage() {
@@ -12,6 +12,7 @@ export default function VerifyOtpPage() {
   const [ready, setReady] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [wrongPortal, setWrongPortal] = useState<LoginPortal | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -41,20 +42,31 @@ export default function VerifyOtpPage() {
       setError(result.error);
       return;
     }
+    if (!info) return;
     const session = getSession();
-    router.replace(`/${session?.role ?? "student"}/dashboard`);
+    if (session && !session.admin) {
+      const actual: LoginPortal = session.role === "teacher" ? "teacher" : "student";
+      if (actual !== info.portal) {
+        // The code was valid, but this account belongs to the other portal.
+        signOut();
+        setWrongPortal(actual);
+        return;
+      }
+    }
+    router.replace(session?.role === "teacher" ? "/teacher/dashboard" : "/student/dashboard");
   }
 
   async function resend() {
     if (!info || busy) return;
     setBusy(true);
-    const result = await requestOtp(info.email, info.regNo);
+    const result = await requestOtp(info.email, info.regNo, info.portal);
     setBusy(false);
     if (!result.ok) {
       setError(result.error);
       return;
     }
     setError("");
+    setWrongPortal(null);
     setCode("");
     setInfo(getChallenge());
   }
@@ -70,7 +82,12 @@ export default function VerifyOtpPage() {
   const len = info.codeLength;
 
   return (
-    <AuthShell title="Enter your code" onSubmit={submit}>
+    <AuthShell
+      title="Enter your code"
+      eyebrow={`${info.portal === "teacher" ? "Teacher" : "Student"} portal`}
+      tone={info.portal}
+      onSubmit={submit}
+    >
       <p>
         We sent a {len}-digit code to <strong>{info.email}</strong>. It works for 5 minutes.
       </p>
@@ -78,6 +95,16 @@ export default function VerifyOtpPage() {
       <p className="auth-note" style={{ marginTop: 0, marginBottom: "1rem" }}>
         Check your inbox, and your spam folder if it is not there.
       </p>
+
+      {wrongPortal && (
+        <p className="auth-note" role="alert" style={{ marginTop: 0 }}>
+          This is a {wrongPortal} account.{" "}
+          <Link href={`/${wrongPortal}/login`}>
+            <strong>Go to the {wrongPortal} sign-in</strong>
+          </Link>
+          .
+        </p>
+      )}
 
       <label className="field">
         <span className="sr-only">{len}-digit code</span>
@@ -108,7 +135,7 @@ export default function VerifyOtpPage() {
       </button>
 
       <div className="auth-row">
-        <Link href="/login">Use a different email</Link>
+        <Link href={`/${info.portal}/login`}>Use a different email</Link>
         <button type="button" className="auth-link" onClick={resend} disabled={info.resendInSeconds > 0 || busy}>
           {info.resendInSeconds > 0 ? `Resend in ${info.resendInSeconds}s` : "Resend code"}
         </button>

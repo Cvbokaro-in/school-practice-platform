@@ -34,7 +34,13 @@ export default function FxLayer() {
     // #2 section headings slide in as they scroll into view
     stops.push(
       onAppear(".sd h2, .tch h2, .pf-title", (el) => {
-        gsap.from(el, { x: -28, opacity: 0, duration: 0.6, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 92%", once: true } });
+        // Explicit end values: a `from` tween reads the element's current state as its target,
+        // so the dev double-mount would capture the already-hidden state and leave headings invisible.
+        gsap.fromTo(
+          el,
+          { x: -28, opacity: 0 },
+          { x: 0, opacity: 1, duration: 0.6, ease: "power3.out", scrollTrigger: { trigger: el, start: "top 92%", once: true } },
+        );
       }),
     );
 

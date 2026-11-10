@@ -110,6 +110,8 @@ echo.
 echo ==============================================================
 echo  BoardPrep starting at: http://localhost:!PORT!
 echo  Backend API running at: http://localhost:4000
+echo  Demo sign in: type 009 in the email box, then press Send code.
+echo  Separate portals: run student.bat or teacher.bat.
 echo  Press Ctrl+C in this window to stop the frontend.
 echo ==============================================================
 echo.

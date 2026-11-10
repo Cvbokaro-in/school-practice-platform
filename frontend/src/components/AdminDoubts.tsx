@@ -19,7 +19,7 @@ type Row = {
 };
 
 /* Admin screen: student doubts, open ones first, with controls to answer/resolve and discard.
-   Works with the admin key (cookie), 009 admin account, or admin profile. */
+   Works with the admin key (cookie) or an admin profile. */
 export default function AdminDoubts() {
   const session = useSession();
   const [rows, setRows] = useState<Row[] | null>(null);

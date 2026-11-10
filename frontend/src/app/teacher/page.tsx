@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import Icon, { type IconName } from "@/components/Icon";
-import CardDoodle, { type DoodleName } from "@/components/CardDoodle";
-import OfferFrame from "@/components/OfferFrame";
-import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
+import CardDoodle from "@/components/CardDoodle";
+import "@/styles/teacher-dashboard.css";
 import {
   ACTIVITIES,
   CLASSES,
@@ -19,254 +17,484 @@ import {
 
 type Tone = "emerald" | "blue" | "sand" | "copper";
 
+type Tool = {
+  href: string;
+  title: string;
+  note: string;
+  icon: IconName;
+  tone: Tone;
+  badge?: string;
+};
+
+const createTools: Tool[] = [
+  {
+    href: "/teacher/mock",
+    title: "Mock tests",
+    note: "Publish a timed MCQ paper",
+    icon: "mock",
+    tone: "blue",
+  },
+  {
+    href: "/teacher/revision",
+    title: "Revision sheets",
+    note: "Attach PDFs and videos",
+    icon: "revision",
+    tone: "sand",
+  },
+  {
+    href: "/teacher/qotd",
+    title: "Question of the day",
+    note: "Schedule five days ahead",
+    icon: "questions",
+    tone: "emerald",
+  },
+  {
+    href: "/teacher/announcements",
+    title: "Announcements",
+    note: "Post reminders to classes",
+    icon: "megaphone",
+    tone: "copper",
+  },
+];
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+const barTone = (pct: number) => (pct >= 65 ? "" : pct >= 50 ? "blue" : "copper");
+
+function ToolPanel({
+  id,
+  title,
+  note,
+  icon,
+  tools,
+}: {
+  id: string;
+  title: string;
+  note: string;
+  icon: IconName;
+  tools: Tool[];
+}) {
+  return (
+    <section className="card tch-tool-panel" aria-labelledby={id}>
+      <div className="tch-panel-head">
+        <div className="tch-panel-title">
+          <span className="tch-panel-ico">
+            <Icon name={icon} size={18} />
+          </span>
+          <div>
+            <h3 id={id}>{title}</h3>
+            <p>{note}</p>
+          </div>
+        </div>
+      </div>
+      <ul className="tch-tool-list">
+        {tools.map((t) => (
+          <li key={t.href}>
+            <Link href={t.href} className="tch-tool-row">
+              <span className={`tch-tool-ico a-${t.tone}`}>
+                <Icon name={t.icon} size={18} />
+              </span>
+              <span className="tch-tool-body">
+                <strong>{t.title}</strong>
+                <small>{t.note}</small>
+              </span>
+              {t.badge && <span className="tch-tool-badge">{t.badge}</span>}
+              <span className="tch-tool-go" aria-hidden="true">
+                <Icon name="chevron" size={16} />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function TeacherHomePage() {
-  const { sel } = useClassChoice();
-  const pathname = usePathname() ?? "";
-  const basePrefix = "/teacher";
+  const { sel, setSel } = useClassChoice();
+  const base = "/teacher";
 
   const chosen = CLASSES.filter((c) => inSel(sel, c.id));
   const totalStudents = chosen.reduce((n, c) => n + c.students, 0);
   const totalActive = chosen.reduce((n, c) => n + c.active, 0);
+  const activePct = Math.round((totalActive / Math.max(totalStudents, 1)) * 100);
   const avgScore = Math.round(
     chosen.reduce((n, c) => n + c.avg * c.students, 0) / Math.max(totalStudents, 1)
   );
-  const openDoubts = DOUBTS.filter((d) => inSel(sel, d.classId));
-  const weakTopics = WEAK.filter((w) => inSel(sel, w.classId));
 
-  const tools: {
-    href: string;
-    title: string;
-    note: string;
+  const openDoubts = DOUBTS.filter((d) => inSel(sel, d.classId)).sort((a, b) => b.days - a.days);
+  const weakTopics = WEAK.filter((w) => inSel(sel, w.classId)).sort((a, b) => b.students - a.students);
+  const oldestDoubt = openDoubts[0]?.days ?? 0;
+
+  const focusClass = [...chosen].sort((a, b) => a.avg - b.avg)[0];
+  const focusChapter = focusClass
+    ? WEAK.filter((w) => w.classId === focusClass.id).sort((a, b) => b.students - a.students)[0]
+    : undefined;
+
+  const reviewTools: Tool[] = [
+    {
+      href: `${base}/doubts`,
+      title: "Student doubts",
+      note: "Answer open questions",
+      icon: "doubt",
+      tone: "copper",
+      badge: openDoubts.length ? `${openDoubts.length} open` : undefined,
+    },
+    {
+      href: `${base}/reports`,
+      title: "Class reports",
+      note: "Completion and weak chapters",
+      icon: "results",
+      tone: "blue",
+    },
+    {
+      href: `${base}/praise`,
+      title: "Send praise",
+      note: "One-tap encouragement",
+      icon: "sparkle",
+      tone: "emerald",
+    },
+    {
+      href: `${base}/requests`,
+      title: "Content requests",
+      note: "Ask admin for books or papers",
+      icon: "book",
+      tone: "sand",
+    },
+  ];
+
+  const kpis: {
+    key: string;
     icon: IconName;
-    tone: Tone;
-    doodle: DoodleName;
-    badge?: string;
+    label: string;
+    value: string;
+    note: string;
+    tone: string;
+    meter: number | null;
   }[] = [
     {
-      href: `${basePrefix}/mock`,
-      title: "Upload Mock Tests",
-      note: "Publish timed MCQ and AI-evaluated mock papers for Class 10 or 12",
-      icon: "upload",
-      tone: "blue",
-      doodle: "clip",
-      badge: "Mocks",
+      key: "students",
+      icon: "users",
+      label: "Students",
+      value: String(totalStudents),
+      note: `${chosen.length} ${chosen.length === 1 ? "class" : "classes"}`,
+      tone: "",
+      meter: null,
     },
     {
-      href: `${basePrefix}/revision`,
-      title: "Upload Revision Sheets",
-      note: "Add chapter revision PDFs to Supabase bucket & attach videos",
-      icon: "revision",
-      tone: "sand",
-      doodle: "book",
-      badge: "PDFs",
+      key: "active",
+      icon: "flame",
+      label: "Active this week",
+      value: String(totalActive),
+      note: `${activePct}% practising`,
+      tone: "active",
+      meter: activePct,
     },
     {
-      href: `${basePrefix}/doubts`,
-      title: "Student Doubts",
-      note: `${openDoubts.length} open doubts waiting for your answer`,
-      icon: "doubt",
-      tone: "blue",
-      doodle: "pencil",
-    },
-    {
-      href: `${basePrefix}/announcements`,
-      title: "Announcements",
-      note: "Post exam reminders and study tips for your classes",
-      icon: "megaphone",
-      tone: "emerald",
-      doodle: "wave",
-    },
-    {
-      href: `${basePrefix}/reports`,
-      title: "Class Reports",
-      note: "See activity completion and chapters needing revision",
+      key: "average",
       icon: "results",
-      tone: "copper",
-      doodle: "chart",
+      label: "Class average",
+      value: `${avgScore}%`,
+      note: "Recent mock tests",
+      tone: "average",
+      meter: avgScore,
     },
     {
-      href: `${basePrefix}/qotd`,
-      title: "Question of the Day",
-      note: "Schedule daily practice questions 5 days ahead",
-      icon: "questions",
-      tone: "emerald",
-      doodle: "bulb",
-    },
-    {
-      href: `${basePrefix}/praise`,
-      title: "Send Praise",
-      note: "One-tap encouragement messages for students",
-      icon: "sparkle",
-      tone: "sand",
-      doodle: "atom",
-    },
-    {
-      href: `${basePrefix}/requests`,
-      title: "Content Requests",
-      note: "Request books or board papers from the admin",
-      icon: "book",
-      tone: "copper",
-      doodle: "clip",
+      key: "doubts",
+      icon: "doubt",
+      label: "Open doubts",
+      value: String(openDoubts.length),
+      note: openDoubts.length ? "Waiting on you" : "All caught up",
+      tone: "doubts",
+      meter: null,
     },
   ];
 
   return (
-    <div className="tch-content">
-      {/* Quick Stats */}
-      <section className="tch-sec" aria-label="Class summary">
-        <div className="tch-stats">
-          <div className="card tinted a-emerald has-doodle tch-stat">
-            <CardDoodle name="atom" />
-            <span className="tch-stat-ico">
-              <Icon name="users" size={20} />
-            </span>
-            <span className="tch-stat-num">{totalStudents}</span>
-            <span className="tch-stat-label">Students</span>
-            <span className="tch-stat-sub">In {scopeText(sel)}</span>
+    <div className="tch-content tch-home">
+      <section className="tch-pulse has-doodle" aria-labelledby="tch-pulse-heading">
+        <CardDoodle name="chart" />
+        <div className="tch-pulse-head">
+          <div>
+            <p className="label">This week</p>
+            <h2 id="tch-pulse-heading">Classroom pulse</h2>
           </div>
-
-          <div className="card tinted a-sand has-doodle tch-stat">
-            <CardDoodle name="bulb" />
-            <span className="tch-stat-ico">
-              <Icon name="flame" size={20} />
-            </span>
-            <span className="tch-stat-num">{totalActive}</span>
-            <span className="tch-stat-label">Active This Week</span>
-            <span className="tch-stat-sub">Practising regularly</span>
-          </div>
-
-          <div className="card tinted a-blue has-doodle tch-stat">
-            <CardDoodle name="chart" />
-            <span className="tch-stat-ico">
-              <Icon name="results" size={20} />
-            </span>
-            <span className="tch-stat-num">{avgScore}%</span>
-            <span className="tch-stat-label">Class Average</span>
-            <span className="tch-stat-sub">Across recent mocks</span>
-          </div>
-
-          <div className="card tinted a-copper has-doodle tch-stat">
-            <CardDoodle name="pencil" />
-            <span className="tch-stat-ico">
-              <Icon name="doubt" size={20} />
-            </span>
-            <span className="tch-stat-num">{openDoubts.length}</span>
-            <span className="tch-stat-label">Open Doubts</span>
-            <span className="tch-stat-sub">Need teacher review</span>
-          </div>
-        </div>
-      </section>
-
-      {/* Teacher Tools Grid */}
-      <section className="tch-sec" aria-labelledby="tch-tools-heading">
-        <div className="tch-sec-head">
-          <h2 id="tch-tools-heading">Classroom Tools</h2>
-          <p>
-            Upload revision sheet PDFs to Supabase (<code>REVISION_SHEETS</code>), publish mock tests, and guide{" "}
-            {scopeText(sel)}.
-          </p>
+          <span className="tch-pulse-badge">
+            {chosen.length} {chosen.length === 1 ? "class" : "classes"} · {totalStudents} students
+          </span>
         </div>
 
-        <div className="tch-offers">
-          {tools.map((t) => (
-            <OfferFrame key={t.href}>
-              <GlareHover
-                className="rb-box"
-                width="100%"
-                height="100%"
-                background="transparent"
-                borderColor="transparent"
-                borderRadius="14px"
-                glareColor="#f6e7d6"
-                glareOpacity={0.2}
-              >
-                <Link
-                  href={t.href}
-                  className={`offer tinted a-${t.tone} has-doodle tch-offer`}
-                  style={{ width: "100%", height: "100%" }}
-                >
-                  <CardDoodle name={t.doodle} />
-                  <span className="tch-offer-ico">
-                    <Icon name={t.icon} size={22} />
-                  </span>
-                  <div className="tch-offer-body">
-                    <div className="tch-offer-title">
-                      {t.badge && (
-                        <span className="tch-new">
-                          <span className="tch-new-dot" />
-                          {t.badge}
-                        </span>
-                      )}
-                      <span className="tch-offer-title-text">{t.title}</span>
-                    </div>
-                    <small>{t.note}</small>
-                  </div>
-                  <span className="tch-card-go">
-                    Open <Icon name="chevron" size={14} />
-                  </span>
-                </Link>
-              </GlareHover>
-            </OfferFrame>
+        <div className="tch-kpis">
+          {kpis.map((k) => (
+            <div className={`tch-kpi${k.tone ? ` tch-kpi-${k.tone}` : ""}`} key={k.key}>
+              <span className="tch-kpi-label">
+                <span className="tch-kpi-ico">
+                  <Icon name={k.icon} size={15} />
+                </span>
+                {k.label}
+              </span>
+              <strong className="tch-kpi-num">{k.value}</strong>
+              <span className="tch-kpi-note">{k.note}</span>
+              {k.meter !== null && (
+                <span className="tch-kpi-meter" aria-hidden="true">
+                  <i style={{ width: `${k.meter}%` }} />
+                </span>
+              )}
+            </div>
           ))}
         </div>
+
+        {focusClass && (
+          <p className="tch-pulse-focus">
+            <Icon name="target" size={16} />
+            <span>
+              <strong>Class {focusClass.name}</strong> is trailing at {focusClass.avg}% average
+              {focusChapter ? ` with ${focusChapter.chapter} the biggest gap` : ""}.
+            </span>
+            <Link href={`${base}/revision`}>
+              Share a sheet <Icon name="chevron" size={13} />
+            </Link>
+          </p>
+        )}
       </section>
 
-      {/* Bottom Insights Grid */}
-      <div className="grid2 tch-grid">
-        <section className="card tinted a-blue has-doodle tch-panel">
-          <CardDoodle name="atom" />
-          <div className="tch-card-head">
-            <p className="label" style={{ margin: 0 }}>
-              Recent Activity Completion
-            </p>
-            <Link href={`${basePrefix}/reports`} className="tch-mini-link">
-              Full Report →
+      <div className="tch-home-grid">
+        <section className="card tch-panelcard" aria-labelledby="tch-doubts-heading">
+          <div className="tch-panel-head">
+            <div className="tch-panel-title">
+              <span className="tch-panel-ico tone-copper">
+                <Icon name="doubt" size={18} />
+              </span>
+              <div>
+                <h2 id="tch-doubts-heading">Waiting on you</h2>
+                <p>
+                  {openDoubts.length
+                    ? `${openDoubts.length} open ${openDoubts.length === 1 ? "doubt" : "doubts"} · oldest ${
+                        oldestDoubt === 0
+                          ? "today"
+                          : `${oldestDoubt} ${oldestDoubt === 1 ? "day" : "days"} ago`
+                      }`
+                    : `No open doubts in ${scopeText(sel)}`}
+                </p>
+              </div>
+            </div>
+            <Link href={`${base}/doubts`} className="tch-mini-link">
+              Open inbox
             </Link>
           </div>
-          <ul className="sd-topics">
+
+          {openDoubts.length ? (
+            <ul className="tch-doubt-list">
+              {openDoubts.slice(0, 3).map((d) => (
+                <li key={d.id}>
+                  <Link href={`${base}/doubts`} className="tch-doubt">
+                    <span className="tch-avatar" aria-hidden="true">
+                      {initials(d.student)}
+                    </span>
+                    <span className="tch-doubt-body">
+                      <span className="tch-doubt-top">
+                        <strong>{d.student}</strong>
+                        <span className="tch-class">Class {className(d.classId)}</span>
+                        <span className="tch-doubt-age">
+                          {d.days === 0 ? "Today" : `${d.days}d`}
+                        </span>
+                      </span>
+                      <span className="tch-doubt-text">{d.text}</span>
+                    </span>
+                    <span className="tch-doubt-go" aria-hidden="true">
+                      <Icon name="chevron" size={16} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="tch-empty">
+              <Icon name="check" size={16} /> Every doubt is answered. Nice work.
+            </p>
+          )}
+        </section>
+
+        <section className="card tch-panelcard" aria-labelledby="tch-weak-heading">
+          <div className="tch-panel-head">
+            <div className="tch-panel-title">
+              <span className="tch-panel-ico tone-copper">
+                <Icon name="target" size={18} />
+              </span>
+              <div>
+                <h2 id="tch-weak-heading">Chapters to revisit</h2>
+                <p>
+                  {weakTopics.length
+                    ? `${weakTopics.length} flagged across ${scopeText(sel)}`
+                    : `Nothing flagged in ${scopeText(sel)}`}
+                </p>
+              </div>
+            </div>
+            <Link href={`${base}/revision`} className="tch-mini-link">
+              Upload sheet
+            </Link>
+          </div>
+
+          {weakTopics.length ? (
+            <ul className="tch-weak-list">
+              {weakTopics.slice(0, 4).map((w, i) => {
+                const size = CLASSES.find((c) => c.id === w.classId)?.students ?? 1;
+                const pct = Math.round((w.students / Math.max(size, 1)) * 100);
+                return (
+                  <li key={`${w.classId}-${w.chapter}`}>
+                    <Link href={`${base}/revision`} className="tch-weak">
+                      <span className="tch-weak-rank">{i + 1}</span>
+                      <span className="tch-weak-body">
+                        <span className="tch-weak-top">
+                          <strong>{w.chapter}</strong>
+                          <span className="tch-class">Class {className(w.classId)}</span>
+                        </span>
+                        <span className="tch-weak-bar" aria-hidden="true">
+                          <i style={{ width: `${pct}%` }} />
+                        </span>
+                      </span>
+                      <span className="tch-weak-count">
+                        {w.students}
+                        <small>students</small>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="tch-empty">
+              <Icon name="check" size={16} /> No weak chapters. Keep the momentum going.
+            </p>
+          )}
+        </section>
+      </div>
+
+      <section aria-labelledby="tch-tools-heading">
+        <div className="tch-home-head">
+          <div>
+            <h2 id="tch-tools-heading">Teacher toolkit</h2>
+            <p>Set practice, answer doubts, and keep every class moving.</p>
+          </div>
+          <span className="tch-scope-pill">
+            <Icon name="users" size={14} />
+            {scopeText(sel)}
+          </span>
+        </div>
+
+        <div className="tch-tools-grid">
+          <ToolPanel
+            id="tch-create-heading"
+            title="Create and assign"
+            note="Fresh practice for the week"
+            icon="upload"
+            tools={createTools}
+          />
+          <ToolPanel
+            id="tch-review-heading"
+            title="Guide and review"
+            note="Keep an eye on every student"
+            icon="check"
+            tools={reviewTools}
+          />
+        </div>
+      </section>
+
+      <div className="tch-engage-grid">
+        <section className="card tch-panelcard" aria-labelledby="tch-activity-heading">
+          <div className="tch-panel-head">
+            <div className="tch-panel-title">
+              <span className="tch-panel-ico">
+                <Icon name="results" size={18} />
+              </span>
+              <div>
+                <h2 id="tch-activity-heading">Activity completion</h2>
+                <p>How much of the set practice landed</p>
+              </div>
+            </div>
+            <Link href={`${base}/reports`} className="tch-mini-link">
+              Full report
+            </Link>
+          </div>
+
+          <ul className="tch-activity-list">
             {ACTIVITIES.map((a) => {
-              const pct = Math.round(
-                chosen.reduce((acc, c) => acc + (a.did[c.id] ?? 0) * c.students, 0) /
-                  Math.max(totalStudents, 1)
+              const did = chosen.reduce(
+                (n, c) => n + Math.round((c.students * (a.did[c.id] ?? 0)) / 100),
+                0
               );
+              const pct = Math.round((did / Math.max(totalStudents, 1)) * 100);
               return (
                 <li key={a.name}>
-                  <div className="sd-topic-head">
-                    <span className="sd-topic-name">{a.name}</span>
-                    <strong className="sd-topic-val">{pct}%</strong>
+                  <div className="tch-activity-top">
+                    <strong>{a.name}</strong>
+                    <span className="tch-activity-val">{pct}%</span>
                   </div>
-                  <div className="bar">
+                  <div
+                    className={`bar ${barTone(pct)}`}
+                    role="img"
+                    aria-label={`${a.name}: ${pct} percent, ${did} of ${totalStudents} students`}
+                  >
                     <div style={{ width: `${pct}%` }} />
                   </div>
+                  <span className="tch-activity-note">
+                    {did} of {totalStudents} students
+                  </span>
                 </li>
               );
             })}
           </ul>
         </section>
 
-        <section className="card tinted a-copper has-doodle tch-panel">
-          <CardDoodle name="target" />
-          <div className="tch-card-head">
-            <p className="label" style={{ margin: 0 }}>
-              Chapters Needing Revision
-            </p>
-            <Link href={`${basePrefix}/revision`} className="tch-mini-link">
-              Upload Revision PDF →
-            </Link>
+        <section className="card tch-panelcard" aria-labelledby="tch-classes-heading">
+          <div className="tch-panel-head">
+            <div className="tch-panel-title">
+              <span className="tch-panel-ico">
+                <Icon name="users" size={18} />
+              </span>
+              <div>
+                <h2 id="tch-classes-heading">Class snapshot</h2>
+                <p>Tap a class to focus the whole dashboard</p>
+              </div>
+            </div>
+            {sel !== "all" && (
+              <button type="button" className="tch-mini-link" onClick={() => setSel("all")}>
+                Show all
+              </button>
+            )}
           </div>
-          <ul className="sd-list">
-            {weakTopics.map((w) => (
-              <li key={`${w.classId}-${w.chapter}`}>
-                <span>
-                  <strong>{w.chapter}</strong>
-                  <span className="tch-class">Class {className(w.classId)}</span>
-                </span>
-                <span className="sd-score" style={{ color: "var(--copper)" }}>
-                  {w.students} students
-                </span>
-              </li>
-            ))}
-          </ul>
+
+          <div className="tch-class-list">
+            {chosen.map((c) => {
+              const pct = Math.round((c.active / Math.max(c.students, 1)) * 100);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  className="tch-class-row"
+                  aria-pressed={sel === c.id}
+                  onClick={() => setSel(c.id)}
+                >
+                  <span className="tch-class-name">Class {c.name}</span>
+                  <span className={`tch-tag ${c.avg >= 65 ? "ok" : c.avg >= 55 ? "mid" : "low"}`}>
+                    {c.avg}% avg
+                  </span>
+                  <span className="tch-class-sub">
+                    {c.students} students · {pct}% active
+                  </span>
+                  <span className="tch-class-bar" aria-hidden="true">
+                    <i style={{ width: `${pct}%` }} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </section>
       </div>
     </div>

@@ -12,7 +12,7 @@ export default function Splash() {
   useEffect(() => {
     const id = setTimeout(() => {
       const session = getSession();
-      router.replace(session ? `/${session.role}/dashboard` : "/login");
+      router.replace(session ? `/${session.role}/dashboard` : "/student/login");
     }, 2400);
     return () => clearTimeout(id);
   }, [router]);

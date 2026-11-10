@@ -1,6 +1,76 @@
 /* Teacher dashboard polish: cheerful student-dashboard vibes and centered boxes across all screens.
    Uses the app tokens (--yellow, --sage, --sand-tone, --cream, --coffee) so dark and light themes both shine. */
 
+/* ---------- teacher palette: sage, cream and peach, taken from the teacher sign-in card ----------
+   The role flag sits on .app, so body:has() recolours the page wash and the top bar as well as the hub. */
+body:has(.app[data-role="teacher"]) {
+  --yellow: #aed497;          /* primary: a livelier sage, like the sign-in header */
+  --emerald: var(--yellow);
+  --emerald-hover: #c3e1ae;
+  --on-emerald: #17210f;
+  --sand: var(--yellow);
+  --on-sand: #17210f;
+  --sand-doodle: color-mix(in srgb, var(--yellow) 18%, transparent);
+  --orange: #ecb287;          /* attention states: soft peach, not student orange */
+  --copper: var(--orange);
+  --on-copper: #17210f;
+  --sage: #8fb46f;
+  --sand-tone: #f0e3c4;       /* cream highlights */
+  --coffee: #26351d;          /* card gradients mix this, so panels read sage-green */
+  --caramel: #a3b98a;
+  --blue: #2f3f26;
+  --surface: #182213;
+  --glass: #182213;           /* panels stay sage-green, not the student warm coffee */
+  --veil: #10180c;
+  --banner: color-mix(in srgb, var(--surface) 55%, var(--bg));
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--sand-tone);
+}
+
+:root[data-theme="light"] body:has(.app[data-role="teacher"]) {
+  --yellow: #55704f;          /* deeper sage so text and buttons stay readable on oat */
+  --emerald: var(--yellow);
+  --emerald-hover: #475f42;
+  --on-emerald: #faf5ec;
+  --sand: var(--yellow);
+  --on-sand: #faf5ec;
+  --sand-doodle: color-mix(in srgb, var(--yellow) 12%, transparent);
+  --orange: #8f4a26;
+  --copper: var(--orange);
+  --on-copper: #faf5ec;
+  --sage: #6f8c77;
+  --sand-tone: #c2cfa8;       /* card gradients mix this, so panels read sage-cream */
+  --caramel: #6f7d5e;
+  --latte: #e1e3d3;
+  --paper: #f7f5ec;
+  --paper-deep: #e9eadf;
+  --blue: color-mix(in srgb, var(--sage) 30%, var(--latte));
+  --bg: #e9eadf;              /* a calm sage-oat page instead of the student warm one */
+  --surface: #f7f5ec;
+  --glass: #f7f5ec;
+  --veil: #eceee2;
+  --banner: color-mix(in srgb, var(--latte) 55%, var(--surface));
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px var(--yellow);
+}
+
+.app[data-role="teacher"] .logo-lockup { --lm-spark: var(--sand-tone); }
+
+/* a stronger sage wash behind the teacher pages, so the colour is present and not washed out */
+body:has(.app[data-role="teacher"])::before {
+  background:
+    radial-gradient(75% 45% at 88% 108%, color-mix(in srgb, var(--sage) 36%, transparent), transparent 70%),
+    radial-gradient(60% 40% at 0% 0%, color-mix(in srgb, var(--yellow) 20%, transparent), transparent 70%);
+}
+:root[data-theme="light"] body:has(.app[data-role="teacher"])::before {
+  background:
+    radial-gradient(70% 50% at 100% 0%, color-mix(in srgb, var(--sage) 22%, transparent), transparent 65%),
+    radial-gradient(65% 55% at 0% 100%, color-mix(in srgb, var(--sage) 28%, transparent), transparent 65%),
+    linear-gradient(160deg, color-mix(in srgb, var(--paper) 70%, var(--paper-deep)) 0%, var(--paper-deep) 55%, var(--latte) 100%);
+}
+.app[data-role="teacher"] .card,
+.app[data-role="teacher"] .tinted {
+  border-color: color-mix(in srgb, var(--sage) 34%, transparent);
+}
+
 .tch {
   display: flex;
   flex-direction: column;
@@ -15,31 +85,6 @@
   flex-direction: column;
   gap: 1.5rem;
   width: 100%;
-}
-
-/* Preview mode pill centered at the top */
-.tch-banner-note {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.55rem;
-  align-self: center;
-  text-align: center;
-  padding: 0.45rem 1.05rem;
-  border-radius: 999px;
-  font-size: 0.82rem;
-  color: var(--ink-soft);
-  background: color-mix(in srgb, var(--sand-tone) 12%, var(--surface));
-  border: 1px solid color-mix(in srgb, var(--yellow) 35%, transparent);
-  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--navy-deep) 45%, transparent);
-}
-.tch-banner-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--yellow);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--yellow) 25%, transparent);
 }
 
 /* Header & back link */
@@ -173,333 +218,6 @@
 }
 .tch-pop-link:hover {
   text-decoration: none;
-}
-
-/* Section wrappers with centered headings */
-.tch-sec {
-  width: 100%;
-  margin: 1.35rem auto 0;
-}
-.tch-sec-head {
-  text-align: center;
-  margin-bottom: 0.95rem;
-}
-.tch-sec-head h2 {
-  margin: 0;
-  font-size: clamp(1.35rem, 2.6vw, 1.6rem);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-}
-.tch-sec-head p {
-  margin: 0.28rem auto 0;
-  font-size: 0.88rem;
-  color: var(--ink-muted);
-  max-width: 52ch;
-  line-height: 1.4;
-}
-
-/* Centered 4-column stat boxes */
-.tch-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.9rem;
-  width: 100%;
-  margin: 0 auto;
-  justify-content: center;
-}
-@media (max-width: 820px) {
-  .tch-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 420px) {
-  .tch-stats {
-    grid-template-columns: 1fr;
-  }
-}
-.tch-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 0.25rem;
-  padding: 1.2rem 1rem;
-  min-height: 142px;
-  border-radius: 14px;
-  position: relative;
-  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s, box-shadow 0.25s;
-}
-.tch-stat:hover {
-  transform: translateY(-4px);
-  border-color: var(--accent, var(--yellow));
-  box-shadow: 0 12px 24px -10px color-mix(in srgb, var(--accent, var(--yellow)) 32%, transparent);
-}
-.tch-stat:hover .doodle {
-  transform: scale(1.08) rotate(4deg);
-  opacity: 0.32;
-}
-.tch-stat-ico {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  margin-bottom: 0.2rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent, var(--yellow));
-  background: color-mix(in srgb, var(--accent, var(--yellow)) 16%, var(--bg));
-}
-.tch-stat:hover .tch-stat-ico {
-  animation: icon-pop 0.55s ease;
-}
-.tch-stat-num {
-  font-family: var(--font-heading), sans-serif;
-  font-size: clamp(1.65rem, 3vw, 2rem);
-  font-weight: 800;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-.tch-stat-label {
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-.tch-stat-sub {
-  font-size: 0.78rem;
-  color: var(--ink-muted);
-}
-
-/* Centered teacher tool boxes (OfferFrame + GlareHover) */
-.tch-offers {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.95rem;
-  width: 100%;
-  margin: 0.75rem auto 0;
-  justify-content: center;
-}
-@media (max-width: 1020px) {
-  .tch-offers {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 520px) {
-  .tch-offers {
-    grid-template-columns: 1fr;
-  }
-}
-
-.offer.tch-offer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  text-align: center;
-  gap: 0.7rem;
-  padding: 1.35rem 1.15rem 1.2rem;
-  min-height: 184px;
-  border-radius: 14px;
-  position: relative;
-  box-shadow: 0 4px 16px -8px color-mix(in srgb, var(--navy-deep) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 12%, transparent);
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.22s, box-shadow 0.28s;
-}
-.offer.tch-offer:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--accent, var(--yellow)) 65%, transparent);
-  box-shadow: 0 16px 32px -12px color-mix(in srgb, var(--accent, var(--yellow)) 35%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 20%, transparent);
-}
-.tch-offer-ico {
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent, var(--yellow));
-  background: color-mix(in srgb, var(--accent, var(--yellow)) 14%, var(--bg));
-  border: 1px solid color-mix(in srgb, var(--accent, var(--yellow)) 26%, transparent);
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s, background 0.25s;
-}
-.offer.tch-offer:hover .tch-offer-ico {
-  transform: translateY(-2px) scale(1.08);
-  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent, var(--yellow)) 55%, transparent);
-  background: color-mix(in srgb, var(--accent, var(--yellow)) 22%, var(--bg));
-}
-.offer.tch-offer:hover .doodle {
-  transform: scale(1.08) rotate(3deg);
-  opacity: 0.32;
-}
-.tch-offer-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.32rem;
-  width: 100%;
-}
-.tch-offer-title {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.32rem;
-  font-size: 1.04rem;
-  font-weight: 800;
-  line-height: 1.25;
-  color: var(--ink);
-  text-align: center;
-  max-width: 100%;
-  margin: 0 auto;
-}
-.tch-offer-title-text {
-  display: inline-block;
-  line-height: 1.28;
-  letter-spacing: -0.01em;
-}
-.offer.tch-offer small {
-  font-size: 0.82rem;
-  line-height: 1.35;
-  color: var(--ink-muted);
-  max-width: 23ch;
-  margin: 0.15rem auto 0;
-}
-.tch-card-go {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.3rem;
-  margin-top: 0.25rem;
-  padding: 0.28rem 0.85rem;
-  border-radius: 999px;
-  font-weight: 800;
-  font-size: 0.78rem;
-  color: var(--yellow);
-  background: color-mix(in srgb, var(--yellow) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--yellow) 35%, transparent);
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s, color 0.2s, box-shadow 0.22s;
-}
-.tch-card-go svg {
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.offer.tch-offer:hover .tch-card-go {
-  background: var(--yellow);
-  color: var(--on-emerald);
-  transform: translateX(2px) scale(1.02);
-  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--yellow) 60%, transparent);
-}
-.offer.tch-offer:hover .tch-card-go svg {
-  transform: translateX(2px);
-}
-.tch-new {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  font-size: 0.63rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  padding: 0.2rem 0.65rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, var(--yellow), color-mix(in srgb, var(--yellow) 82%, var(--orange)));
-  color: var(--on-emerald);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--yellow) 35%, transparent);
-  border: 1px solid color-mix(in srgb, var(--cream) 28%, transparent);
-  vertical-align: middle;
-  flex: none;
-  margin-bottom: 0.15rem;
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s, border-color 0.22s;
-}
-.offer.tch-offer:hover .tch-new {
-  transform: translateY(-2px) scale(1.06);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--yellow) 55%, transparent);
-  border-color: color-mix(in srgb, var(--cream) 55%, transparent);
-}
-.tch-new-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 4px currentColor;
-  display: inline-block;
-  flex: none;
-}
-
-/* Bottom insight panels */
-.tch-grid {
-  width: 100%;
-  margin: 1.5rem auto 0;
-}
-.tch-panel {
-  height: 100%;
-  padding: 1.35rem 1.4rem 1.25rem;
-  border-radius: 14px;
-  position: relative;
-  box-shadow: 0 4px 16px -8px color-mix(in srgb, var(--navy-deep) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 12%, transparent);
-  transition: border-color 0.22s, box-shadow 0.25s;
-}
-.tch-panel:hover {
-  border-color: color-mix(in srgb, var(--accent, var(--yellow)) 50%, transparent);
-  box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--accent, var(--yellow)) 25%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 18%, transparent);
-}
-.tch-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 1.05rem;
-}
-.tch-mini-link {
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--yellow);
-  text-decoration: none;
-  padding: 3px 11px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--yellow) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--yellow) 35%, transparent);
-  transition: transform 0.2s, background 0.2s, color 0.2s;
-}
-.tch-mini-link:hover {
-  text-decoration: none;
-  background: var(--yellow);
-  color: var(--on-emerald);
-  transform: translateY(-1px);
-}
-.tch-panel .sd-topics .bar {
-  height: 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--cream) 10%, transparent);
-  overflow: hidden;
-  margin-top: 0.45rem;
-}
-.tch-panel .sd-topics .bar > div {
-  border-radius: 999px;
-}
-.tch-panel .sd-list li {
-  padding: 0.55rem 0.5rem;
-  border-radius: 10px;
-  margin-bottom: 0.2rem;
-  transition: background 0.2s, transform 0.2s;
-}
-.tch-panel .sd-list li:hover {
-  background: color-mix(in srgb, var(--cream) 6%, transparent);
-}
-.tch-panel .sd-flag {
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--orange);
-  color: var(--navy-deep, #000);
-  margin-left: 0.5rem;
-  vertical-align: middle;
 }
 
 /* Sub-page blocks (centered and cheerful) */

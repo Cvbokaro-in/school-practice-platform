@@ -55,14 +55,16 @@ The first start builds the real site (about a minute), then runs it fast. To wor
 - Ask AI anywhere: a floating button, or highlight text on a page and tap "Ask AI about this"
 - Streak, XP and a question of the day
 
-Admins sign in with the admin key (typed in the email box) and answer doubts on the Admin screen.
+Students and teachers have separate sign-in pages. `student.bat` opens `/student/login` and `teacher.bat` opens `/teacher/login`, starting the app first if it is not running.
+
+For a quick demo, type `009` in the email box: it signs in as a demo student on the student page and a demo teacher on the teacher page. Admins sign in with the admin key (typed in the email box) and answer doubts on the Admin screen.
 
 ## Safe by design
 
 - Only the public Supabase key is in the website. The service key lives in `backend/.env.local` and nowhere else.
 - Every database table has Row Level Security on, so the database itself decides who can read what.
 - Sign-in codes are made and checked by Supabase, never by our own code.
-- The admin key must be at least 16 characters, is checked on the server, and wrong tries are limited. The short `009` shortcut only works on your own computer and opens screens, never real data.
+- The admin key must be at least 16 characters, is checked on the server, and wrong tries are limited. The short `009` demo shortcut only works on your own computer and opens screens, never real data.
 
 More in [docs/security.md](docs/security.md).
 

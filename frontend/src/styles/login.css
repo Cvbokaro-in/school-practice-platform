@@ -119,3 +119,24 @@
 }
 .auth-head { padding-bottom: 2.2rem; min-height: 170px; }
 .auth-body { margin-top: 0; padding-top: 1.5rem; border-radius: 0; }
+
+/* ---------- separate student and teacher portals ---------- */
+.auth-eyebrow {
+  position: relative;
+  z-index: 1;
+  margin: 0 0 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--navy-deep) 70%, transparent);
+}
+
+.auth-page--teacher .auth-head { background: color-mix(in srgb, var(--sage) 82%, transparent); }
+.auth-page--teacher .auth-eyebrow { color: color-mix(in srgb, var(--navy-deep) 74%, transparent); }
+.auth-page--teacher .auth-shape.two { background: color-mix(in srgb, var(--blue) 55%, var(--cream)); }
+.auth-page--teacher .auth-shape.three { background: color-mix(in srgb, var(--cream) 58%, var(--sage)); }
+.auth-page--teacher .auth-btn { background: var(--sage); color: var(--navy-deep); }
+.auth-page--teacher .auth-btn:hover { background: color-mix(in srgb, var(--sage) 78%, var(--yellow)); }
+.auth-page--teacher .auth-body .input:focus-visible { outline-color: var(--sage); }
+.auth-page--teacher .auth-body .error { color: color-mix(in srgb, var(--yellow) 82%, var(--cream)); }
