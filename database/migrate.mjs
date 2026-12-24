@@ -30,6 +30,7 @@ await runSqlFiles({
     'study_time.sql',
     'activity_and_flags.sql',
     'login_audit.sql',
+    'live_monitor.sql',
     'realtime_publication.sql',
   ],
 });

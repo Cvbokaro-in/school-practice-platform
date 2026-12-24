@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type PointerEvent, type ReactNode } from "react";
 import { isLite } from "@/lib/lite";
 import StarBorder from "@/components/reactbits/StarBorder/StarBorder";
 
@@ -24,6 +24,23 @@ function useGlow() {
     return () => watch.disconnect();
   }, []);
   return glow;
+}
+
+/* React Bits "Spotlight Card" + "Tilted Card" style: a soft light follows the pointer and the tile leans a few degrees toward it.
+   Only CSS variables change (--mx, --my, --rx, --ry), so nothing re-renders. */
+function track(e: PointerEvent<HTMLDivElement>) {
+  const el = e.currentTarget;
+  const r = el.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  const y = (e.clientY - r.top) / r.height;
+  el.style.setProperty("--mx", `${(x * 100).toFixed(1)}%`);
+  el.style.setProperty("--my", `${(y * 100).toFixed(1)}%`);
+  el.style.setProperty("--rx", `${((0.5 - y) * 7).toFixed(2)}deg`);
+  el.style.setProperty("--ry", `${((x - 0.5) * 9).toFixed(2)}deg`);
+}
+function untrack(e: PointerEvent<HTMLDivElement>) {
+  e.currentTarget.style.setProperty("--rx", "0deg");
+  e.currentTarget.style.setProperty("--ry", "0deg");
 }
 
 /* Compact Arclight-tuned StarBorder frame around interactive dashboard cards. */
@@ -52,7 +69,7 @@ export default function OfferFrame({ children }: { children: ReactNode }) {
       backgroundColor="transparent"
       borderColor="transparent"
     >
-      {children}
+      <div className="offer-tilt" onPointerMove={track} onPointerLeave={untrack}>{children}</div>
     </StarBorder>
   );
 }

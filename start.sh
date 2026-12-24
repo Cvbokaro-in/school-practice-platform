@@ -95,7 +95,7 @@ if [ ! -f "$ROOT/.env" ] && ! has_in_memory_env; then
   echo "[BoardPrep] Warning: Neither root .env ($ROOT/.env) nor in-memory environment variables were found."
 fi
 
-# 3. If node_modules areimage.png not downloaded yet, run setup.sh
+# 3. If node_modules are not downloaded yet, run setup.sh
 if [ ! -d "$ROOT/webapp/node_modules" ]; then
   echo "[BoardPrep] node_modules not found. Running setup.sh..."
   bash "$ROOT/setup.sh" || {
@@ -107,7 +107,10 @@ fi
 # 4. Local demo shortcut (009 in the email box).
 #    Enabled automatically only for local runs (not on Railway unless BOARDPREP_DEMO_LOGIN=1 is explicitly set).
 if [ -z "${RAILWAY_ENVIRONMENT:-}" ] && [ -z "${RAILWAY_PROJECT_ID:-}" ] && [ "${NODE_ENV:-}" != "production" ]; then
-  export BOARDPREP_DEMO_LOGIN="${BOARDPREP_DEMO_LOGIN:-1}"
+  if [ -z "${BOARDPREP_DEMO_LOGIN:-}" ]; then
+    export BOARDPREP_DEMO_LOGIN=1
+    DEMO_BY_SCRIPT=1
+  fi
   echo "[BoardPrep] Demo login (009) is ENABLED for this local run."
 fi
 
@@ -146,7 +149,11 @@ else
   export PORT="$TARGET_PORT"
 fi
 
+# The demo login has no password, so when this script switched it on, keep the server on this computer only.
 HOST="0.0.0.0"
+if [ "${DEMO_BY_SCRIPT:-}" = "1" ]; then
+  HOST="127.0.0.1"
+fi
 
 # 7. Open the browser once the server answers (only on local desktop environments)
 if [ -z "${RAILWAY_ENVIRONMENT:-}" ] && [ -z "${RAILWAY_PROJECT_ID:-}" ] && [ ! -f /.dockerenv ]; then
