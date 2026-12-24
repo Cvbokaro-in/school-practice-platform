@@ -7,12 +7,12 @@ import Icon from "@/components/Icon";
 
 const never = () => () => undefined;
 
-/* "Log in", or "Open dashboard" for someone who is already signed in on this browser. */
-export default function HomeLink({ className }: { className: string }) {
+/* Primary CTA ("Get started" by default), or "Open dashboard" for someone already signed in on this browser. */
+export default function HomeLink({ className, label = "Get started" }: { className: string; label?: string }) {
   const home = useSyncExternalStore(never, savedHome, () => null);
   return (
     <Link className={className} href={home ?? "/login"}>
-      {home ? "Open dashboard" : "Log in"} <Icon name="chevron" size={16} />
+      {home ? "Open dashboard" : label} <Icon name="chevron" size={16} />
     </Link>
   );
 }

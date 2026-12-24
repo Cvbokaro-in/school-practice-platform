@@ -113,13 +113,25 @@ function Kulhad() {
 /* A picture that opens in the full-screen preview (ShotViewer). Each image inside carries its original file in data-full. */
 function Shot({ title, className = "", children }: { title: string; className?: string; children: ReactNode }) {
   return (
-    <button type="button" className={`arc-shot ${className}`} data-shot={title} title="Open larger preview" aria-haspopup="dialog">
+    <button
+      type="button"
+      className={`arc-shot ${className}`}
+      data-shot={title}
+      title="Click to expand preview"
+      aria-label={`Expand ${title} preview`}
+      aria-haspopup="dialog"
+    >
       {children}
     </button>
   );
 }
 
-const shotHint = <span className="arc-shot-hint"><Icon name="expand" size={18} /></span>;
+const shotHint = (
+  <span className="arc-shot-hint" aria-hidden="true">
+    <Icon name="expand" size={15} />
+    <span className="arc-shot-hint-label">Click to expand</span>
+  </span>
+);
 
 export default function HomePage() {
   return (
@@ -143,7 +155,7 @@ export default function HomePage() {
             tests in minutes, and school leaders see where every class stands.
           </p>
           <div className="arc-cta">
-            <HomeLink className="arc-pill big" />
+            <HomeLink className="arc-pill big" label="Get started" />
             <a className="arc-ghost" href="#how">See how it works</a>
           </div>
         </div>
@@ -273,7 +285,7 @@ export default function HomePage() {
         <div className="arc-wrap">
           <div className="arc-school-card" data-arc>
             <Shot title="Chinmaya Vidyalaya crest" className="is-crest">
-              <Image src="/chinmaya-crest.webp" data-full="/chinmaya-crest.webp" width={560} height={960} sizes="(max-width: 700px) 96px, 150px" alt="Chinmaya Vidyalaya crest" />
+              <Image src="/chinmaya-crest.webp" data-full="/chinmaya-crest.webp" width={560} height={960} sizes="(max-width: 700px) 72px, 100px" alt="Chinmaya Vidyalaya crest" />
             </Shot>
             <div>
               <h2 id="school-h">Already in use at {SCHOOL}</h2>

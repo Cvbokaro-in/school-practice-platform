@@ -583,8 +583,8 @@ body:has(.arc) .bg-doodles { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(1.2rem, 4vw, 3rem);
-  padding: clamp(1.4rem, 4vw, 3rem);
+  gap: clamp(1.25rem, 3vw, 2.25rem);
+  padding: clamp(1.4rem, 3.2vw, 2.4rem) clamp(1.4rem, 4vw, 3rem);
   border-radius: 1.8rem;
   border: 1px solid var(--line);
   background: linear-gradient(135deg, var(--card2), var(--bg2));
@@ -597,9 +597,9 @@ body:has(.arc) .bg-doodles { display: none; }
 }
 .arc-school-card img {
   flex: none;
-  width: clamp(5.5rem, 14vw, 9rem);
+  width: clamp(4rem, 8.5vw, 5.75rem);
   height: auto;
-  filter: drop-shadow(0 8px 24px rgba(234, 90, 21, 0.28));
+  filter: drop-shadow(0 8px 20px rgba(234, 90, 21, 0.26));
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.3s ease;
 }
 .arc-school-card:hover img {
