@@ -85,10 +85,11 @@ bash scripts/deploy.sh
 ```
 
 The script temporarily copies the environment file into the checkout with
-mode `600` for Compose, then removes that copy. It builds a candidate image,
-tests `/api/health` and `/login` on port 3100, and only then replaces the live
-app on `127.0.0.1:3000`. It keeps the previous image and automatically restores
-it if the live health check fails.
+mode `600` for Compose, then removes that copy. It builds the new image, then
+replaces the live app on `127.0.0.1:3000` and checks `/api/health` and `/login`
+there. It uses no other app port. Expect a brief outage during replacement;
+the previous image is kept and automatically restored if the live health check
+fails.
 Use `bash scripts/deploy.sh --rollback` to restore it manually, or
 `bash scripts/deploy.sh --dry-run` to print the plan without changing anything.
 Set `BOARDPREP_ENV_FILE` to use a different persistent `.env` path. A host
