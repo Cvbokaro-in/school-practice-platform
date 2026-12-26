@@ -64,10 +64,44 @@ The Supabase local stack is separate from Compose and is stopped with the CLI.
 Use disposable test data only: this exposes your local app and Supabase API to
 the public internet for as long as the tunnel is running.
 
-## Ubuntu Server
+## Ubuntu Server deployment
 
-From the repository root, start Supabase and apply database setup separately
-if you are using the local stack, then run the launcher:
+Install Docker Engine and the Docker Compose plugin on the server, then clone
+this repository. Keep the production environment file outside the checkout and
+restrict access to it:
+
+```bash
+sudo install -d -o "$USER" -g "$(id -gn)" -m 700 /opt/boardprep
+touch /opt/boardprep/.env
+chmod 600 /opt/boardprep/.env
+${EDITOR:-nano} /opt/boardprep/.env
+```
+
+Fill in the required values from the root `.env.example`. Then deploy from the
+repository root:
+
+```bash
+bash scripts/deploy.sh
+```
+
+The script temporarily copies the environment file into the checkout with
+mode `600` for Compose, then removes that copy. It builds a candidate image,
+tests `/api/health` and `/login` on port 3100, and only then replaces the live
+app on `127.0.0.1:3000`. It keeps the previous image and automatically restores
+it if the live health check fails.
+Use `bash scripts/deploy.sh --rollback` to restore it manually, or
+`bash scripts/deploy.sh --dry-run` to print the plan without changing anything.
+Set `BOARDPREP_ENV_FILE` to use a different persistent `.env` path. A host
+reverse proxy can forward HTTPS traffic to `http://127.0.0.1:3000`.
+
+To stop the production app, run `docker compose -p boardprep down` from the
+repository root. Database migrations are separate; run `bash db-setup.sh` only
+when intentionally applying migrations/seeds and `DATABASE_URL` is configured.
+
+### Local Docker development on Ubuntu
+
+For the local Supabase stack and Compose Watch workflow, start Supabase and
+apply database setup separately, then run:
 
 ```bash
 npx supabase start
@@ -76,12 +110,9 @@ chmod +x start-docker.sh
 ./start-docker.sh
 ```
 
-Compose Watch rebuilds the app when files under `webapp/` change. It ignores
-`.next` and `node_modules`. This requires Docker Compose v2.22 or newer.
-
-Press **Ctrl+C** to stop the Compose services. To stop them from another
-terminal, run `docker compose down` from the repository root. Supabase is
-managed separately; stop it with `npx supabase stop`.
+Compose Watch rebuilds the app when files under `webapp/` change and requires
+Docker Compose v2.22 or newer. Press **Ctrl+C** to stop the Compose services.
+Supabase is managed separately; stop it with `npx supabase stop`.
 
 ## Deploying your application to the cloud
 
