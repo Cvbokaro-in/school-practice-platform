@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getSupabaseAdmin, HttpError, supabaseIsConfigured } from "../config/supabaseAdmin";
+import { isTestEmail } from "../config/testLogin";
 import { comparableMath } from "../lib/mathText";
 import { serverCache } from "../lib/serverCache";
 import {
@@ -19,7 +20,6 @@ import type {
   Question,
   QuestionResult,
   ScoreResult,
-  Subject,
   Test,
   TopicResult,
 } from "../lib/types";
@@ -1678,28 +1678,17 @@ export async function listAttempts(userId: string, testId?: string): Promise<Att
   );
 }
 
-export function mapSubjectRows(
-  rows: Array<{ id: string; class_level: number; name: string }>
-): Subject[] {
-  return rows.map((row) => ({
-    id: row.id,
-    classLevel: Number(row.class_level) === 12 ? 12 : 10,
-    name: row.name,
-    chapters: [],
-  }));
-}
-
-export async function listSubjects(): Promise<Subject[]> {
+export async function listSubjects() {
   if (!supabaseIsConfigured) {
-    return [];
+    return sampleSubjects;
   }
   return serverCache.getOrFetch(
     "mocks:subjects",
     async () => {
       const supabase = getSupabaseAdmin();
-      const { data, error } = await supabase.from("subjects").select("id, class_level, name").order("name", { ascending: true });
+      const { data, error } = await supabase.from("subjects").select("id, class_level, name, created_at").order("name", { ascending: true });
       if (error) throw new HttpError(500, error.message);
-      return mapSubjectRows(data ?? []);
+      return data && data.length > 0 ? data : sampleSubjects;
     },
     { ttlMs: 300_000, staleWhileRevalidateMs: 600_000, tags: ["mocks", "curriculum"] }
   );
@@ -1745,6 +1734,10 @@ export async function saveTestProgress(
       new Date(Date.now() + 60 * 60_000).toISOString(),
     updated_at: nowIso,
   };
+
+  // Test logins have no database row, and anyone can make up any number of them: nothing is kept for them on the server
+  // (the browser has its own copy of the answers).
+  if (isTestEmail(userId)) return { success: true };
 
   // Update server memory immediately so GET /api/mocks/progress is instant
   serverCache.set(

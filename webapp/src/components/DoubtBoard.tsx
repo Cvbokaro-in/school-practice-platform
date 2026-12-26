@@ -6,8 +6,7 @@ import { useSession } from "@/components/session";
 import ClassNote from "@/components/ClassNote";
 import SyncNotice from "@/components/SyncNotice";
 import { useClassLevel } from "@/lib/useClassLevel";
-import { fetchMocks } from "@/lib/mocks";
-import type { Subject } from "@/lib/types";
+import { subjectById, subjects } from "@/data/contentMeta";
 import {
   addDoubt,
   DOUBT_MAX,
@@ -21,14 +20,7 @@ import {
 export default function DoubtBoard() {
   const session = useSession();
   const [classLevel] = useClassLevel();
-  const [subjectState, setSubjectState] = useState<{
-    classLevel: 10 | 12;
-    subjects: Subject[];
-    error?: string;
-  } | null>(null);
-  const subjectCatalog = subjectState?.classLevel === classLevel ? subjectState.subjects : [];
-  const subjectsLoading = subjectState?.classLevel !== classLevel;
-  const availableSubjects = subjectCatalog.filter((s) => s.classLevel === classLevel);
+  const availableSubjects = subjects.filter((s) => s.classLevel === classLevel);
 
   const [subjectId, setSubjectId] = useState("");
   const [text, setText] = useState("");
@@ -36,28 +28,6 @@ export default function DoubtBoard() {
   const [saved, setSaved] = useState(false);
   const [list, setList] = useState<Doubt[] | null>(() => loadCachedDoubts(session.userId));
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchMocks({ classLevel }, (data) => {
-      if (!cancelled) setSubjectState({ classLevel, subjects: data.subjects });
-    })
-      .then((data) => {
-        if (!cancelled) setSubjectState({ classLevel, subjects: data.subjects });
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setSubjectState({
-            classLevel,
-            subjects: [],
-            error: err instanceof Error ? err.message : "Could not load subjects.",
-          });
-        }
-      })
-    return () => {
-      cancelled = true;
-    };
-  }, [classLevel]);
 
   useEffect(() => {
     let cancelled = false;
@@ -180,31 +150,21 @@ export default function DoubtBoard() {
         <fieldset className="df-group" disabled={busy}>
           <legend>Subject</legend>
           <div className="df-pills" role="radiogroup" aria-label="Subject">
-            {availableSubjects.length > 0 ? (
-              availableSubjects.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={s.id === activeSubjectId}
-                  className={`df-pill${s.id === activeSubjectId ? " on" : ""}`}
-                  onClick={() => {
-                    setSubjectId(s.id);
-                    setError("");
-                  }}
-                >
-                  {s.name}
-                </button>
-              ))
-            ) : (
-              <p className="muted" role="status">
-                {subjectsLoading
-                  ? "Loading subjects…"
-                  : subjectState?.classLevel === classLevel && subjectState.error
-                    ? subjectState.error
-                    : `No subjects are available for Class ${classLevel}.`}
-              </p>
-            )}
+            {availableSubjects.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="radio"
+                aria-checked={s.id === activeSubjectId}
+                className={`df-pill${s.id === activeSubjectId ? " on" : ""}`}
+                onClick={() => {
+                  setSubjectId(s.id);
+                  setError("");
+                }}
+              >
+                {s.name}
+              </button>
+            ))}
           </div>
         </fieldset>
 
@@ -248,7 +208,7 @@ export default function DoubtBoard() {
         {saved && <p className="df-msg good" role="status">Saved. Your doubt is in the list below.</p>}
 
         <div className="df-actions">
-          <button type="submit" className="btn btn-primary df-post" disabled={busy || !activeSubjectId || text.trim().length === 0}>
+          <button type="submit" className="btn btn-primary df-post" disabled={busy || text.trim().length === 0}>
             {busy ? "Posting..." : "Post doubt"}
           </button>
           {text.trim().length >= DOUBT_MIN && (
@@ -283,7 +243,7 @@ export default function DoubtBoard() {
         ) : (
           <ul className="doubt-list">
             {visibleDoubts.map((d) => {
-              const subjectName = subjectCatalog.find((subject) => subject.id === d.subjectId)?.name;
+              const subj = subjectById(d.subjectId);
               const isAnswered = (d.status === "answered" || d.status === "resolved") && Boolean(d.answer);
               const isDiscarded = d.status === "discarded";
               const formattedDate = new Date(d.createdAt).toLocaleDateString([], {
@@ -298,7 +258,7 @@ export default function DoubtBoard() {
                   {/* Doubt Header */}
                   <div className="doubt-header-row">
                     <div className="doubt-badges">
-                      <span className="chip">{subjectName ?? d.subjectId}</span>
+                      <span className="chip">{subj?.name ?? "Subject"}</span>
                       <span className={`badge ${isAnswered ? "badge-answered" : isDiscarded ? "badge-discarded" : "badge-open"}`}>
                         {isAnswered ? "Answered" : isDiscarded ? "Discarded" : "Open"}
                       </span>

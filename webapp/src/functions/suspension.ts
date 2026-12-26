@@ -74,6 +74,13 @@ async function readProfile(id: string): Promise<ProfileRow | null> {
 }
 
 async function statusByToken(jwt: string): Promise<SuspensionInfo> {
+  // Every open tab asks this. The usual answer ("no") comes from the cached token check; only a refusal reads the reason.
+  try {
+    await verifyStudentToken(jwt);
+    return NONE;
+  } catch (err) {
+    if (!(err instanceof HttpError && err.status === 403)) throw err;
+  }
   const { data, error } = await getSupabaseAdmin().auth.getUser(jwt);
   if (error || !data.user) throw new HttpError(401, "Your sign-in has expired. Please sign in again.");
   return toInfo(await readProfile(data.user.id));

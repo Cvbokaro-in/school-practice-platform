@@ -62,8 +62,7 @@ export async function handleStudyTime(req: BackendRequest): Promise<BackendRespo
         .from("study_time")
         .upsert({ student_id: user.userId, activity_date: today, seconds: total, updated_at: new Date().toISOString() }, { onConflict: "student_id,activity_date" });
       if (upErr) throw new HttpError(500, "Could not save study time.");
-      await recordScreenTime(user.userId, screen, add);
-      await touchSession(user.userId);
+      await Promise.all([recordScreenTime(user.userId, screen, add), touchSession(user.userId)]);
     }
     return ok({ todaySeconds: total, goalSeconds: STREAK_GOAL_SECONDS });
   } catch (err) {
