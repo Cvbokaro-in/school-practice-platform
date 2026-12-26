@@ -3,10 +3,8 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIVE_PROJECT="${BOARDPREP_LIVE_PROJECT:-boardprep}"
-TEST_PROJECT="${BOARDPREP_TEST_PROJECT:-boardprep-test}"
 IMAGE="${BOARDPREP_IMAGE_NAME:-boardprep}"
-LIVE_PORT="${BOARDPREP_LIVE_PORT:-3000}"
-TEST_PORT="${BOARDPREP_TEST_PORT:-3100}"
+LIVE_PORT=3000
 WAIT_SECONDS="${BOARDPREP_WAIT_SECONDS:-120}"
 ENV_FILE="${BOARDPREP_ENV_FILE:-/opt/boardprep/.env}"
 DRY_RUN=0
@@ -23,8 +21,6 @@ Options:
 
 Environment:
   BOARDPREP_ENV_FILE      Persistent environment file (default: /opt/boardprep/.env)
-  BOARDPREP_LIVE_PORT     Local port for the live app (default: 3000)
-  BOARDPREP_TEST_PORT     Local port for candidate testing (default: 3100)
   BOARDPREP_WAIT_SECONDS  Health-check timeout (default: 120)
 EOF
 }
@@ -39,12 +35,12 @@ while (($#)); do
   shift
 done
 
-if [[ ! "$LIVE_PORT" =~ ^[0-9]+$ || ! "$TEST_PORT" =~ ^[0-9]+$ || ! "$WAIT_SECONDS" =~ ^[0-9]+$ ]]; then
-  echo "Ports and wait timeout must be non-negative integers." >&2
+if [[ ! "$WAIT_SECONDS" =~ ^[0-9]+$ ]]; then
+  echo "Wait timeout must be a positive integer." >&2
   exit 2
 fi
-if (( LIVE_PORT < 1 || LIVE_PORT > 65535 || TEST_PORT < 1 || TEST_PORT > 65535 || LIVE_PORT == TEST_PORT || WAIT_SECONDS < 1 )); then
-  echo "Use distinct ports from 1 to 65535 and a wait timeout greater than zero." >&2
+if (( WAIT_SECONDS < 1 )); then
+  echo "Wait timeout must be greater than zero." >&2
   exit 2
 fi
 
@@ -52,8 +48,8 @@ cd "$ROOT"
 
 if (( DRY_RUN )); then
   printf 'Would use environment file: %s\n' "$ENV_FILE"
-  printf 'Would build and test %s:candidate on 127.0.0.1:%s\n' "$IMAGE" "$TEST_PORT"
-  printf 'Would deploy %s:latest on 127.0.0.1:%s and retain %s:previous\n' "$IMAGE" "$LIVE_PORT" "$IMAGE"
+  printf 'Would build %s:candidate, then replace the live service on 127.0.0.1:%s\n' "$IMAGE" "$LIVE_PORT"
+  printf 'Would retain %s:previous for rollback; the live service will be briefly unavailable during replacement\n' "$IMAGE"
   if (( ROLLBACK )); then
     echo "Rollback mode: restore ${IMAGE}:previous."
   fi
@@ -82,6 +78,7 @@ if ! docker compose version >/dev/null 2>&1; then
   exit 1
 fi
 
+copied_env=0
 if [[ -f "$ENV_FILE" ]]; then
   if [[ "$(realpath "$ENV_FILE")" != "$(realpath -m "$ROOT/.env")" ]]; then
     install -m 600 "$ENV_FILE" "$ROOT/.env"
@@ -92,14 +89,7 @@ elif [[ ! -f "$ROOT/.env" ]]; then
   exit 1
 fi
 
-test_stack_started=0
-copied_env="${copied_env:-0}"
 cleanup() {
-  if (( test_stack_started )); then
-    if ! docker compose -p "$TEST_PROJECT" down --remove-orphans; then
-      echo "Warning: could not remove the candidate test stack." >&2
-    fi
-  fi
   if (( copied_env )); then
     rm -f -- "$ROOT/.env"
   fi
@@ -138,18 +128,8 @@ if (( ROLLBACK )); then
   exit 0
 fi
 
-echo "Building candidate image ${IMAGE}:candidate..."
+echo "Building image ${IMAGE}:candidate..."
 BOARDPREP_IMAGE="${IMAGE}:candidate" docker compose build server
-
-echo "Testing candidate on port ${TEST_PORT}..."
-test_stack_started=1
-BOARDPREP_IMAGE="${IMAGE}:candidate" BOARDPREP_PORT="$TEST_PORT" \
-  docker compose -p "$TEST_PROJECT" up -d --no-build --force-recreate server
-if ! site_is_up "$TEST_PORT"; then
-  echo "Candidate failed its health check. The live service was not changed." >&2
-  docker compose -p "$TEST_PROJECT" logs --tail 60 server >&2 || true
-  exit 1
-fi
 
 had_previous=0
 if docker image inspect "${IMAGE}:latest" >/dev/null 2>&1; then
@@ -158,7 +138,7 @@ if docker image inspect "${IMAGE}:latest" >/dev/null 2>&1; then
 fi
 docker tag "${IMAGE}:candidate" "${IMAGE}:latest"
 
-echo "Starting the new live version on port ${LIVE_PORT}..."
+echo "Replacing the live version on port ${LIVE_PORT}..."
 live_started=0
 if BOARDPREP_IMAGE="${IMAGE}:latest" BOARDPREP_PORT="$LIVE_PORT" \
   docker compose -p "$LIVE_PROJECT" up -d --no-build --force-recreate server; then
@@ -166,6 +146,7 @@ if BOARDPREP_IMAGE="${IMAGE}:latest" BOARDPREP_PORT="$LIVE_PORT" \
 fi
 if (( ! live_started )) || ! site_is_up "$LIVE_PORT"; then
   echo "Live deployment failed its start or health check. Restoring the previous version..." >&2
+  docker compose -p "$LIVE_PROJECT" logs --tail 60 server >&2 || true
   if (( had_previous )); then
     docker tag "${IMAGE}:previous" "${IMAGE}:latest"
     if BOARDPREP_IMAGE="${IMAGE}:latest" BOARDPREP_PORT="$LIVE_PORT" \

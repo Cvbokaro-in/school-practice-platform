@@ -9,12 +9,10 @@ GitHub tells the "runner" on the school PC
       |
 Runner builds a NEW image from the code      (unchanged steps are reused, so it is fast)
       |
-Runner starts the new image on port 3100 and checks /api/health and /login
-      |-- fails -> stop. The live site is never touched. The Actions page shows a red cross.
+Windows: tests candidate on port 3100 before touching the live site
+Ubuntu: replaces the live service on port 3000 (brief outage)
       |
-Runner swaps the live site to the new image
-      |
-Runner checks the live site answers
+Runner checks /api/health and /login
       |-- fails -> puts the previous image back automatically
       |
 Done (the previous image is retained for rollback)
@@ -33,9 +31,11 @@ mode `600` for Compose, then removes that copy. Alternatively, set
 the `self-hosted`, `linux`, and `boardprep` labels used by
 `.github/workflows/deploy.yml`.
 
-The script tests a candidate before touching the live service, retains the
-previous image, and rolls back automatically if the live health check fails.
-Run `bash scripts/deploy.sh --rollback` on the server to restore the previous
+The Ubuntu script uses only port 3000. It builds the image, replaces the live
+container, then checks the health and login routes; expect a brief outage while
+the replacement starts. The previous image is retained and restored
+automatically if the live health check fails. Run
+`bash scripts/deploy.sh --rollback` on the server to restore the previous
 image manually. See [README.Docker.md](../README.Docker.md#ubuntu-server-deployment)
 for a first deployment walkthrough.
 
