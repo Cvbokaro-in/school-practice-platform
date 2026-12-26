@@ -53,7 +53,7 @@ type SerializedCacheEntry = {
 
 const DEFAULT_TTL_MS = 3 * 60 * 1000; // 3 minutes fresh
 const DEFAULT_SWR_MS = 10 * 60 * 1000; // +10 minutes stale-while-revalidate
-const MAX_CACHE_ENTRIES = 3000;
+const MAX_CACHE_ENTRIES = 30_000; // room for a few entries for each of 5000 signed-in people
 const DISK_SNAPSHOT_PATH = path.join(process.cwd(), ".data", "server-cache-snapshot.json");
 
 /**
@@ -243,7 +243,8 @@ class ServerCacheManager {
     this.evictIfNeeded(now);
     const ttlMs = options?.ttlMs ?? DEFAULT_TTL_MS;
     const swrMs = options?.staleWhileRevalidateMs ?? DEFAULT_SWR_MS;
-    const persistToDisk = options?.persistToDisk !== false && !key.startsWith("auth:token:");
+    // A personal entry is never written to disk, so it must not set off a (blocking) rewrite of the whole snapshot either.
+    const persistToDisk = options?.persistToDisk !== false && !isDiskSensitiveKey(key);
     const entry: CacheEntry<T> = {
       value,
       createdAt: now,

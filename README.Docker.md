@@ -7,7 +7,7 @@ Quick Tunnels have a temporary URL and are for testing, not production.
 
 ## Windows setup
 
-1. Start Docker Desktop.
+1. Start Docker Desktop. 
 2. Run `setup.bat`. It installs the root, app, and database packages. Note:
    `setup.bat` already calls `db-setup.bat`; if `DATABASE_URL` is set, that
    first database setup uses that URL. To avoid running migrations against a
@@ -64,45 +64,10 @@ The Supabase local stack is separate from Compose and is stopped with the CLI.
 Use disposable test data only: this exposes your local app and Supabase API to
 the public internet for as long as the tunnel is running.
 
-## Ubuntu Server deployment
+## Ubuntu Server
 
-Install Docker Engine and the Docker Compose plugin on the server, then clone
-this repository. Keep the production environment file outside the checkout and
-restrict access to it:
-
-```bash
-sudo install -d -o "$USER" -g "$(id -gn)" -m 700 /opt/boardprep
-touch /opt/boardprep/.env
-chmod 600 /opt/boardprep/.env
-${EDITOR:-nano} /opt/boardprep/.env
-```
-
-Fill in the required values from the root `.env.example`. Then deploy from the
-repository root:
-
-```bash
-bash scripts/deploy.sh
-```
-
-The script temporarily copies the environment file into the checkout with
-mode `600` for Compose, then removes that copy. It builds the new image, then
-replaces the live app on `127.0.0.1:3000` and checks `/api/health` and `/login`
-there. It uses no other app port. Expect a brief outage during replacement;
-the previous image is kept and automatically restored if the live health check
-fails.
-Use `bash scripts/deploy.sh --rollback` to restore it manually, or
-`bash scripts/deploy.sh --dry-run` to print the plan without changing anything.
-Set `BOARDPREP_ENV_FILE` to use a different persistent `.env` path. A host
-reverse proxy can forward HTTPS traffic to `http://127.0.0.1:3000`.
-
-To stop the production app, run `docker compose -p boardprep down` from the
-repository root. Database migrations are separate; run `bash db-setup.sh` only
-when intentionally applying migrations/seeds and `DATABASE_URL` is configured.
-
-### Local Docker development on Ubuntu
-
-For the local Supabase stack and Compose Watch workflow, start Supabase and
-apply database setup separately, then run:
+From the repository root, start Supabase and apply database setup separately
+if you are using the local stack, then run the launcher:
 
 ```bash
 npx supabase start
@@ -111,15 +76,22 @@ chmod +x start-docker.sh
 ./start-docker.sh
 ```
 
-Compose Watch rebuilds the app when files under `webapp/` change and requires
-Docker Compose v2.22 or newer. Press **Ctrl+C** to stop the Compose services.
-Supabase is managed separately; stop it with `npx supabase stop`.
+Compose Watch rebuilds the app when files under `webapp/` change. It ignores
+`.next` and `node_modules`. This requires Docker Compose v2.22 or newer.
+
+Press **Ctrl+C** to stop the Compose services. To stop them from another
+terminal, run `docker compose down` from the repository root. Supabase is
+managed separately; stop it with `npx supabase stop`.
 
 ## Deploying your application to the cloud
 
 For a regular image build, run `docker build -t myapp .`. If your cloud uses a
 different CPU architecture than your development machine, specify a platform,
 for example `docker build --platform=linux/amd64 -t myapp .`.
+The Supabase URL and anon key can be passed as `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` build arguments when building the image. Pass
+`SUPABASE_SERVICE_ROLE_KEY` only as a runtime environment variable; do not bake
+it into the image.
 
 Consult Docker's [getting started](https://docs.docker.com/go/get-started-sharing/)
 docs for more detail.

@@ -124,6 +124,8 @@ async function createRow(userId: string, testId: string, ids: string[], minutes:
   };
   if (!UUID.test(userId)) {
     memory.set(keyOf(userId, testId), row);
+    // Test logins are free to invent, so the oldest are dropped rather than letting the map grow for ever.
+    if (memory.size > 2000) memory.delete(memory.keys().next().value as string);
     return row;
   }
   const db = getSupabaseAdmin();

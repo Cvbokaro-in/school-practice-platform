@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
  */
 export type LimitResult = { ok: boolean; retryAfter: number };
 
-const MAX_KEYS = 20_000;
+const MAX_KEYS = 200_000; // 5000 people use several routes each; a smaller map would forget their counts
 
 type Entry = { start: number; current: number; previous: number };
 const memory = new Map<string, Entry>();

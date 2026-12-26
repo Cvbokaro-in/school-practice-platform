@@ -5,35 +5,11 @@ import { useRouter } from "next/navigation";
 import { getAuthSession, renewAccessToken } from "@/lib/authSession";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
-export const REALTIME_TABLES = [
-  "activity_log",
-  "ai_flags",
-  "announcements",
-  "applied_sql_files",
-  "attempt_answers",
-  "chapters",
-  "daily_attempts",
-  "daily_questions",
-  "doubts",
-  "login_audit",
-  "mock_test_questions",
-  "mock_test_submissions",
-  "mock_tests",
-  "papers",
-  "profiles",
-  "qotd",
-  "question_answers",
-  "questions",
-  "revision_sheets",
-  "study_activity",
-  "study_time",
-  "subjects",
-  "test_attempts",
-  "test_progress",
-  "test_questions",
-  "tests",
-  "tutor_messages",
-] as const;
+/*
+ * Only tables that a component listens to (useRealtimeSync), because Supabase checks every change against every open page.
+ * Listening to the study-time tables meant thousands of students' own saves came back to them, and to every admin, all day.
+ */
+export const REALTIME_TABLES = ["announcements"] as const;
 
 export type RealtimeTable = (typeof REALTIME_TABLES)[number];
 export type RealtimeChange = {

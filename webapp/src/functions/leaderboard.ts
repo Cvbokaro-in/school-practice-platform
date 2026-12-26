@@ -6,6 +6,7 @@ import {
   HttpError,
   verifyStudentToken,
 } from "../config/supabaseAdmin";
+import { serverCache } from "../lib/serverCache";
 import { ok, fail, toResponse, type BackendRequest, type BackendResponse } from "./http";
 import { STREAK_GOAL_SECONDS, istToday } from "./studyTime";
 
@@ -126,14 +127,26 @@ function trim(board: LeaderEntry[], meId: string | null): LeaderEntry[] {
   return mine && !top.includes(mine) ? [...top, mine] : top;
 }
 
-export function buildLeaderboard(
+/** A whole class ranked, with full names: the same for everyone who looks, so it is worked out once and shared. */
+export type Ranking = {
+  classBoard: LeaderEntry[];
+  sectionBoards: Map<string, LeaderEntry[]>;
+  sectionTotals: Map<string, number>;
+  classTotal: number;
+  /** The section to show staff who did not choose one. */
+  firstSection: string;
+  /** Seconds on the platform today, per student. */
+  today: Map<string, number>;
+};
+
+export function rankClass(
   students: StudentRow[],
   attempts: AttemptRow[],
   daily: DailyRow[],
   activity: ActivityRow[],
-  opts: { classLevel: 10 | 12; section: string; meId: string | null; fullNames: boolean; focus?: StudyTimeRow[] | null },
+  opts: { classLevel: 10 | 12; focus?: StudyTimeRow[] | null },
   now = Date.now()
-): LeaderboardData {
+): Ranking {
   const avgSince = now - AVG_WINDOW_DAYS * DAY;
   const level = students.filter((s) => (s.class_level ?? 10) === opts.classLevel);
   const secOf = (s: StudentRow) => (s.section ?? "A").trim().toUpperCase() || "A";
@@ -196,44 +209,80 @@ export function buildLeaderboard(
       Math.min(dailyRecent.length, QOTD_CAP) +
       Math.min(revisions, REVISION_CAP) +
       Math.min(papers, PAPER_CAP);
-    const isMe = s.id === opts.meId;
     rows.push({
       id: s.id,
-      name: opts.fullNames || isMe ? (s.full_name?.trim() || "Student") : shortName(s.full_name),
+      name: s.full_name?.trim() || "Student",
       points: Math.round(points),
       avg: Math.round(avg),
       streak,
       attempts: recent.length,
       activeDays: activeDays.size,
       section: secOf(s),
-      isMe,
+      isMe: false,
     });
   }
 
-  const classBoard = rankEntries(rows);
-  const sectionBoard = rankEntries(rows.filter((r) => r.section === opts.section));
-  const me = classBoard.find((e) => e.id === opts.meId) ?? null;
-  const sections = [...new Set(level.map(secOf))].sort();
+  const bySection = new Map<string, Omit<LeaderEntry, "rank">[]>();
+  for (const r of rows) {
+    const list = bySection.get(r.section) ?? [];
+    list.push(r);
+    bySection.set(r.section, list);
+  }
+  const sectionTotals = new Map<string, number>();
+  for (const s of level) sectionTotals.set(secOf(s), (sectionTotals.get(secOf(s)) ?? 0) + 1);
+  const day = istToday(now);
+
+  return {
+    classBoard: rankEntries(rows),
+    sectionBoards: new Map([...bySection].map(([section, list]) => [section, rankEntries(list)])),
+    sectionTotals,
+    classTotal: level.length,
+    firstSection: students[0] ? secOf(students[0]) : "A",
+    today: new Map((opts.focus ?? []).filter((f) => f.activity_date.slice(0, 10) === day).map((f) => [f.student_id, f.seconds])),
+  };
+}
+
+/** What one viewer sees: the top of each board and their own row. Other students' names are shortened unless staff are looking. */
+export function viewRanking(
+  r: Ranking,
+  opts: { classLevel: 10 | 12; section: string; meId: string | null; fullNames: boolean }
+): LeaderboardData {
+  const show = (e: LeaderEntry): LeaderEntry => {
+    const isMe = e.id === opts.meId;
+    return { ...e, name: opts.fullNames || isMe ? e.name : shortName(e.name), isMe };
+  };
+  const sectionBoard = r.sectionBoards.get(opts.section) ?? [];
+  const mine = r.classBoard.find((e) => e.id === opts.meId);
+  const me = mine ? show(mine) : null;
 
   return {
     classLevel: opts.classLevel,
     section: opts.section,
-    sections,
-    sectionBoard: trim(sectionBoard, opts.meId),
-    classBoard: trim(classBoard, opts.meId),
+    sections: [...r.sectionTotals.keys()].sort(),
+    sectionBoard: trim(sectionBoard, opts.meId).map(show),
+    classBoard: trim(r.classBoard, opts.meId).map(show),
     sectionSize: sectionBoard.length,
-    classSize: classBoard.length,
-    sectionTotal: level.filter((s) => secOf(s) === opts.section).length,
-    classTotal: level.length,
+    classSize: r.classBoard.length,
+    sectionTotal: r.sectionTotals.get(opts.section) ?? 0,
+    classTotal: r.classTotal,
     me,
     sectionRank: sectionBoard.find((e) => e.id === opts.meId)?.rank ?? null,
     classRank: me?.rank ?? null,
     formula: { perDay: STREAK_BONUS_PER_DAY, cap: STREAK_BONUS_CAP, windowDays: AVG_WINDOW_DAYS },
-    todaySeconds: opts.meId
-      ? ((opts.focus ?? []).find((f) => f.student_id === opts.meId && f.activity_date.slice(0, 10) === istToday(now))?.seconds ?? 0)
-      : 0,
+    todaySeconds: (opts.meId && r.today.get(opts.meId)) || 0,
     goalSeconds: STREAK_GOAL_SECONDS,
   };
+}
+
+export function buildLeaderboard(
+  students: StudentRow[],
+  attempts: AttemptRow[],
+  daily: DailyRow[],
+  activity: ActivityRow[],
+  opts: { classLevel: 10 | 12; section: string; meId: string | null; fullNames: boolean; focus?: StudyTimeRow[] | null },
+  now = Date.now()
+): LeaderboardData {
+  return viewRanking(rankClass(students, attempts, daily, activity, opts, now), opts);
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
@@ -243,14 +292,92 @@ export async function fetchAll<T>(
   page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
 ): Promise<T[]> {
   const size = 1000;
-  const out: T[] = [];
-  for (let from = 0; from < 100_000; from += size) {
-    const { data, error } = await page(from, from + size - 1);
+  const read = async (n: number) => {
+    const { data, error } = await page(n * size, n * size + size - 1);
     if (error) throw new HttpError(500, `Could not load class data: ${error.message}`);
-    out.push(...(data ?? []));
-    if (!data || data.length < size) break;
+    return data ?? [];
+  };
+  const out = await read(0);
+  if (out.length < size) return out;
+  // Longer tables are read four pages at a time: one after another, a large school's rows take many seconds.
+  for (let n = 1; n < 1000; n += 4) {
+    for (const rows of await Promise.all([read(n), read(n + 1), read(n + 2), read(n + 3)])) {
+      out.push(...rows);
+      if (rows.length < size) return out;
+    }
   }
   return out;
+}
+
+/*
+ * Both classes' rankings, worked out once a minute and shared by everyone. A large school has hundreds of thousands of rows
+ * here, far too many to read or rank for each request. After the first time nobody waits: the old one is served while the new
+ * one is made. They hold student names, so they stay in memory (never the disk snapshot), and suspending or editing a user
+ * drops them at once (the "users" tag).
+ */
+export function loadRankings(db: ReturnType<typeof getSupabaseAdmin>) {
+  return serverCache.getOrFetch(
+    "leaderboard:ranked",
+    async () => {
+      const [students, attempts, daily, activity, focus] = await readRows(db);
+      const known = students.filter((s) => s.class_level != null);
+      const rank = (classLevel: 10 | 12) => rankClass(known, attempts, daily, activity, { classLevel, focus });
+      return { 10: rank(10), 12: rank(12) };
+    },
+    { ttlMs: 60_000, staleWhileRevalidateMs: 60_000, tags: ["users"], persistToDisk: false }
+  );
+}
+
+function readRows(db: ReturnType<typeof getSupabaseAdmin>) {
+  const sinceDays = new Date(Date.now() - STREAK_LOOKBACK_DAYS * DAY);
+  return Promise.all([
+    fetchAll<StudentRow>((from, to) =>
+      db
+        .from("profiles")
+        .select("id, full_name, class_level, section")
+        .eq("role", "student")
+        .eq("is_suspended", false)
+        .order("id")
+        .range(from, to)
+    ),
+    fetchAll<AttemptRow & { id: string }>((from, to) =>
+      db
+        .from("test_attempts")
+        .select("id, student_id, percentage, submitted_at")
+        .gte("submitted_at", sinceDays.toISOString())
+        .order("id")
+        .range(from, to)
+    ),
+    fetchAll<DailyRow & { id: string }>((from, to) =>
+      db
+        .from("daily_attempts")
+        .select("id, student_id, submitted_date")
+        .gte("submitted_date", sinceDays.toISOString().slice(0, 10))
+        .order("id")
+        .range(from, to)
+    ),
+    // study_activity may not exist yet on an older database; ranking then simply ignores it.
+    fetchAll<ActivityRow & { id: string }>((from, to) =>
+      db
+        .from("study_activity")
+        .select("id, student_id, kind, item_key, activity_date")
+        .gte("activity_date", sinceDays.toISOString().slice(0, 10))
+        .order("id")
+        .range(from, to)
+    ).catch(() => [] as (ActivityRow & { id: string })[]),
+    // study_time may not exist yet: null then means "use the older streak rule".
+    fetchAll<StudyTimeRow>((from, to) =>
+      db
+        .from("study_time")
+        .select("student_id, activity_date, seconds")
+        .gte("activity_date", sinceDays.toISOString().slice(0, 10))
+        // Only days that reached the goal count toward a streak; today's rows are kept for "minutes so far".
+        .or(`seconds.gte.${STREAK_GOAL_SECONDS},activity_date.eq.${istToday()}`)
+        .order("student_id")
+        .order("activity_date")
+        .range(from, to)
+    ).catch(() => null),
+  ]);
 }
 
 export async function handleLeaderboard(req: BackendRequest): Promise<BackendResponse> {
@@ -277,57 +404,10 @@ export async function handleLeaderboard(req: BackendRequest): Promise<BackendRes
       meId = user.userId;
     }
 
-    const sinceDays = new Date(Date.now() - STREAK_LOOKBACK_DAYS * DAY);
-    const [students, attempts, daily, activity, focus] = await Promise.all([
-      fetchAll<StudentRow>((from, to) =>
-        db
-          .from("profiles")
-          .select("id, full_name, class_level, section")
-          .eq("role", "student")
-          .eq("is_suspended", false)
-          .eq("class_level", classLevel)
-          .order("id")
-          .range(from, to)
-      ),
-      fetchAll<AttemptRow & { id: string }>((from, to) =>
-        db
-          .from("test_attempts")
-          .select("id, student_id, percentage, submitted_at")
-          .gte("submitted_at", sinceDays.toISOString())
-          .order("id")
-          .range(from, to)
-      ),
-      fetchAll<DailyRow & { id: string }>((from, to) =>
-        db
-          .from("daily_attempts")
-          .select("id, student_id, submitted_date")
-          .gte("submitted_date", sinceDays.toISOString().slice(0, 10))
-          .order("id")
-          .range(from, to)
-      ),
-      // study_activity may not exist yet on an older database; ranking then simply ignores it.
-      fetchAll<ActivityRow & { id: string }>((from, to) =>
-        db
-          .from("study_activity")
-          .select("id, student_id, kind, item_key, activity_date")
-          .gte("activity_date", sinceDays.toISOString().slice(0, 10))
-          .order("id")
-          .range(from, to)
-      ).catch(() => [] as (ActivityRow & { id: string })[]),
-      // study_time may not exist yet: null then means "use the older streak rule".
-      fetchAll<StudyTimeRow>((from, to) =>
-        db
-          .from("study_time")
-          .select("student_id, activity_date, seconds")
-          .gte("activity_date", sinceDays.toISOString().slice(0, 10))
-          .order("student_id")
-          .order("activity_date")
-          .range(from, to)
-      ).catch(() => null),
-    ]);
-    if (!section) section = (students[0]?.section ?? "A").trim().toUpperCase() || "A";
+    const ranking = (await loadRankings(db))[classLevel];
+    if (!section) section = ranking.firstSection;
 
-    return ok(buildLeaderboard(students, attempts, daily, activity, { classLevel, section, meId, fullNames: staff, focus }));
+    return ok(viewRanking(ranking, { classLevel, section, meId, fullNames: staff }));
   } catch (err) {
     return toResponse(err);
   }

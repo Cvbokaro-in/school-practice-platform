@@ -9,35 +9,18 @@ GitHub tells the "runner" on the school PC
       |
 Runner builds a NEW image from the code      (unchanged steps are reused, so it is fast)
       |
-Windows: tests candidate on port 3100 before touching the live site
-Ubuntu: replaces the live service on port 3000 (brief outage)
+Runner starts the new image on port 3100 and checks /api/health and /login
+      |-- fails -> stop. The live site is never touched. The Actions page shows a red cross.
       |
-Runner checks /api/health and /login
+Runner swaps the live site to the new image
+      |
+Runner checks the live site answers
       |-- fails -> puts the previous image back automatically
       |
-Done (the previous image is retained for rollback)
+Done (old unused images are cleaned up)
 ```
 
-Files: `.github/workflows/deploy.yml` (the trigger), `scripts/deploy.ps1` (Windows deployment), `scripts/deploy.sh` (Ubuntu/Linux deployment), and `compose.yaml` (how the container runs).
-
-## Ubuntu/Linux deployment
-
-The workflow expects a self-hosted Linux runner with Docker Engine and Docker
-Compose v2 installed. Store the production environment file outside the runner
-workspace at `/opt/boardprep/.env` and make it readable by the runner account;
-the deploy script temporarily copies it into the checked-out repository with
-mode `600` for Compose, then removes that copy. Alternatively, set
-`BOARDPREP_ENV_FILE` to another persistent file path. Configure the runner with
-the `self-hosted`, `linux`, and `boardprep` labels used by
-`.github/workflows/deploy.yml`.
-
-The Ubuntu script uses only port 3000. It builds the image, replaces the live
-container, then checks the health and login routes; expect a brief outage while
-the replacement starts. The previous image is retained and restored
-automatically if the live health check fails. Run
-`bash scripts/deploy.sh --rollback` on the server to restore the previous
-image manually. See [README.Docker.md](../README.Docker.md#ubuntu-server-deployment)
-for a first deployment walkthrough.
+Files: `.github/workflows/deploy.yml` (the trigger), `scripts/deploy.ps1` (the steps), `compose.yaml` (how the container runs).
 
 ## One-time setup on the school PC
 

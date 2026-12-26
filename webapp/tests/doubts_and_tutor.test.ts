@@ -225,7 +225,7 @@ test("bearer token parsing", () => {
 test("tutor tags become flags, and visits split after 30 minutes away", async () => {
   const { parseTutorTag } = await import("../src/services/tutorService.ts");
   const { visitStartFor } = await import("../src/services/activityService.ts");
-  const { toVisits } = await import("../src/functions/adminActivity.ts");
+  const { toRecentVisits, toVisits } = await import("../src/functions/adminActivity.ts");
 
   assert.equal(parseTutorTag("[[STUDY]]\nA").flag, undefined);
   assert.equal(parseTutorTag("[[OFF_STUDY]]\nA").flag, "off_study");
@@ -244,4 +244,20 @@ test("tutor tags become flags, and visits split after 30 minutes away", async ()
     { visit_start: "2026-01-01T10:00:00Z", screen: "PYQ: Maths", seconds: 900 },
   ]);
   assert.deepEqual(visits.map((v) => v.seconds), [10, 930]);
+
+  const recent = toRecentVisits(
+    [
+      { student_id: "student-1", visit_start: "2026-01-01T10:00:00Z", screen: "Dashboard", seconds: 30 },
+      { student_id: "student-2", visit_start: "2026-01-01T10:00:00Z", screen: "Books", seconds: 60 },
+      { student_id: "student-1", visit_start: "2026-01-01T10:00:00Z", screen: "PYQ: Maths", seconds: 15 },
+    ],
+    [
+      { id: "student-1", full_name: "Asha", role: "student", class_level: 10 },
+      { id: "student-2", full_name: "Ravi", role: "student", class_level: 12 },
+    ]
+  );
+  assert.deepEqual(recent.map((visit) => [visit.studentId, visit.name, visit.seconds]), [
+    ["student-1", "Asha", 45],
+    ["student-2", "Ravi", 60],
+  ]);
 });

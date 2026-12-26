@@ -20,9 +20,10 @@ export async function touchSession(studentId: string): Promise<void> {
     if (!backendSupabaseConfigured || !UUID.test(studentId)) return;
     const db = getSupabaseAdmin();
     const now = new Date().toISOString();
-    const { data } = await db.from("student_sessions").select("id, last_seen_at").eq("student_id", studentId).order("last_seen_at", { ascending: false }).limit(1).maybeSingle();
-    if (data && Date.now() - Date.parse(data.last_seen_at) < SAME_VISIT_MS) await db.from("student_sessions").update({ last_seen_at: now }).eq("id", data.id);
-    else await db.from("student_sessions").insert({ student_id: studentId });
+    // One query while a visit is going on; a second only to start a new one.
+    const since = new Date(Date.now() - SAME_VISIT_MS).toISOString();
+    const { data, error } = await db.from("student_sessions").update({ last_seen_at: now }).eq("student_id", studentId).gt("last_seen_at", since).select("id");
+    if (!error && !data?.length) await db.from("student_sessions").insert({ student_id: studentId });
   } catch {
     /* student_sessions may not exist yet */
   }
