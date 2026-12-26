@@ -11,13 +11,18 @@ import { loadAttempts } from "@/lib/store";
 import { subjectById, testMarks } from "@/data/contentMeta";
 import { fetchMocks, getInitialMocks } from "@/lib/mocks";
 import { count } from "@/lib/format";
-import type { Attempt, Test } from "@/lib/types";
+import type { Attempt, Subject, Test } from "@/lib/types";
 
 export default function TestList({ type }: { type: "mock" | "revision" }) {
   const session = useSession();
   const [classLevel] = useClassLevel();
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
   const [list, setList] = useState<Test[]>(() => getInitialMocks({ classLevel, type }));
+  const [subjectState, setSubjectState] = useState<{
+    classLevel: 10 | 12;
+    subjects: Subject[];
+  } | null>(null);
+  const subjectCatalog = subjectState?.classLevel === classLevel ? subjectState.subjects : [];
   /** The class whose full list has arrived. Until then `list` may hold only a sample, so its counts are not shown. */
   const [readyFor, setReadyFor] = useState<number | null>(null);
 
@@ -28,17 +33,18 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
   useEffect(() => {
     let active = true;
     setList(getInitialMocks({ classLevel, type }));
+    const applyData = (synced: { tests: Test[]; subjects: Subject[] }) => {
+      if (!active) return;
+      setSubjectState({
+        classLevel,
+        subjects: synced.subjects.filter((subject) => subject.classLevel === classLevel),
+      });
+      if (synced.tests.length > 0) setList(synced.tests);
+    };
     fetchMocks({ classLevel, type }, (synced) => {
-      if (active && synced.tests && synced.tests.length > 0) {
-        setList(synced.tests);
-      }
+      applyData(synced);
     })
-      .then((data) => {
-        if (!active) return;
-        if (data.tests && data.tests.length > 0) {
-          setList(data.tests);
-        }
-      })
+      .then(applyData)
       .catch(() => {
         // Initial mocks are already shown
       })
@@ -73,7 +79,7 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
         </div>
       ) : type === "mock" ? (
         <>
-          <MockFolders tests={list} attempts={attempts} counting={readyFor !== classLevel} />
+          <MockFolders tests={list} subjects={subjectCatalog} attempts={attempts} counting={readyFor !== classLevel} />
         </>
       ) : (
         <ul className="grid2">

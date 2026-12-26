@@ -2,19 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import FolderRail, { type RailFolder } from "@/components/FolderRail";
-import { subjectById, testMarks } from "@/data/contentMeta";
+import { testMarks } from "@/data/contentMeta";
 import { count } from "@/lib/format";
-import type { Attempt, Test } from "@/lib/types";
+import type { Attempt, Subject, Test } from "@/lib/types";
 
 /* One folder per subject. Tap it and that subject's mock tests open below; tap a test to start it. */
-export default function MockFolders({ tests, attempts, counting }: { tests: Test[]; attempts: Attempt[] | null; counting?: boolean }) {
+export default function MockFolders({ tests, subjects, attempts, counting }: { tests: Test[]; subjects: Subject[]; attempts: Attempt[] | null; counting?: boolean }) {
   const router = useRouter();
   const bySubject = new Map<string, Test[]>();
   for (const t of tests) bySubject.set(t.subjectId, [...(bySubject.get(t.subjectId) ?? []), t]);
+  const subjectNames = new Map(subjects.map((subject) => [subject.id, subject.name]));
 
   const folders: RailFolder[] = [...bySubject.entries()].map(([subjectId, list]) => ({
     id: subjectId,
-    label: subjectById(subjectId)?.name ?? "Mock tests",
+    label: subjectNames.get(subjectId) ?? list[0]?.subjectName ?? subjectId,
     sub: counting ? "Loading tests…" : count(list.length, "test"),
     entries: list.map((t) => {
       const last = attempts?.find((a) => a.testId === t.id);

@@ -19,6 +19,7 @@ import type {
   Question,
   QuestionResult,
   ScoreResult,
+  Subject,
   Test,
   TopicResult,
 } from "../lib/types";
@@ -1677,17 +1678,28 @@ export async function listAttempts(userId: string, testId?: string): Promise<Att
   );
 }
 
-export async function listSubjects() {
+export function mapSubjectRows(
+  rows: Array<{ id: string; class_level: number; name: string }>
+): Subject[] {
+  return rows.map((row) => ({
+    id: row.id,
+    classLevel: Number(row.class_level) === 12 ? 12 : 10,
+    name: row.name,
+    chapters: [],
+  }));
+}
+
+export async function listSubjects(): Promise<Subject[]> {
   if (!supabaseIsConfigured) {
-    return sampleSubjects;
+    return [];
   }
   return serverCache.getOrFetch(
     "mocks:subjects",
     async () => {
       const supabase = getSupabaseAdmin();
-      const { data, error } = await supabase.from("subjects").select("id, class_level, name, created_at").order("name", { ascending: true });
+      const { data, error } = await supabase.from("subjects").select("id, class_level, name").order("name", { ascending: true });
       if (error) throw new HttpError(500, error.message);
-      return data && data.length > 0 ? data : sampleSubjects;
+      return mapSubjectRows(data ?? []);
     },
     { ttlMs: 300_000, staleWhileRevalidateMs: 600_000, tags: ["mocks", "curriculum"] }
   );
