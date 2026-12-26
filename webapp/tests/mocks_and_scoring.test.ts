@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   evaluateSubjectiveHeuristic,
   matchesKeywords,
+  mapSubjectRows,
   scoreAttemptPure,
   scoreQuestionPure,
   submitTestAttempt,
@@ -66,6 +67,19 @@ const answerKeys = new Map<string, AnswerKeyRecord>([
     },
   ],
 ]);
+
+test("mapSubjectRows returns the class-level shape used by student subject pickers", () => {
+  assert.deepEqual(
+    mapSubjectRows([
+      { id: "maths-10", class_level: 10, name: "Mathematics" },
+      { id: "physics-12", class_level: 12, name: "Physics" },
+    ]),
+    [
+      { id: "maths-10", classLevel: 10, name: "Mathematics", chapters: [] },
+      { id: "physics-12", classLevel: 12, name: "Physics", chapters: [] },
+    ]
+  );
+});
 
 test("MCQ scoring accepts both option index and option text", () => {
   const q = sampleQuestions[0];

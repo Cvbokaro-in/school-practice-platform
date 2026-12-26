@@ -1,6 +1,6 @@
 import { clearCachedAccessToken, getAccessToken, SAVE_UNCONFIRMED } from "./apiAuth";
 import { getCached, invalidateClientCache, setCached, swrFetch } from "./clientCache";
-import { chapterName, subjectById, subjects, testMarks, tests as sampleTests } from "@/data/contentMeta";
+import { chapterName, subjectById, testMarks, tests as sampleTests } from "@/data/contentMeta";
 import { extractKeywordsFromAnswer, scoreAttempt } from "./scoring";
 import type { Attempt, Question, Subject, Test } from "./types";
 
@@ -90,7 +90,7 @@ export function getInitialMocks(filters?: {
   type?: "mock" | "revision";
   subjectId?: string;
 }): Test[] {
-  const cacheKey = `mocks:list:${filters?.classLevel ?? "all"}:${filters?.type ?? "all"}:${filters?.subjectId ?? "all"}`;
+  const cacheKey = `mocks:list:v2:${filters?.classLevel ?? "all"}:${filters?.type ?? "all"}:${filters?.subjectId ?? "all"}`;
   const cachedServer = getCached<{ tests: Test[]; subjects: Subject[] }>(cacheKey)?.tests ?? [];
   const localMocks = [
     ...loadLocalCustomMocks().map((m) => m.test),
@@ -283,7 +283,7 @@ export async function fetchMocks(
   },
   onUpdate?: (data: { tests: Test[]; subjects: Subject[] }) => void
 ): Promise<{ tests: Test[]; subjects: Subject[] }> {
-  const cacheKey = `mocks:list:${filters?.classLevel ?? "all"}:${filters?.type ?? "all"}:${filters?.subjectId ?? "all"}`;
+  const cacheKey = `mocks:list:v2:${filters?.classLevel ?? "all"}:${filters?.type ?? "all"}:${filters?.subjectId ?? "all"}`;
   const params = new URLSearchParams();
   if (filters?.classLevel) params.set("classLevel", String(filters.classLevel));
   if (filters?.type) params.set("type", filters.type);
@@ -310,7 +310,7 @@ export async function fetchMocks(
           subjects?: Subject[];
           error?: string;
         };
-        if (res.ok && Array.isArray(json.tests) && json.tests.length > 0) {
+        if (res.ok && Array.isArray(json.tests)) {
           const serverTests = json.tests;
           for (const st of serverTests) {
             if (st.questions && st.questions.length > 0) {
@@ -322,9 +322,10 @@ export async function fetchMocks(
             ...localMocks.filter((t) => !seen.has(t.id)),
             ...serverTests,
           ];
+          const serverSubjects = Array.isArray(json.subjects) ? json.subjects : [];
           return {
             tests: merged,
-            subjects: json.subjects && json.subjects.length > 0 ? json.subjects : subjects,
+            subjects: serverSubjects,
           };
         }
       } catch {
@@ -332,7 +333,7 @@ export async function fetchMocks(
       }
       return getCached<{ tests: Test[]; subjects: Subject[] }>(cacheKey) ?? {
         tests: initialTests,
-        subjects,
+        subjects: [],
       };
     },
     {
