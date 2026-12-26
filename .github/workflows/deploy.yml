@@ -23,4 +23,4 @@ jobs:
 
       - name: Build, test, swap
         shell: bash
-        run: ./scripts/deploy.sh
+        run: bash ./scripts/deploy.sh

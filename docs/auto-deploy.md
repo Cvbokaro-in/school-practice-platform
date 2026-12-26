@@ -17,10 +17,27 @@ Runner swaps the live site to the new image
 Runner checks the live site answers
       |-- fails -> puts the previous image back automatically
       |
-Done (old unused images are cleaned up)
+Done (the previous image is retained for rollback)
 ```
 
-Files: `.github/workflows/deploy.yml` (the trigger), `scripts/deploy.ps1` (the steps), `compose.yaml` (how the container runs).
+Files: `.github/workflows/deploy.yml` (the trigger), `scripts/deploy.ps1` (Windows deployment), `scripts/deploy.sh` (Ubuntu/Linux deployment), and `compose.yaml` (how the container runs).
+
+## Ubuntu/Linux deployment
+
+The workflow expects a self-hosted Linux runner with Docker Engine and Docker
+Compose v2 installed. Store the production environment file outside the runner
+workspace at `/opt/boardprep/.env` and make it readable by the runner account;
+the deploy script temporarily copies it into the checked-out repository with
+mode `600` for Compose, then removes that copy. Alternatively, set
+`BOARDPREP_ENV_FILE` to another persistent file path. Configure the runner with
+the `self-hosted`, `linux`, and `boardprep` labels used by
+`.github/workflows/deploy.yml`.
+
+The script tests a candidate before touching the live service, retains the
+previous image, and rolls back automatically if the live health check fails.
+Run `bash scripts/deploy.sh --rollback` on the server to restore the previous
+image manually. See [README.Docker.md](../README.Docker.md#ubuntu-server-deployment)
+for a first deployment walkthrough.
 
 ## One-time setup on the school PC
 
