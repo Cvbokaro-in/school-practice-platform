@@ -23,4 +23,6 @@ jobs:
 
       - name: Build, test, swap
         shell: bash
+        env:
+          BOARDPREP_ENV_FILE: /home/cvbokaro/apps/boardprep/.env
         run: bash ./scripts/deploy.sh
