@@ -12,7 +12,8 @@ Quick Tunnels have a temporary URL and are for testing, not production.
    `setup.bat` already calls `db-setup.bat`; if `DATABASE_URL` is set, that
    first database setup uses that URL. To avoid running migrations against a
    hosted database, remove/comment `DATABASE_URL` in `.env` before setup.
-3. Start local Supabase from the repository root:
+3. Make your own database keys (see [Database keys](#database-keys)), then
+   start local Supabase from the repository root:
 
    ```powershell
    npx supabase start
@@ -53,6 +54,58 @@ The Quick Tunnel URL changes when restarted. If email confirmation or Auth
 redirects are enabled, update the local Supabase Auth URL/redirect settings in
 Studio (http://localhost:54323) to allow the current Quick Tunnel URL.
 
+## Database keys
+
+The Supabase CLI ships with keys that are **public**, and its local gateway
+checks no key at all on its admin routes. Make your own keys once, before the
+first `npx supabase start`:
+
+1. Print three random values and paste the lines into the root `.env` (and into
+   `C:\boardprep\.env` if you use `scripts/deploy.ps1`):
+
+   ```powershell
+   node -e "const c=require('crypto');for(const [n,p] of [['BP_JWT',''],['BP_PUBLISHABLE_KEY','sb_publishable_'],['BP_SECRET_KEY','sb_secret_']])console.log(n+'='+p+c.randomBytes(32).toString('base64url'))"
+   ```
+
+2. Make the signing key (`supabase/signing_keys.json`, ignored by git):
+
+   ```powershell
+   npx supabase gen signing-key --append
+   ```
+
+3. Restart with `npx supabase stop` and then `npx supabase start`. Plain `stop`
+   keeps your data; `stop --no-backup` and `db reset` **delete it**.
+4. Run `npx supabase status -o env` and check that no value reads `env(...)`:
+   that text would be used as the key. Put the new `ANON_KEY` and
+   `SERVICE_ROLE_KEY` in `.env` and rebuild the app. The old ones stop working.
+
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` is sent to every browser. Never put
+`SERVICE_ROLE_KEY` or a secret key there: the app refuses to build or start if
+you do.
+
+## A public address for the database
+
+Never point a tunnel at port 54321. To give the database its own address, run the
+filter in [docker/db-gateway.conf](docker/db-gateway.conf), which forwards only
+what the app uses, and point the tunnel at it:
+
+```powershell
+docker run -d --name supabase-public --restart unless-stopped -p 127.0.0.1:8081:8081 --add-host host.docker.internal:host-gateway -v "${PWD}/docker/db-gateway.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine
+```
+
+Before opening the tunnel, the first two must print `404` and the last `200`
+(`curl.exe` on Windows, `curl` elsewhere):
+
+```powershell
+curl.exe -s -o NUL -w "%{http_code}" http://localhost:8081/pg/
+curl.exe -s -o NUL -w "%{http_code}" http://localhost:8081/mcp
+curl.exe -s -o NUL -w "%{http_code}" http://localhost:8081/auth/v1/health
+```
+
+```powershell
+cloudflared tunnel --url http://localhost:8081
+```
+
 ## Stop services
 
 ```powershell
@@ -67,7 +120,8 @@ the public internet for as long as the tunnel is running.
 ## Ubuntu Server
 
 From the repository root, start Supabase and apply database setup separately
-if you are using the local stack, then run the launcher:
+if you are using the local stack ([Database keys](#database-keys) first), then
+run the launcher:
 
 ```bash
 npx supabase start

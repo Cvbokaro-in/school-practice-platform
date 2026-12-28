@@ -68,6 +68,22 @@ for (const [key, value] of Object.entries(process.env)) {
   }
 }
 
+// Everything NEXT_PUBLIC_ is built into the pages, so an all-access key in one hands every visitor the whole database.
+// The build (and the server) refuses to run instead. The message never includes the key.
+function isSecretKey(value: string): boolean {
+  if (value.startsWith("sb_secret_") || value === process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return true;
+  try {
+    return JSON.parse(Buffer.from(value.split(".")[1], "base64url").toString()).role === "service_role";
+  } catch {
+    return false; // not a token
+  }
+}
+for (const [key, value] of Object.entries(publicEnvFromRoot)) {
+  if (isSecretKey(value.trim())) {
+    throw new Error(`${key} holds a secret (service role) key, which would be sent to every browser. Put the anon or publishable key there.`);
+  }
+}
+
 const isDev = process.env.NODE_ENV !== "production";
 
 // Supabase is the only third-party origin the browser talks to. Auth, storage and realtime
@@ -111,7 +127,7 @@ const contentSecurityPolicy = [
   `img-src 'self' data: blob: https://*.supabase.co${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "font-src 'self' data:",
   `connect-src ${connectSources.join(" ")}`,
-  `frame-src 'self' blob: data: https://*.supabase.co${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
+  `frame-src 'self' blob: data: https://bhargow.lovable.app https://virat-kumar.vercel.app https://*.supabase.co${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
