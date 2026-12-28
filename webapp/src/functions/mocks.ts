@@ -88,7 +88,15 @@ export async function handleMocks(req: BackendRequest): Promise<BackendResponse>
         listSubjects(),
       ]);
 
-      return okPrivateRead({ tests, subjects });
+      const subjectNames = new Map(
+        subjects.map((subject) => [String(subject.id), String(subject.name)])
+      );
+      const namedTests = tests.map((test) => ({
+        ...test,
+        subjectName: subjectNames.get(test.subjectId) ?? test.subjectName ?? test.subjectId,
+      }));
+
+      return okPrivateRead({ tests: namedTests, subjects });
     }
 
     if (req.method === "POST") {
