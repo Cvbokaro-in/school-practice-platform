@@ -23,7 +23,8 @@
 .fr-arrow { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer; }
 .fr-rail { list-style: none; margin: 0; padding: 0.2rem 0.2rem 0.8rem; display: flex; gap: 0.7rem; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
 .fr-rail > li { flex: none; scroll-snap-align: start; }
-.fr-chip { display: grid; gap: 2px; min-width: 150px; max-width: 230px; min-height: 56px; padding: 0.65rem 1rem; text-align: left; font: inherit; cursor: pointer; color: var(--coffee-deep, #2b211b); background: var(--paper); border: 1px solid color-mix(in srgb, var(--coffee, #3a3029) 25%, transparent); border-radius: 999px; }
+.fr-chip { display: grid; gap: 2px; min-width: 150px; max-width: 230px; min-height: 56px; padding: 0.65rem 1rem; text-align: left; font: inherit; cursor: pointer; color: var(--coffee-deep, #2b211b); background: var(--paper); border: 1px solid color-mix(in srgb, var(--coffee, #3a3029) 25%, transparent); border-radius: 16px; line-height: 1.4; }
+.fr-chip strong, .fr-chip small { overflow-wrap: anywhere; }
 .fr-chip small { font-size: 0.78rem; opacity: 0.75; }
 .fr-chip.on { outline: 2px solid var(--yellow); outline-offset: 1px; }
 .fr-chip.muted-chip { opacity: 0.65; }
