@@ -7,6 +7,7 @@ import {
 } from "../config/supabaseAdmin";
 import { AUTO_SUSPENDED_BY, autoReason, MAX_MOCK_WARNINGS } from "../config/suspension";
 import { applySuspension } from "./suspension";
+import { raiseFlag } from "../services/flagService";
 import { asObject, authenticate, fail, ok, toResponse, type BackendRequest, type BackendResponse } from "./http";
 
 /*
@@ -123,6 +124,8 @@ async function createRow(userId: string, testId: string, ids: string[], minutes:
   };
   if (!UUID.test(userId)) {
     memory.set(keyOf(userId, testId), row);
+    // Test logins are free to invent, so the oldest are dropped rather than letting the map grow for ever.
+    if (memory.size > 2000) memory.delete(memory.keys().next().value as string);
     return row;
   }
   const db = getSupabaseAdmin();
@@ -186,6 +189,8 @@ export async function recordViolation(userId: string, testId: string): Promise<S
     .eq("id", row.id!);
   if (error) throw new HttpError(503, `Could not record the warning: ${error.message}`);
   const state = toState(next, now);
+  // From the second warning on, the admin sees the student in the Flags list.
+  if (next.violations >= 2) await raiseFlag(userId, "mock_warning", { warnings: next.violations, test: await titleOf(testId) ?? null });
   if (next.violations >= MAX_MOCK_WARNINGS) {
     const reason = autoReason(await titleOf(testId));
     try {

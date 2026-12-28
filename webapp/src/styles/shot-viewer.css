@@ -20,17 +20,33 @@
   position: absolute;
   left: 0.7rem; /* the screenshots have an Ask AI button in the right corner */
   bottom: 0.7rem;
-  display: grid;
-  place-items: center;
-  width: 2.2rem;
-  height: 2.2rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  height: 2rem;
+  padding: 0 0.75rem 0 0.58rem;
   border-radius: 999px;
-  background: rgba(14, 11, 8, 0.82);
+  border: 1px solid rgba(246, 231, 214, 0.2);
+  background: rgba(14, 11, 8, 0.84);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   color: #f6e7d6;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.55);
   pointer-events: none;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
-.arc-shot:hover .arc-shot-hint, .arc-shot:focus-visible .arc-shot-hint { background: #c2470c; }
+.arc-shot-hint svg { flex: none; }
+.arc-shot:hover .arc-shot-hint,
+.arc-shot:focus-visible .arc-shot-hint {
+  background: #c2470c;
+  border-color: rgba(255, 224, 194, 0.48);
+  transform: translateY(-1px);
+}
 
 .shotv {
   position: fixed;

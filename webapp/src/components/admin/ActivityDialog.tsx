@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { apiCall } from "@/lib/apiAuth";
 import type { Visit } from "@/functions/adminActivity";
 
-const duration = (s: number) => (s < 60 ? `${s} sec` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
+export const duration = (s: number) => (s < 60 ? `${s} sec` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
 
 /* One student's visits: when they came online and how long they spent on each thing. */
 export default function ActivityDialog({ studentId, name, onClose }: { studentId: string; name: string; onClose: () => void }) {

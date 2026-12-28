@@ -3,7 +3,7 @@ import { backendSupabaseConfigured, getSupabaseAdmin } from "../config/supabaseA
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type XpKind = "mock" | "qotd" | "revision" | "paper" | "tutor" | "streak";
+export type XpKind = "mock" | "qotd" | "revision" | "paper" | "tutor" | "streak" | "time";
 
 /** XP for a finished mock test: 10 for finishing, up to 20 more for the score. */
 export const mockXp = (percentage: number) => 10 + Math.round(Math.max(0, Math.min(100, percentage)) / 5);
