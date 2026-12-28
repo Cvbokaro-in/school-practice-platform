@@ -146,6 +146,14 @@ export default function TeacherHomePage() {
       doodle: "book",
     },
     {
+      href: `${basePrefix}/pyqs`,
+      title: "PYQ Papers",
+      note: "Upload previous-year board question papers (PDFs) for Class 10 or 12",
+      icon: "questions",
+      tone: "blue",
+      doodle: "book",
+    },
+    {
       href: `${basePrefix}/doubts`,
       title: "Student Doubts",
       note: doubts === null ? "Answer what your students are stuck on" : openDoubts.length === 0 ? "No doubts are waiting for an answer" : `${count(openDoubts.length, "open doubt")} waiting for your answer`,

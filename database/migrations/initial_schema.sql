@@ -2,7 +2,7 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- 1. PROFILES TABLE (Linked to Supabase Auth)
-CREATE TABLE public.profiles (
+CREATE TABLE IF NOT EXISTS public.profiles (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid() REFERENCES auth.users(id) ON UPDATE CASCADE ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     full_name TEXT NOT NULL DEFAULT '',
     email TEXT,
@@ -123,7 +123,7 @@ CREATE OR REPLACE TRIGGER on_auth_user_created
     FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
 -- 2. SUBJECTS TABLE
-CREATE TABLE public.subjects (
+CREATE TABLE IF NOT EXISTS public.subjects (
     id TEXT PRIMARY KEY, -- e.g. 'maths-10', 'science-10'
     class_level INTEGER NOT NULL CHECK (class_level IN (10, 12)),
     name TEXT NOT NULL,
@@ -131,7 +131,7 @@ CREATE TABLE public.subjects (
 );
 
 -- 3. CHAPTERS TABLE
-CREATE TABLE public.chapters (
+CREATE TABLE IF NOT EXISTS public.chapters (
     id TEXT PRIMARY KEY, -- e.g. 'quadratic-equations', 'linear-equations'
     subject_id TEXT NOT NULL REFERENCES public.subjects(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
@@ -140,4 +140,4 @@ CREATE TABLE public.chapters (
 );
 
 -- Index foreign keys for query speed
-CREATE INDEX idx_chapters_subject_id ON public.chapters(subject_id);
+CREATE INDEX IF NOT EXISTS idx_chapters_subject_id ON public.chapters(subject_id);
