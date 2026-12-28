@@ -7,6 +7,8 @@ await runSqlFiles({
   files: [
     'initial_schema.sql',
     'questions_and_tests.sql',
+    'mock_tests.sql',
+    'mock_test_questions.sql',
     'attempts_and_progress.sql',
     'doubts_and_tutor.sql',
     'doubts_status_workflow.sql',
