@@ -14,8 +14,14 @@ declare global {
  * variables exposed via window.__BOARDPREP_ENV__ (for Railway deployments).
  * The `service_role` key must never appear anywhere in client code.
  */
-function readPublicEnv(key: string, fallbackKey?: string): string {
-  const fromBuild = process.env[key];
+function readPublicEnv(
+  key: "NEXT_PUBLIC_SUPABASE_URL" | "SUPABASE_ANON_KEY",
+  fallbackKey?: "SUPABASE_URL"
+): string {
+  const fromBuild =
+    key === "NEXT_PUBLIC_SUPABASE_URL"
+      ? process.env.NEXT_PUBLIC_SUPABASE_URL
+      : process.env.SUPABASE_ANON_KEY;
   if (fromBuild && fromBuild.trim() !== "") {
     return fromBuild.trim();
   }
