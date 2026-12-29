@@ -23,6 +23,7 @@ export const PEOPLE: readonly TeamPerson[] = [
     label: "Frontend",
     tags: ["Frontend", "UI", "Features"],
     bio: "Builds responsive interfaces and core user-facing features across BoardPrep, turning everyday study workflows into clean, intuitive screens.",
+    photo: "/team/bhargow-portrait.webp",
     x: 26,
     y: 12,
   },
