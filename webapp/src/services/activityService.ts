@@ -33,7 +33,7 @@ export function visitStartFor(last: { visit_start: string; updated_at: string } 
   return last && started - Date.parse(last.updated_at) < VISIT_GAP_MS ? last.visit_start : new Date(started).toISOString();
 }
 
-/** Adds time to the screen a student is on, for the admin's activity view. Best effort, like the above. */
+/** Adds time to the screen a person is on, for the admin's activity view (student_id is any profile). Best effort, like the above. */
 export async function recordScreenTime(userId: string, screen: unknown, seconds: number): Promise<void> {
   try {
     const name = typeof screen === "string" ? screen.trim().slice(0, 200) : "";
@@ -45,6 +45,8 @@ export async function recordScreenTime(userId: string, screen: unknown, seconds:
       .order("updated_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    // Never more than the time that really passed since their last report (with a little slack).
+    if (last) seconds = Math.min(seconds, Math.floor((Date.now() - Date.parse(last.updated_at)) / 1000) + 5);
     const visit_start = visitStartFor(last, seconds);
     // Usually the last report was for this same screen of this visit, so the row is already in hand.
     const row =

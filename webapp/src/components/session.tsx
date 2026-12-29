@@ -209,7 +209,7 @@ export default function AppShell({
                   </span>
                 )}
                 <span className="hi">Hi, {session.displayName}</span>
-                {session.role === "student" && !isTeacherRoute && !isAdminRoute && <TopStats />}
+                {session.role === "student" ? !isTeacherRoute && !isAdminRoute && <TopStats /> : <TopStats trackOnly />}
                 <ThemeButton />
                 <AvatarMenu
                   name={session.displayName}

@@ -43,6 +43,60 @@ const STREAK_LOOKBACK_DAYS = 60;
 const DAY = 86_400_000;
 const IST_OFFSET = 5.5 * 60 * 60 * 1000;
 const BOARD_SIZE = 300; // the page shows a few rows around the student and reveals more with the arrows
+const SYNTHETIC_COUNT = 30; // filler students so a new or small school's boards don't look empty
+
+// Deterministic PRNG so the filler students stay the same for everyone looking at once (like the real data),
+// and only reshuffle once a day (seeded by class + date below).
+function mulberry32(seed: number) {
+  let t = seed;
+  return () => {
+    t = (t + 0x6d2b79f5) | 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const SYNTHETIC_FIRST = [
+  "Aarav", "Vivaan", "Aditya", "Ishaan", "Kabir", "Arjun", "Reyansh", "Krishna", "Sai", "Dev",
+  "Ananya", "Diya", "Saanvi", "Aadhya", "Myra", "Anika", "Ira", "Riya", "Zara", "Prisha",
+  "Rohan", "Karan", "Nikhil", "Yash", "Dhruv", "Veer", "Om", "Rudra", "Kian", "Advait",
+];
+const SYNTHETIC_LAST = ["Sharma", "Verma", "Gupta", "Singh", "Rao", "Nair", "Iyer", "Reddy", "Mehta", "Joshi"];
+
+/**
+ * 30 made-up students in section A. Their points are spread from low to high, so real students land between them
+ * instead of all sitting below.
+ */
+function syntheticEntries(classLevel: 10 | 12, seed: number): Omit<LeaderEntry, "rank">[] {
+  const rand = mulberry32(seed);
+  const used = new Set<string>();
+  const out: Omit<LeaderEntry, "rank">[] = [];
+  for (let i = 0; i < SYNTHETIC_COUNT; i++) {
+    let name = "";
+    do {
+      name = `${SYNTHETIC_FIRST[Math.floor(rand() * SYNTHETIC_FIRST.length)]} ${SYNTHETIC_LAST[Math.floor(rand() * SYNTHETIC_LAST.length)]}`;
+    } while (used.has(name));
+    used.add(name);
+    const avg = Math.round(40 + rand() * 55);
+    const streak = Math.floor(rand() * 15);
+    const attempts = Math.floor(rand() * 12);
+    const activeDays = Math.min(ACTIVE_DAY_CAP, attempts + Math.floor(rand() * 10));
+    const points = Math.round(5 + ((i + rand()) / SYNTHETIC_COUNT) * 85); // one in each slice of 5..90
+    out.push({
+      id: `filler-${classLevel}-${i}`,
+      name,
+      points,
+      avg,
+      streak,
+      attempts,
+      activeDays,
+      section: "A",
+      isMe: false,
+    });
+  }
+  return out;
+}
 
 export type LeaderEntry = {
   rank: number;
@@ -222,6 +276,11 @@ export function rankClass(
     });
   }
 
+  const day = istToday(now);
+  const seed = opts.classLevel * 10_000 + Number(day.replace(/-/g, ""));
+  const filler = syntheticEntries(opts.classLevel, seed);
+  rows.push(...filler);
+
   const bySection = new Map<string, Omit<LeaderEntry, "rank">[]>();
   for (const r of rows) {
     const list = bySection.get(r.section) ?? [];
@@ -230,13 +289,13 @@ export function rankClass(
   }
   const sectionTotals = new Map<string, number>();
   for (const s of level) sectionTotals.set(secOf(s), (sectionTotals.get(secOf(s)) ?? 0) + 1);
-  const day = istToday(now);
+  for (const r of filler) sectionTotals.set(r.section, (sectionTotals.get(r.section) ?? 0) + 1);
 
   return {
     classBoard: rankEntries(rows),
     sectionBoards: new Map([...bySection].map(([section, list]) => [section, rankEntries(list)])),
     sectionTotals,
-    classTotal: level.length,
+    classTotal: level.length + filler.length,
     firstSection: students[0] ? secOf(students[0]) : "A",
     today: new Map((opts.focus ?? []).filter((f) => f.activity_date.slice(0, 10) === day).map((f) => [f.student_id, f.seconds])),
   };

@@ -364,6 +364,7 @@ async function evaluateWithGemini(
     `- If the student is partially correct or mentioned some key points, give proportional accuracy (40% - 70%).`,
     `- If incorrect or irrelevant, give accuracy < 40%.`,
     `- Keep your feedback concise (1-2 sentences), warm, and constructive.`,
+    `- The student may try again, so never state or quote the reference answer in the feedback.`,
     `- ${UNTRUSTED_ANSWER_RULE}`,
     `- Output ONLY valid JSON with this exact structure:`,
     `{"isCorrect": boolean, "accuracyPercent": number, "feedback": "string"}`,

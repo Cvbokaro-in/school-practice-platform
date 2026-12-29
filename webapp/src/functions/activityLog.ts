@@ -22,6 +22,7 @@ export async function handleActivityLog(req: BackendRequest): Promise<BackendRes
       .from("xp_log")
       .select("kind, item_key, xp, seconds, detail, created_at")
       .eq("student_id", studentId)
+      .neq("kind", "qotd_try")
       .order("created_at", { ascending: false })
       .limit(limit);
     if (error) throw new HttpError(503, "The activity log is not set up yet.");

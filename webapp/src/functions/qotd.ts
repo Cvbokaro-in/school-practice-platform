@@ -8,11 +8,13 @@ import {
   evaluateQotdAnswer,
   getQotdById,
   getTodayDateString,
+  isUuid,
   listActiveQotd,
   listAllQotd,
   updateQotd,
   type QotdInput,
 } from "../services/qotdService";
+import { claimQotdTry, closeQotdTries, MAX_QOTD_TRIES, MAX_QOTD_XP, saveQotdBest } from "../services/qotdAttempts";
 import { asObject, authenticate, fail, ok, okPrivateRead, requireId, requireSignedIn, toResponse, type BackendRequest, type BackendResponse } from "./http";
 
 export async function handleQotd(req: BackendRequest): Promise<BackendResponse> {
@@ -60,8 +62,30 @@ export async function handleQotd(req: BackendRequest): Promise<BackendResponse> 
           qotdAnswerLimiter.check(askerId);
           if (!qotdId) return fail(400, "Missing Question of the Day ID (qotdId).");
 
-          const evaluation = await evaluateQotdAnswer(requireId(qotdId, "question id"), studentAnswer);
-          return ok(evaluation);
+          const id = requireId(qotdId, "question id");
+          if (body.reveal === true) {
+            const question = await getQotdById(id);
+            if (!question || !question.is_active || question.scheduled_date > getTodayDateString()) return fail(404, "Question not found in database.");
+            if (!backendSupabaseConfigured || !isUuid(askerId)) return fail(403, "Sign in to open the explanation.");
+            const bestXp = await closeQotdTries(askerId, id);
+            return ok({ correctAnswer: question.correct_answer, explanation: question.explanation, bestXp, attemptsLeft: 0 });
+          }
+          // Offline demo mode has no student to count against; an empty answer is not an attempt.
+          if (!backendSupabaseConfigured || !isUuid(askerId) || !studentAnswer.trim()) {
+            return ok(await evaluateQotdAnswer(id, studentAnswer));
+          }
+
+          const attempt = await claimQotdTry(askerId, id);
+          const evaluation = await evaluateQotdAnswer(id, studentAnswer);
+          const score = await saveQotdBest(askerId, id, evaluation);
+          const attemptsLeft = MAX_QOTD_TRIES - attempt;
+          // While a better score is still possible, the answer key stays hidden so it cannot be copied into the next try.
+          if (attemptsLeft > 0 && score.bestXp < MAX_QOTD_XP) {
+            delete evaluation.correctAnswer;
+            delete evaluation.explanation;
+            if (!evaluation.isCorrect && evaluation.feedback.startsWith("Incorrect.")) evaluation.feedback = "Not correct yet. Try again.";
+          }
+          return ok({ ...evaluation, ...score, attemptsLeft });
         }
 
         // Teacher creating a new Question of the Day

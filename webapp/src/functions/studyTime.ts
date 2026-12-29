@@ -14,6 +14,7 @@ import { ok, fail, toResponse, type BackendRequest, type BackendResponse } from 
  * Time on the platform. The student's open page reports the seconds it was really in use (tab visible, recent
  * touch or key), a little at a time. A day counts toward the streak once it reaches STREAK_GOAL_SECONDS.
  * The server never trusts the number it is sent: it adds at most the time that really passed since the last report.
+ * Teachers and admins report too, but only for the admin's activity view: they have no streak.
  */
 export const STREAK_GOAL_SECONDS = 15 * 60;
 const MAX_PER_REPORT = 90;
@@ -36,12 +37,16 @@ export async function handleStudyTime(req: BackendRequest): Promise<BackendRespo
   try {
     if (req.method.toUpperCase() !== "POST") return fail(405, "Method not allowed.");
     const user = await verifyStudentToken(bearerToken(req.headers["authorization"]));
-    if (user.role !== "student" || !UUID.test(user.userId) || !backendSupabaseConfigured) {
+    if (!UUID.test(user.userId) || !backendSupabaseConfigured) {
       return ok({ todaySeconds: 0, goalSeconds: STREAK_GOAL_SECONDS });
     }
     const { seconds, screen } = (req.body ?? {}) as { seconds?: unknown; screen?: unknown };
     const reported = Number(seconds);
     if (!Number.isFinite(reported) || reported <= 0) return fail(400, "Send the seconds you spent.");
+    if (user.role !== "student") {
+      await recordScreenTime(user.userId, screen, Math.min(Math.floor(reported), MAX_PER_REPORT));
+      return ok({ todaySeconds: 0, goalSeconds: STREAK_GOAL_SECONDS });
+    }
 
     const db = getSupabaseAdmin();
     const today = istToday();

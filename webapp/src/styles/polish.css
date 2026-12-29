@@ -161,8 +161,8 @@ body { overscroll-behavior-x: none; -webkit-tap-highlight-color: transparent; }
 
 .tb-step { position: relative; display: inline-flex; align-items: stretch; height: 44px; border-radius: 12px; }
 .tb-arrow { display: grid; place-items: center; width: 42px; border: 0; background: transparent; color: #f2f2f2; cursor: pointer; border-radius: 11px; transition: box-shadow 0.2s ease, background 0.2s ease; }
-.tb-arrow.up svg { transform: rotate(-90deg); }
-.tb-arrow.down svg { transform: rotate(90deg); }
+.tb-arrow.up svg { rotate: -90deg; }
+.tb-arrow.down svg { rotate: 90deg; }
 .tb-arrow:disabled { color: #55555a; cursor: default; }
 .tb-arrow:not(:disabled):hover, .tb-arrow.on { background: #0b0b0c; box-shadow: 0 0 0 2px #f2f2f2, 0 0 14px rgba(255, 255, 255, 0.35); position: relative; z-index: 1; }
 .tb-rank { min-width: 58px; padding: 0 0.6rem; border: 0; border-left: 1px solid #26262a; border-right: 1px solid #26262a; background: transparent; color: #fff; font: inherit; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -212,7 +212,8 @@ body { overscroll-behavior-x: none; -webkit-tap-highlight-color: transparent; }
 @media (max-width: 380px) { .tb-streak-num em { display: none; } }
 
 .tb-streak { cursor: default; }
-.tb-rank { display: grid; place-items: center; cursor: default; }
+.tb-rank { display: grid; place-items: center; align-content: center; line-height: 1.05; }
+.tb-rank small { font-size: 0.6rem; font-weight: 700; letter-spacing: 0.04em; opacity: 0.7; white-space: nowrap; }
 .tb-pop-h { text-transform: none; letter-spacing: 0; font-size: 0.82rem; color: #b5b5ba; }
 .tb-pop-h b { color: #fff; font-size: 0.95rem; }
 .tb-pop-none { margin: 0.5rem 0 0; font-size: 0.8rem; color: #8f8f95; text-align: center; }
@@ -370,3 +371,12 @@ body { overscroll-behavior-x: none; -webkit-tap-highlight-color: transparent; }
 :root[data-theme="light"] .select { background-image: var(--select-chevron), linear-gradient(180deg, #fffdfb, #fff6ee); background-repeat: no-repeat, no-repeat; background-position: right 12px center, 0 0; background-size: 16px 16px, 100% 100%; box-shadow: inset 0 1px 2px rgba(150, 60, 10, 0.1); }
 :root[data-theme="light"] .topbar { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8), 0 10px 24px -14px rgba(176, 72, 20, 0.35); }
 :root[data-theme="light"] .offer-ico, :root[data-theme="light"] .tch-offer-ico { background: linear-gradient(145deg, #ffffff, #ffe3cf); color: #c94a0c; box-shadow: inset 0 1px 0 #fff, 0 6px 12px -6px rgba(176, 72, 20, 0.35); }
+
+/* Two rank steppers (section, class) share the space one used to have. */
+.tb-steps { display: inline-flex; gap: 0.4rem; }
+.tb-steps .tb-arrow { width: 30px; }
+:root[data-theme="light"] body.student-area .sub-stats .tb-steps .tb-arrow { width: 26px; }
+.tb-steps .tb-rank { min-width: 48px; padding: 0 0.3rem; }
+@media (max-width: 600px) { .tb-steps { gap: 0.25rem; } .tb-steps .tb-arrow { width: 22px; } .tb-steps .tb-rank { min-width: 36px; padding: 0 0.15rem; } }
+@media (max-width: 600px) { .top-stats .tb-steps .tb-pop { position: fixed; top: 68px; left: 8px; right: 8px; width: auto; max-width: none; transform: none; animation: none; } }
+.tb-pop ol.tb-pop-top { max-height: min(50vh, 420px); overflow-y: auto; padding: 2px; }

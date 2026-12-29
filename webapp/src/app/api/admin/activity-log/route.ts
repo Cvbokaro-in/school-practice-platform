@@ -22,7 +22,7 @@ export const GET = guard("read", async (req: Request) => {
     const db = getSupabaseAdmin();
 
     let timeQ = db.from("study_time_by_area").select("student_id, area, seconds").gte("activity_date", sinceDay).limit(20000);
-    let xpQ = db.from("xp_log").select("id, student_id, kind, item_key, xp, seconds, detail, created_at").gte("created_at", since.toISOString()).order("created_at", { ascending: false }).limit(1500);
+    let xpQ = db.from("xp_log").select("id, student_id, kind, item_key, xp, seconds, detail, created_at").neq("kind", "qotd_try").gte("created_at", since.toISOString()).order("created_at", { ascending: false }).limit(1500);
     if (studentId) {
       timeQ = timeQ.eq("student_id", studentId);
       xpQ = xpQ.eq("student_id", studentId);

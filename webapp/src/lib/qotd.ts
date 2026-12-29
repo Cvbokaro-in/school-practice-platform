@@ -44,8 +44,12 @@ export type QotdEvaluationResult = {
   isCorrect: boolean;
   accuracyPercent: number;
   feedback: string;
-  correctAnswer: string;
-  explanation: string | null;
+  /** Held back while the student can still try for a better score. */
+  correctAnswer?: string;
+  explanation?: string | null;
+  attemptsLeft?: number;
+  bestXp?: number;
+  xpGained?: number;
 };
 
 export const BUILTIN_SUBJECTS = ALL_SUBJECT_NAMES;
@@ -202,6 +206,19 @@ export async function submitQotdAnswer(
     console.error("submitQotdAnswer error:", err);
     throw err;
   }
+}
+
+/** Opens the answer and explanation. The server then refuses further attempts at this question. */
+export async function revealQotdAnswer(qotdId: string) {
+  const token = await getAccessToken();
+  const res = await fetch("/api/qotd/answer", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ qotdId, reveal: true }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed with status ${res.status}`);
+  return data as Pick<QotdEvaluationResult, "correctAnswer" | "explanation" | "bestXp" | "attemptsLeft">;
 }
 
 /** Save (Create or Update) a Question of the Day */

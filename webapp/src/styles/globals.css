@@ -753,6 +753,9 @@ body::before { /* one fixed layer, so scrolling does not repaint the glow */
 .pop-result { padding: 0.9rem 1rem; border-radius: 16px; background: color-mix(in srgb, var(--cream) 9%, transparent); border: 1px solid color-mix(in srgb, var(--cream) 22%, transparent); }
 .pop-result.good { border-color: var(--yellow); }
 .pop-result.try { border-color: var(--orange); }
+.xp-pop { width: fit-content; margin: 0 auto 0.6rem; padding: 0.35rem 1.1rem; border-radius: 999px; background: var(--yellow); color: var(--navy-deep); font-weight: 900; font-size: 1.5rem; animation: xp-pop 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes xp-pop { 0% { opacity: 0; transform: translateY(24px) scale(0.3) rotate(-12deg); } 60% { opacity: 1; transform: translateY(-6px) scale(1.25) rotate(4deg); box-shadow: 0 0 32px var(--yellow); } 100% { opacity: 1; transform: none; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .xp-pop { animation: none; } }
 .pop-verdict { margin: 0 0 0.5rem; font-weight: 800; }
 .pop-result.good .pop-verdict { color: var(--yellow); }
 .pop-result.try .pop-verdict { color: var(--orange); }

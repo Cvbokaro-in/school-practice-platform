@@ -8,6 +8,7 @@ import {
   getCachedStudentQotd,
   getTodayDateString,
   loadStudentQotd,
+  revealQotdAnswer,
   submitQotdAnswer,
   type QotdEvaluationResult,
   type QotdQuestion,
@@ -20,6 +21,8 @@ type SavedAnswer = {
   feedback?: string;
   correctAnswer?: string;
   explanation?: string | null;
+  attemptsLeft?: number;
+  bestXp?: number;
 };
 
 /* The title is real text, so every letter (including the Q) is always correct and readable. */
@@ -55,6 +58,11 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
   const [studentAnswer, setStudentAnswer] = useState("");
   const [evaluating, setEvaluating] = useState(false);
   const [error, setError] = useState("");
+  // XP added by the answer just checked; not saved, so the animation plays once.
+  const [earned, setEarned] = useState<{ id: string; xp: number } | null>(null);
+
+  // The question whose "open the explanation?" warning is showing.
+  const [warnId, setWarnId] = useState<string | null>(null);
 
   // Map of saved responses by question ID for today
   const [savedMap, setSavedMap] = useState<Record<string, SavedAnswer>>({});
@@ -160,6 +168,7 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
 
     setEvaluating(true);
     setError("");
+    setEarned(null);
 
     try {
       const result: QotdEvaluationResult = await submitQotdAnswer(currentQ.id, studentAnswer.trim());
@@ -170,7 +179,10 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
         feedback: result.feedback,
         correctAnswer: result.correctAnswer,
         explanation: result.explanation,
+        attemptsLeft: result.attemptsLeft,
+        bestXp: result.bestXp,
       };
+      if (result.xpGained) setEarned({ id: currentQ.id, xp: result.xpGained });
 
       const updated = { ...savedMap, [currentQ.id]: nextSaved };
       setSavedMap(updated);
@@ -179,8 +191,30 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
       } catch {
         /* storage full or private mode */
       }
-    } catch {
-      setError("Failed to check answer. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error && err.name !== "AbortError" ? err.message : "Failed to check answer. Please try again.");
+    } finally {
+      setEvaluating(false);
+    }
+  }
+
+  async function handleReveal() {
+    if (!currentQ || !currentSaved) return;
+    setEvaluating(true);
+    setError("");
+    try {
+      const shown = await revealQotdAnswer(currentQ.id);
+      const updated = { ...savedMap, [currentQ.id]: { ...currentSaved, ...shown } };
+      setSavedMap(updated);
+      setEarned(null);
+      setWarnId(null);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(updated));
+      } catch {
+        /* storage full or private mode */
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not open the explanation. Please try again.");
     } finally {
       setEvaluating(false);
     }
@@ -192,6 +226,8 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
     delete copy[currentQ.id];
     setSavedMap(copy);
     setStudentAnswer("");
+    setEarned(null);
+    setWarnId(null);
     try {
       localStorage.setItem(storageKey, JSON.stringify(copy));
     } catch {
@@ -560,6 +596,15 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
                   )}
                 </div>
 
+                {earned?.id === currentQ.id && (
+                  <div className="xp-pop">+{earned.xp} XP</div>
+                )}
+                {currentSaved.bestXp !== undefined && (
+                  <p style={{ margin: "0 0 0.6rem", fontSize: "0.82rem", fontWeight: 700, color: "var(--cream)" }}>
+                    Best: {currentSaved.bestXp} XP · {currentSaved.attemptsLeft} of 5 attempts left
+                  </p>
+                )}
+
                 {currentSaved.feedback && (
                   <p style={{ margin: "0 0 0.85rem", fontSize: "0.93rem", lineHeight: 1.5, color: "var(--cream)" }}>
                     {currentSaved.feedback}
@@ -599,10 +644,34 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
                   </div>
                 )}
 
+                {(currentSaved.attemptsLeft ?? 0) > 0 && currentSaved.correctAnswer === undefined && (
+                  warnId === currentQ.id ? (
+                    <div role="alert" style={{ padding: "0.75rem 0.95rem", borderRadius: "12px", border: "2px solid var(--orange)", color: "var(--cream)" }}>
+                      <p style={{ margin: "0 0 0.7rem", fontWeight: 800, fontSize: "0.9rem" }}>
+                        ⚠️ Once you open the explanation, you cannot attempt this question again.
+                      </p>
+                      <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+                        <button className="pop-btn" type="button" disabled={evaluating} onClick={handleReveal}>
+                          {evaluating ? "Opening..." : "Open explanation"}
+                        </button>
+                        <button className="pop-btn ghost" type="button" disabled={evaluating} onClick={() => setWarnId(null)}>
+                          Keep trying
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button className="pop-btn ghost" type="button" style={{ width: "100%" }} onClick={() => setWarnId(currentQ.id)}>
+                      💡 Show explanation
+                    </button>
+                  )
+                )}
+
                 <div style={{ display: "flex", gap: "0.6rem", marginTop: "0.8rem", flexWrap: "wrap" }}>
-                  <button className="pop-btn ghost" type="button" style={{ flex: 1 }} onClick={handleRetry}>
-                    Try Again
-                  </button>
+                  {currentSaved.attemptsLeft !== 0 && (
+                    <button className="pop-btn ghost" type="button" style={{ flex: 1 }} onClick={handleRetry}>
+                      Try Again
+                    </button>
+                  )}
                   {selectedIdx < questions.length - 1 && (
                     <button
                       className="pop-btn"

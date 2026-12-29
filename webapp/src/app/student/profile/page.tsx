@@ -11,6 +11,8 @@ import { useClassLevel } from "@/lib/useClassLevel";
 import { loadStudentSection } from "@/lib/profile";
 import { loadAttempts } from "@/lib/store";
 import { averageOf, streakOf, xpOf } from "@/lib/stats";
+import { apiCall } from "@/lib/apiAuth";
+import { getAccessToken } from "@/lib/apiAuth";
 import type { Attempt } from "@/lib/types";
 
 export default function ProfilePage() {
@@ -19,8 +21,18 @@ export default function ProfilePage() {
   const [attempts, setAttempts] = useState<Attempt[] | null>(null);
   const [section, setSection] = useState<string>(session.section || "A");
 
+  const [qotdXp, setQotdXp] = useState(0);
+
   useEffect(() => {
     setAttempts(loadAttempts(session.userId));
+    let cancelled = false;
+    getAccessToken()
+      .then((token) => apiCall<{ entries: { kind: string; xp: number }[] }>("/api/activity/log?limit=500", token))
+      .then((d) => !cancelled && d && setQotdXp(d.entries.filter((e) => e.kind === "qotd").reduce((t, e) => t + e.xp, 0)))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [session.userId]);
 
   useEffect(() => {
@@ -48,7 +60,7 @@ export default function ProfilePage() {
     ["Tests taken", attempts ? <CountUp key="t" to={attempts.length} duration={1} trigger="load" /> : "..."],
     ["Average score", average === null ? "No tests yet" : <><CountUp key="a" to={average} duration={1} trigger="load" />%</>],
     ["Streak", attempts ? <><CountUp key="s" to={streakOf(attempts)} duration={1} trigger="load" /> days</> : "..."],
-    ["XP", attempts ? <CountUp key="x" to={xpOf(attempts)} duration={1} trigger="load" /> : "..."],
+    ["XP", attempts ? <CountUp key="x" to={xpOf(attempts) + qotdXp} duration={1} trigger="load" /> : "..."],
   ];
 
   return (

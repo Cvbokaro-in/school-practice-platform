@@ -237,6 +237,20 @@ function rememberSuspension(info: SuspensionInfo) {
   }
 }
 
+export type AppealResult = { forgiven: boolean; note: string; officialEmail?: string };
+
+/** A suspended student's appeal, judged by AI at once: restores the account, or explains why not. */
+export async function appealSuspension(email: string, regNo: string, appealText: string): Promise<AppealResult> {
+  const res = await fetch("/api/suspension/appeal", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, regNo, appealText }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof json.error === "string" ? json.error : "Could not send your appeal. Please try again.");
+  return json as AppealResult;
+}
+
 /** The suspension notice waiting for the sign-in screen, shown once. */
 export function takeSuspendedNotice(): SuspensionInfo | null {
   try {

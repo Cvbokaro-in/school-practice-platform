@@ -97,7 +97,9 @@ export default function VerifyOtpPage() {
 
   return (
     <AuthShell title="Enter your code" onSubmit={submit}>
-      {suspended && <SuspendedNotice info={suspended} />}
+      {suspended && (
+        <SuspendedNotice info={suspended} email={info?.email ?? ""} regNo={info?.regNo ?? ""} onForgiven={() => setSuspended(null)} />
+      )}
       <p>
         We sent a {len}-digit code to <strong>{info.email}</strong>. It works for 5 minutes. If it is not in your inbox, check spam.
       </p>

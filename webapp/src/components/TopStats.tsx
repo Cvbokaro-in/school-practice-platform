@@ -11,27 +11,42 @@ import type { LeaderboardData } from "@/functions/leaderboard";
 /*
  * Two dark "cutouts" in the top bar for students:
  *  - the streak card: a flame, "7 days", "streak". The flame turns orange once today's 15 minutes are done.
- *  - the rank stepper: [up] [your rank] [down]. Up opens a list with how many people are above you and the nearest of them,
- *    down the same for below. You are in both lists. This is the only leaderboard students see.
+ *  - two rank steppers, one for your section and one for your class: [up] [your rank] [down]. Up opens a list with how many
+ *    people are above you there and the nearest of them, down the same for below. You are in both lists.
+ *
+ * For teachers and admins it is used with trackOnly: it shows nothing and only reports their time for the admin's activity view.
  *
  * The streak grows by one for every day the student spends at least 15 minutes on the platform. This component also does the
  * counting: while the page is visible and the student is actually using it (touched or typed within the last minute), it adds up
  * the seconds and reports them to the server a little at a time. The flame turns orange once today's 15 minutes are done.
  */
 const IDLE_MS = 60_000;
-const REPORT_EVERY = 30; // seconds
+const REPORT_EVERY = 15; // seconds
+const FIRST_REPORT = 3; // a newly opened screen is reported early, so the admin's panel shows it straight away
 // A test, paper or sheet is read and thought about without touching anything, so it gets longer before counting as idle.
 const READING_IDLE_MS = 15 * 60_000;
 const SCREENS: Record<string, string> = {
   dashboard: "Dashboard", "ai-chat": "AI Tutor", pyqs: "PYQ list", "mock-tests": "Mock test list", tests: "Mock test",
   revision: "Revision", books: "Books", doubts: "Doubts", results: "Results", leaderboard: "Leaderboard",
-  profile: "Profile", announcements: "Announcements",
+  profile: "Profile", announcements: "Announcements", mock: "Mock tests", qotd: "Question of the Day", reports: "Reports",
+  students: "Students", users: "Users & Roles", curriculum: "Curriculum", storage: "Storage", logging: "Logging Panel",
+  "login-log": "Login Log", "activity-log": "Activity Log",
 };
 /** What the student has open, for the admin's activity view. A test, paper or sheet names itself with data-activity. */
 const openItem = () => document.querySelector("[data-activity]")?.getAttribute("data-activity") ?? null;
-const screenName = () => openItem() ?? SCREENS[window.location.pathname.split("/")[2]] ?? "Other";
+const STAFF_AREAS: Record<string, string> = { professor: "Teacher", CVBKadmin: "Admin" };
+const screenName = () => {
+  const item = openItem();
+  if (item) return item;
+  const [, area, page = "dashboard"] = window.location.pathname.split("/");
+  const name = SCREENS[page] ?? "Other";
+  return STAFF_AREAS[area] ? `${STAFF_AREAS[area]} · ${name}` : name;
+};
 
-export default function TopStats() {
+type Scope = "section" | "class";
+
+export default function TopStats({ trackOnly = false }: { trackOnly?: boolean }) {
+  const newScreen = useRef(true); // nothing reported for this screen yet
   const [data, setData] = useState<LeaderboardData | null>(null);
   const [today, setToday] = useState(0); // seconds spent today, including those not yet reported
   const todayRef = useRef(0);
@@ -40,10 +55,11 @@ export default function TopStats() {
   const lastInput = useRef(Date.now());
   const countedAtLoad = useRef(false);
   const tracking = useRef(true);
-  const [pop, setPop] = useState<"up" | "down" | null>(null);
+  const [pop, setPop] = useState<{ scope: Scope; dir: "up" | "down" | "top" } | null>(null);
   const stepRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (trackOnly) return;
     let alive = true;
     const apply = (d: LeaderboardData | null) => {
       if (!alive || !d) return;
@@ -63,7 +79,7 @@ export default function TopStats() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [trackOnly]);
 
   useEffect(() => {
     const touch = () => {
@@ -73,6 +89,7 @@ export default function TopStats() {
       const seconds = unsent.current;
       if (seconds <= 0 || !tracking.current) return;
       unsent.current = 0;
+      newScreen.current = false;
       try {
         const r = await apiCall<{ todaySeconds: number }>("/api/activity/time", undefined, { method: "POST", body: { seconds, screen: screenRef.current } });
         if (r && typeof r.todaySeconds === "number" && r.todaySeconds > todayRef.current) {
@@ -89,11 +106,12 @@ export default function TopStats() {
       if (screen !== screenRef.current) {
         void flush(); // send the old screen's seconds before moving on
         screenRef.current = screen;
+        newScreen.current = true;
       }
       unsent.current += 1;
       todayRef.current += 1;
       if (todayRef.current % 5 === 0) setToday(todayRef.current);
-      if (unsent.current >= REPORT_EVERY) void flush();
+      if (unsent.current >= (newScreen.current ? FIRST_REPORT : REPORT_EVERY)) void flush();
     }, 1000);
     const hide = () => {
       if (document.visibilityState === "hidden") void flush();
@@ -129,33 +147,86 @@ export default function TopStats() {
   const base = data?.me?.streak ?? 0;
   // The server's streak already includes today if the goal was reached before this page opened; otherwise add today as soon as it is reached.
   const streak = base + (!countedAtLoad.current && done && tracking.current ? 1 : 0);
-  const board = data?.classBoard ?? [];
-  const classSize = data?.classSize ?? 0;
-  const found = board.findIndex((e) => e.isMe);
-  // Someone with no activity yet is not on the board: show them just after the last ranked student.
-  const me: LeaderEntry | null = data
-    ? found >= 0
-      ? board[found]
-      : { rank: classSize + 1, id: "me", name: "You", points: 0, avg: 0, streak, attempts: 0, activeDays: 0, section: data.section, isMe: true }
-    : null;
-  const meIdx = found >= 0 ? found : board.length;
-  const aboveCount = meIdx;
-  const belowCount = found >= 0 ? Math.max(0, classSize - meIdx - 1) : 0;
-  const above = board.slice(Math.max(0, meIdx - 5), meIdx);
-  const below = found >= 0 ? board.slice(meIdx + 1, meIdx + 6) : [];
-  const rank = me?.rank ?? 0;
   const mins = Math.min(Math.floor(today / 60), Math.floor(goal / 60));
   const tip = done ? `${streak} day streak. Today counted.` : `${streak} day streak. ${mins} of ${Math.floor(goal / 60)} minutes today`;
-  const list: LeaderEntry[] = pop === "up" ? above : below;
-  const count = pop === "up" ? aboveCount : belowCount;
   const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
-  const youRow = me && (
-    <li className="me">
-      <span>#{me.rank}</span>
-      <b>You</b>
-      <em>{me.points}</em>
-    </li>
-  );
+
+  const stepper = (scope: Scope) => {
+    const inSection = scope === "section";
+    const board = (inSection ? data?.sectionBoard : data?.classBoard) ?? [];
+    const size = (inSection ? data?.sectionSize : data?.classSize) ?? 0;
+    const where = inSection ? `section ${data?.classLevel}-${data?.section}` : `Class ${data?.classLevel}`;
+    const found = board.findIndex((e) => e.isMe);
+    // Someone with no activity yet is not on the board: show them just after the last ranked student.
+    const me: LeaderEntry | null = data
+      ? found >= 0
+        ? board[found]
+        : { rank: size + 1, id: "me", name: "You", points: 0, avg: 0, streak, attempts: 0, activeDays: 0, section: data.section, isMe: true }
+      : null;
+    const meIdx = found >= 0 ? found : board.length;
+    const above = board.slice(Math.max(0, meIdx - 5), meIdx);
+    const below = found >= 0 ? board.slice(meIdx + 1, meIdx + 6) : [];
+    const rank = me?.rank ?? 0;
+    const open = pop?.scope === scope ? pop.dir : null;
+    const list = open === "up" ? above : below;
+    const count = open === "up" ? meIdx : found >= 0 ? Math.max(0, size - meIdx - 1) : 0;
+    const youRow = me && (
+      <li className="me">
+        <span>#{me.rank}</span>
+        <b>You</b>
+        <em>{me.points}</em>
+      </li>
+    );
+    const arrow = (dir: "up" | "down") => (
+      <button
+        type="button"
+        className={`tb-arrow ${dir}${open === dir ? " on" : ""}`}
+        aria-label={`Show the people ranked ${dir === "up" ? "above" : "below"} you in your ${scope}`}
+        aria-expanded={open === dir}
+        disabled={!data}
+        onClick={() => setPop(open === dir ? null : { scope, dir })}
+      >
+        <Icon name="chevron" size={18} />
+      </button>
+    );
+
+    return (
+      <div className="tb-step">
+        {arrow("up")}
+        <span className="tb-rank" title={rank ? `Your rank in ${where}` : ""}>
+          {rank ? <GsapNumber to={rank} duration={1.2} /> : "–"}
+          {data && <small>{inSection ? `Sec ${data.section}` : `Class ${data.classLevel}`}</small>}
+        </span>
+        {arrow("down")}
+
+        {open && data && (
+          <div className="tb-pop" role="dialog" aria-label={open === "top" ? "Top 50" : open === "up" ? "People above you" : "People below you"}>
+            <p className="tb-pop-h">
+              <b>{open === "top" ? "Top 50" : people(count)}</b> {open === "top" ? "" : open === "up" ? "above you " : "below you "}in {where}
+            </p>
+            <ol className={open === "top" ? "tb-pop-top" : undefined}>
+              {open === "down" && youRow}
+              {(open === "top" ? board.slice(0, 50) : list).map((e) => (
+                <li key={e.id} className={e.isMe ? "me" : undefined}>
+                  <span>#{e.rank}</span>
+                  <b>{e.isMe ? "You" : e.name}</b>
+                  <em>{e.points}</em>
+                </li>
+              ))}
+              {open === "up" && youRow}
+            </ol>
+            {open !== "top" && count === 0 && <p className="tb-pop-none">{open === "up" ? "You are at the top." : "Nobody is below you yet."}</p>}
+            {open !== "top" && count > list.length && <p className="tb-pop-none">and {people(count - list.length)} more</p>}
+            <button type="button" className="tb-pop-all" onClick={() => setPop({ scope, dir: open === "top" ? "down" : "top" })}>
+              {open === "top" ? "Back to people near you" : "View top 50"}
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  if (trackOnly) return null;
 
   return (
     <div className="top-stats" aria-label="Your streak and rank">
@@ -170,51 +241,9 @@ export default function TopStats() {
         </span>
       </span>
 
-      <div className="tb-step" ref={stepRef}>
-        <button
-          type="button"
-          className={`tb-arrow up${pop === "up" ? " on" : ""}`}
-          aria-label="Show the people ranked above you"
-          aria-expanded={pop === "up"}
-          disabled={!data}
-          onClick={() => setPop((p) => (p === "up" ? null : "up"))}
-        >
-          <Icon name="chevron" size={18} />
-        </button>
-        <span className="tb-rank" title={rank ? `Your rank in Class ${data?.classLevel}` : ""}>
-          {rank ? <GsapNumber to={rank} duration={1.2} /> : "–"}
-        </span>
-        <button
-          type="button"
-          className={`tb-arrow down${pop === "down" ? " on" : ""}`}
-          aria-label="Show the people ranked below you"
-          aria-expanded={pop === "down"}
-          disabled={!data}
-          onClick={() => setPop((p) => (p === "down" ? null : "down"))}
-        >
-          <Icon name="chevron" size={18} />
-        </button>
-
-        {pop && data && (
-          <div className="tb-pop" role="dialog" aria-label={pop === "up" ? "People above you" : "People below you"}>
-            <p className="tb-pop-h">
-              <b>{people(count)}</b> {pop === "up" ? "above you" : "below you"} in Class {data.classLevel}
-            </p>
-            <ol>
-              {pop === "down" && youRow}
-              {list.map((e) => (
-                <li key={e.id}>
-                  <span>#{e.rank}</span>
-                  <b>{e.name}</b>
-                  <em>{e.points}</em>
-                </li>
-              ))}
-              {pop === "up" && youRow}
-            </ol>
-            {count === 0 && <p className="tb-pop-none">{pop === "up" ? "You are at the top." : "Nobody is below you yet."}</p>}
-            {count > list.length && <p className="tb-pop-none">and {people(count - list.length)} more</p>}
-          </div>
-        )}
+      <div className="tb-steps" ref={stepRef}>
+        {stepper("section")}
+        {stepper("class")}
       </div>
     </div>
   );
