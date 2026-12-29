@@ -117,8 +117,15 @@ is_service_role_key() {
   local service_key="$2"
   local payload decoded
 
-  [[ "$key" == sb_secret_* ]] && return 0
-  [[ -n "$service_key" && "$key" == "$service_key" ]] && return 0
+  SERVICE_ROLE_KEY_REASON=""
+  if [[ "$key" == sb_secret_* ]]; then
+    SERVICE_ROLE_KEY_REASON="secret-key prefix"
+    return 0
+  fi
+  if [[ -n "$service_key" && "$key" == "$service_key" ]]; then
+    SERVICE_ROLE_KEY_REASON="matches SUPABASE_SERVICE_ROLE_KEY"
+    return 0
+  fi
 
   if [[ "$key" =~ ^[^.]+\.([^.]+)\.[^.]+$ ]]; then
     payload="${BASH_REMATCH[1]}"
@@ -128,6 +135,7 @@ is_service_role_key() {
     esac
     if decoded="$(printf '%s' "$payload" | tr '_-' '/+' | base64 --decode 2>/dev/null)" &&
       grep -Eq '"role"[[:space:]]*:[[:space:]]*"service_role"' <<<"$decoded"; then
+      SERVICE_ROLE_KEY_REASON="JWT role is service_role"
       return 0
     fi
   fi
@@ -137,7 +145,7 @@ is_service_role_key() {
 anon_key="$(read_env_value SUPABASE_ANON_KEY)"
 service_role_key="$(read_env_value SUPABASE_SERVICE_ROLE_KEY)"
 if [[ -n "$anon_key" ]] && is_service_role_key "$anon_key" "$service_role_key"; then
-  echo "Unsafe SUPABASE_ANON_KEY in $ENV_FILE: use the Supabase anon or publishable key; keep the service-role key only in SUPABASE_SERVICE_ROLE_KEY." >&2
+  echo "Unsafe SUPABASE_ANON_KEY in $ENV_FILE ($SERVICE_ROLE_KEY_REASON): use the Supabase anon or publishable key; keep the service-role key only in SUPABASE_SERVICE_ROLE_KEY." >&2
   exit 1
 fi
 
