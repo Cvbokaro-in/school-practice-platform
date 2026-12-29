@@ -10,17 +10,12 @@ declare global {
 
 /*
  * The one place the app talks to Supabase client-side.
- * Reads from build-time NEXT_PUBLIC_* variables, root .env, or live in-memory
+ * Reads from build-time public variables, root .env, or live in-memory
  * variables exposed via window.__BOARDPREP_ENV__ (for Railway deployments).
  * The `service_role` key must never appear anywhere in client code.
  */
 function readPublicEnv(key: string, fallbackKey?: string): string {
-  const fromBuild =
-    key === "NEXT_PUBLIC_SUPABASE_URL"
-      ? process.env.NEXT_PUBLIC_SUPABASE_URL
-      : key === "NEXT_PUBLIC_SUPABASE_ANON_KEY"
-      ? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-      : process.env[key];
+  const fromBuild = process.env[key];
   if (fromBuild && fromBuild.trim() !== "") {
     return fromBuild.trim();
   }
@@ -46,7 +41,7 @@ export function getPublicSupabaseConfig(): { url: string; anonKey: string } {
       typeof window !== "undefined" ? window.location.origin : undefined,
       typeof window === "undefined" ? process.env.SUPABASE_URL : undefined
     ),
-    anonKey: readPublicEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "SUPABASE_ANON_KEY"),
+    anonKey: readPublicEnv("SUPABASE_ANON_KEY"),
   };
 }
 
@@ -60,7 +55,7 @@ function getClient(): SupabaseClient {
   const { url, anonKey } = getPublicSupabaseConfig();
   if (!url || !anonKey) {
     throw new Error(
-      "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to the root .env file or your Railway environment variables."
+      "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_ANON_KEY to the root .env file or your Railway environment variables."
     );
   }
   clientInstance ??= createClient(url, anonKey, {

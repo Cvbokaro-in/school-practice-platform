@@ -5,7 +5,7 @@
 3. `npx supabase start`, then `npx supabase status -o env` and copy these into the root `.env`:
    ```
    NEXT_PUBLIC_SUPABASE_URL=/supabase
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=<ANON_KEY>
+   SUPABASE_ANON_KEY=<ANON_KEY>
    SUPABASE_URL=http://host.docker.internal:54321
    SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY>
    DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres

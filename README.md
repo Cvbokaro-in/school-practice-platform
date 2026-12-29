@@ -18,7 +18,7 @@ There is **one** environment file, `.env`. Copy `.env.example` and fill it in:
 
 | Keys | Used by | Secret? |
 |---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | browser + server | no, they are public |
+| `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_ANON_KEY` | browser + server | no, the anon key is public |
 | `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `ADMIN_ACCESS_KEY`, `DATABASE_URL` | server only | **yes, never share them** |
 
 Without keys the site still opens, but sign-in says it is not connected.

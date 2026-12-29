@@ -24,7 +24,7 @@ Quick Tunnels have a temporary URL and are for testing, not production.
 
    ```dotenv
    NEXT_PUBLIC_SUPABASE_URL=/supabase
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=<local ANON_KEY>
+   SUPABASE_ANON_KEY=<local ANON_KEY>
    SUPABASE_URL=http://host.docker.internal:54321
    SUPABASE_SERVICE_ROLE_KEY=<local SERVICE_ROLE_KEY>
    DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -79,9 +79,9 @@ first `npx supabase start`:
    that text would be used as the key. Put the new `ANON_KEY` and
    `SERVICE_ROLE_KEY` in `.env` and rebuild the app. The old ones stop working.
 
-`NEXT_PUBLIC_SUPABASE_ANON_KEY` is sent to every browser. Never put
-`SERVICE_ROLE_KEY` or a secret key there: the app refuses to build or start if
-you do.
+`SUPABASE_ANON_KEY` is sent to every browser. It must be the anon or
+publishable key. Never put `SERVICE_ROLE_KEY` or a secret key there: the app
+refuses to build or start if you do.
 
 ## A public address for the database
 
@@ -143,7 +143,7 @@ For a regular image build, run `docker build -t myapp .`. If your cloud uses a
 different CPU architecture than your development machine, specify a platform,
 for example `docker build --platform=linux/amd64 -t myapp .`.
 The Supabase URL and anon key can be passed as `NEXT_PUBLIC_SUPABASE_URL` and
-`NEXT_PUBLIC_SUPABASE_ANON_KEY` build arguments when building the image. Pass
+`SUPABASE_ANON_KEY` build arguments when building the image. Pass
 `SUPABASE_SERVICE_ROLE_KEY` only as a runtime environment variable; do not bake
 it into the image.
 

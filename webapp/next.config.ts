@@ -47,12 +47,6 @@ if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_URL) {
 if (!process.env.SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_URL) {
   process.env.SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 }
-if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.SUPABASE_ANON_KEY) {
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
-}
-if (!process.env.SUPABASE_ANON_KEY && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-  process.env.SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-}
 if (
   !process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET &&
   process.env.REVISION_STORAGE_BUCKET
@@ -63,13 +57,18 @@ if (
 
 const publicEnvFromRoot: Record<string, string> = {};
 for (const [key, value] of Object.entries(process.env)) {
-  if (key.startsWith("NEXT_PUBLIC_") && typeof value === "string" && value.length > 0) {
+  if (
+    key.startsWith("NEXT_PUBLIC_") &&
+    key !== "NEXT_PUBLIC_SUPABASE_ANON_KEY" &&
+    typeof value === "string" &&
+    value.length > 0
+  ) {
     publicEnvFromRoot[key] = value;
   }
 }
 
-// Everything NEXT_PUBLIC_ is built into the pages, so an all-access key in one hands every visitor the whole database.
-// The build (and the server) refuses to run instead. The message never includes the key.
+// Public-prefixed variables and SUPABASE_ANON_KEY are embedded in client output.
+// Reject all-access keys before they reach every browser; never include the key in the error.
 function isSecretKey(value: string): boolean {
   if (value.startsWith("sb_secret_") || value === process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return true;
   try {
@@ -83,6 +82,14 @@ for (const [key, value] of Object.entries(publicEnvFromRoot)) {
     throw new Error(`${key} holds a secret (service role) key, which would be sent to every browser. Put the anon or publishable key there.`);
   }
 }
+const publicAnonKey = process.env.SUPABASE_ANON_KEY?.trim() ?? "";
+if (publicAnonKey && isSecretKey(publicAnonKey)) {
+  throw new Error("SUPABASE_ANON_KEY holds a secret (service role) key, which would be sent to every browser. Put the anon or publishable key there.");
+}
+const buildEnv = {
+  ...publicEnvFromRoot,
+  ...(publicAnonKey ? { SUPABASE_ANON_KEY: publicAnonKey } : {}),
+};
 
 const isDev = process.env.NODE_ENV !== "production";
 
@@ -156,7 +163,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: import.meta.dirname,
   },
-  ...(Object.keys(publicEnvFromRoot).length > 0 ? { env: publicEnvFromRoot } : {}),
+  ...(Object.keys(buildEnv).length > 0 ? { env: buildEnv } : {}),
   devIndicators: false,
   // Dev only: lets a phone or laptop on the same home or school Wi-Fi open http://<this PC>:3001. Has no effect in production.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
