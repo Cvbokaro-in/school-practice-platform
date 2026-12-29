@@ -48,6 +48,7 @@ const PANEL_PREFETCH_ROUTES: Record<PanelLoadingScreenProps["panel"], string[]> 
     "/professor/dashboard",
     "/professor/mock",
     "/professor/revision",
+    "/professor/pyqs",
     "/professor/doubts",
     "/professor/announcements",
     "/professor/reports",

@@ -14,7 +14,7 @@ export default function MockFolders({ tests, attempts, counting }: { tests: Test
 
   const folders: RailFolder[] = [...bySubject.entries()].map(([subjectId, list]) => ({
     id: subjectId,
-    label: subjectById(subjectId)?.name ?? "Mock tests",
+    label: list[0]?.subjectName ?? subjectById(subjectId)?.name ?? subjectId,
     sub: counting ? "Loading tests…" : count(list.length, "test"),
     entries: list.map((t) => {
       const last = attempts?.find((a) => a.testId === t.id);

@@ -12,11 +12,12 @@ export async function getAccessToken(): Promise<string | null> {
     return "admin";
   }
   if (session && isTestEmail(session.userId)) return session.userId;
-  if (authIsLive) {
+  const liveAuth = authIsLive();
+  if (liveAuth) {
     const live = await getAuthSession();
     if (live) return live.accessToken;
   }
-  return authIsLive ? null : session?.role ?? null;
+  return liveAuth ? null : session?.role ?? null;
 }
 
 /** For saves the server did not confirm (it failed, timed out or could not be reached). Never report these as done. */

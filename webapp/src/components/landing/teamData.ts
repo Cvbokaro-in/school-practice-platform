@@ -9,6 +9,7 @@ export type TeamPerson = {
   mentor?: boolean;
   bio?: string; // the member's own words; the card says "Bio coming soon." until it is added
   photo?: string; // optional portrait in /public/team/, e.g. "/team/virat.jpg"
+  portfolio?: string;
   x?: number; // position of the tag on the group photo, in percent
   y?: number;
 };
@@ -78,6 +79,7 @@ export const PEOPLE: readonly TeamPerson[] = [
     tags: ["Performance", "UI / Motion", "Caching"],
     bio: "Optimizes site speed, caching systems, smooth motion, and cohesive dark-mode UI across BoardPrep so every dashboard feels instant on any device.",
     photo: "/team/virat-portrait.webp",
+    portfolio: "https://virat-kumar.vercel.app",
   },
 ];
 

@@ -12,8 +12,8 @@ Stack: one Next.js app (`webapp/`: pages plus API route handlers) and Supabase (
    - Students: no access at all to `question_answers` (answer keys).
 3. Store the role in `profiles`, changed only by an admin. Never trust role data from user-editable metadata.
 4. Score tests on the server so answer keys never reach the browser.
-5. Keep keys in `.env`. Only `NEXT_PUBLIC_*` values reach the browser; everything else is read by server code alone. Commit only `.env.example`.
-6. Use only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in frontend code.
+5. Keep keys in `.env`. Only explicitly public values reach the browser; everything else is read by server code alone. Commit only `.env.example`.
+6. Use `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_ANON_KEY` in frontend code. The anon key is public; never use a service-role key there.
 7. Use Next.js middleware to redirect signed-out users to `/login`. This is for a smooth experience, not protection.
 8. Write RLS tests: prove a student cannot read other students' data or any answer key.
 

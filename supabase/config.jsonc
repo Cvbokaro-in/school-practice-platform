@@ -145,9 +145,9 @@
     //   }
     // },
 
-    // Allow connections via S3 compatible clients
+    // Allow connections via S3 compatible clients. Off: the app does not use it, and its local keys are published.
     "s3_protocol": {
-      "enabled": true
+      "enabled": false
     },
 
     // Image transformation API is available to Supabase Pro plan.
@@ -196,7 +196,13 @@
     // JWT issuer URL. If not set, defaults to auth.external_url.
     // "jwt_issuer": "",
     // Path to JWT signing key. DO NOT commit your signing keys file to git.
-    // "signing_keys_path": "./signing_keys.json",
+    // Without these, the CLI signs and accepts keys that are published with it: anyone can read and change the database.
+    // Set up: README.Docker.md. The CLI keeps the text "env(NAME)" as the key when NAME is unset, so BP_JWT is short on
+    // purpose: "env(BP_JWT)" is under the 16 character minimum and `supabase start` refuses it instead of using it.
+    "signing_keys_path": "./signing_keys.json",
+    "jwt_secret": "env(BP_JWT)",
+    "publishable_key": "env(BP_PUBLISHABLE_KEY)",
+    "secret_key": "env(BP_SECRET_KEY)",
     // If disabled, the refresh token will never expire.
     "enable_refresh_token_rotation": true,
     // Allows refresh tokens to be reused after expiry, up to the specified interval in seconds.

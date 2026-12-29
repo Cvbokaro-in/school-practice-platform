@@ -406,7 +406,7 @@
 
 .adm-edit-grid-3 {
   display: grid;
-  grid-template-columns: 100px minmax(0, 1fr) 90px;
+  grid-template-columns: 130px minmax(0, 1fr) 115px;
   gap: 0.5rem;
 }
 
@@ -843,4 +843,68 @@
   .adm-stats-2 {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==========================================================================
+   STORAGE AUDIT DRAWERS & BULK MANIPULATION BAR
+   ========================================================================== */
+
+.adm-upload-drawer {
+  margin-bottom: 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--yellow) 40%, var(--line));
+  background: color-mix(in srgb, var(--yellow) 7%, var(--surface));
+}
+
+.adm-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--yellow) 45%, var(--line));
+  background: color-mix(in srgb, var(--yellow) 10%, var(--surface));
+}
+
+.adm-bulk-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.adm-item-select-wrap {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.adm-check {
+  width: 17px;
+  height: 17px;
+  margin-top: 0.2rem;
+  accent-color: var(--yellow);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+:root[data-theme="light"] .adm-upload-drawer,
+:root[data-theme="light"] .adm-bulk-bar {
+  border-color: color-mix(in srgb, var(--coffee) 20%, transparent);
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--sand-tone) 38%, transparent), transparent 65%),
+    color-mix(in srgb, var(--paper) 92%, var(--latte));
+  box-shadow:
+    0 4px 12px color-mix(in srgb, var(--coffee) 8%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--paper) 95%, transparent);
+}
+
+:root[data-theme="light"] .adm-check {
+  accent-color: var(--coffee);
 }

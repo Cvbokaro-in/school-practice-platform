@@ -67,7 +67,7 @@ const THEME_INIT_SCRIPT = [
  * The browser needs the Supabase address and public key before the app starts. They are normally built in, so nothing has to be
  * fetched. Only a build made without them (a Docker image configured later) asks the server, which holds up the first paint.
  */
-const PUBLIC_ENV_BUILT_IN = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+const PUBLIC_ENV_BUILT_IN = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_ANON_KEY);
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

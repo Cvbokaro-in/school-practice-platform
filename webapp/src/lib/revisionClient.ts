@@ -469,7 +469,7 @@ async function getRevisionPdfSignedUrlUncached(options: OpenRevisionPdfOptions):
   }
 
   // 2. Client-side Supabase check with REVISION_SHEETS bucket first
-  if (typeof window !== "undefined" && supabaseConfigured) {
+  if (typeof window !== "undefined" && supabaseConfigured()) {
     try {
       const client = supabase();
       const runtimeEnv = (window as unknown as { __BOARDPREP_ENV__?: Record<string, string> }).__BOARDPREP_ENV__;

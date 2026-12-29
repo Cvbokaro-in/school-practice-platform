@@ -627,7 +627,15 @@ export default function MockUploadPage() {
           aria-pressed="false"
         >
           <Icon name="revision" size={16} />
-          <span>Switch to Revision Sheet Upload →</span>
+          <span>Revision Sheet Upload →</span>
+        </Link>
+        <Link
+          href={`${basePrefix}/pyqs`}
+          className="tch-chip"
+          aria-pressed="false"
+        >
+          <Icon name="questions" size={16} />
+          <span>PYQ Paper Upload →</span>
         </Link>
       </div>
 
