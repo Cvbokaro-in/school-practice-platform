@@ -129,7 +129,11 @@ if (( ROLLBACK )); then
 fi
 
 echo "Building image ${IMAGE}:candidate..."
-BOARDPREP_IMAGE="${IMAGE}:candidate" docker compose build server
+(
+  # The copied .env is the deployment source of truth; runner process variables can override it.
+  unset SUPABASE_ANON_KEY
+  BOARDPREP_IMAGE="${IMAGE}:candidate" docker compose build server
+)
 
 had_previous=0
 if docker image inspect "${IMAGE}:latest" >/dev/null 2>&1; then
