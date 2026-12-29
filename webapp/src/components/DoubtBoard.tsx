@@ -6,7 +6,9 @@ import { useSession } from "@/components/session";
 import ClassNote from "@/components/ClassNote";
 import SyncNotice from "@/components/SyncNotice";
 import { useClassLevel } from "@/lib/useClassLevel";
-import { subjectById, subjects } from "@/data/contentMeta";
+import { subjectById } from "@/data/contentMeta";
+import { fetchMocks } from "@/lib/mocks";
+import type { Subject } from "@/lib/types";
 import {
   addDoubt,
   DOUBT_MAX,
@@ -20,7 +22,9 @@ import {
 export default function DoubtBoard() {
   const session = useSession();
   const [classLevel] = useClassLevel();
-  const availableSubjects = subjects.filter((s) => s.classLevel === classLevel);
+  const [subjectRows, setSubjectRows] = useState<Subject[]>([]);
+  const [subjectsLoading, setSubjectsLoading] = useState(true);
+  const availableSubjects = subjectRows.filter((s) => s.classLevel === classLevel);
 
   const [subjectId, setSubjectId] = useState("");
   const [text, setText] = useState("");
@@ -28,6 +32,23 @@ export default function DoubtBoard() {
   const [saved, setSaved] = useState(false);
   const [list, setList] = useState<Doubt[] | null>(() => loadCachedDoubts(session.userId));
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setSubjectsLoading(true);
+    fetchMocks({ classLevel }, ({ subjects: synced }) => {
+      if (!cancelled) setSubjectRows(synced);
+    })
+      .then(({ subjects: loaded }) => {
+        if (!cancelled) setSubjectRows(loaded);
+      })
+      .finally(() => {
+        if (!cancelled) setSubjectsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [classLevel]);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,6 +186,9 @@ export default function DoubtBoard() {
                 {s.name}
               </button>
             ))}
+            {!subjectsLoading && availableSubjects.length === 0 && (
+              <p className="muted" role="status">No subjects are configured for Class {classLevel}.</p>
+            )}
           </div>
         </fieldset>
 

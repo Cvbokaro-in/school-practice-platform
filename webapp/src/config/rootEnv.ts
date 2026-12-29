@@ -35,12 +35,6 @@ export function normalizeEnvAliases(): void {
   if (!process.env.SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_URL) {
     process.env.SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
   }
-  if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.SUPABASE_ANON_KEY) {
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
-  }
-  if (!process.env.SUPABASE_ANON_KEY && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    process.env.SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  }
   if (
     !process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET &&
     process.env.REVISION_STORAGE_BUCKET
@@ -97,12 +91,7 @@ export function getPublicRuntimeEnv(): Record<string, string> {
   return {
     NEXT_PUBLIC_SUPABASE_URL:
       (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "").trim(),
-    NEXT_PUBLIC_SUPABASE_ANON_KEY:
-      (
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-        process.env.SUPABASE_ANON_KEY ||
-        ""
-      ).trim(),
+    SUPABASE_ANON_KEY: (process.env.SUPABASE_ANON_KEY || "").trim(),
     NEXT_PUBLIC_REVISION_STORAGE_BUCKET:
       (
         process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET ||

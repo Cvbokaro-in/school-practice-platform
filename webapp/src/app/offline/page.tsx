@@ -16,7 +16,7 @@ export default function OfflinePage() {
   }, []);
 
   return (
-    <FailSafe video title="You are offline" message="We cannot reach BoardPrep right now. Nothing is lost, and this page reloads by itself when you are back online." tips={OFFLINE_TIPS}>
+    <FailSafe video mascot="study" title="You are offline" message="We cannot reach BoardPrep right now. Nothing is lost, and this page reloads by itself when you are back online." tips={OFFLINE_TIPS}>
       <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
         Try again
       </button>

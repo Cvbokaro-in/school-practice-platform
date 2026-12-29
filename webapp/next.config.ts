@@ -47,12 +47,6 @@ if (!process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_URL) {
 if (!process.env.SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_URL) {
   process.env.SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 }
-if (!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.SUPABASE_ANON_KEY) {
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
-}
-if (!process.env.SUPABASE_ANON_KEY && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-  process.env.SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-}
 if (
   !process.env.NEXT_PUBLIC_REVISION_STORAGE_BUCKET &&
   process.env.REVISION_STORAGE_BUCKET
@@ -63,15 +57,41 @@ if (
 
 const publicEnvFromRoot: Record<string, string> = {};
 for (const [key, value] of Object.entries(process.env)) {
-  if (key.startsWith("NEXT_PUBLIC_") && typeof value === "string" && value.length > 0) {
+  if (
+    key.startsWith("NEXT_PUBLIC_") &&
+    key !== "NEXT_PUBLIC_SUPABASE_ANON_KEY" &&
+    typeof value === "string" &&
+    value.length > 0
+  ) {
     publicEnvFromRoot[key] = value;
   }
 }
 
+// Public-prefixed variables and SUPABASE_ANON_KEY are embedded in client output.
+// Reject all-access keys before they reach every browser; never include the key in the error.
+function isSecretKey(value: string): boolean {
+  if (value.startsWith("sb_secret_") || value === process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) return true;
+  try {
+    return JSON.parse(Buffer.from(value.split(".")[1], "base64url").toString()).role === "service_role";
+  } catch {
+    return false; // not a token
+  }
+}
+for (const [key, value] of Object.entries(publicEnvFromRoot)) {
+  if (isSecretKey(value.trim())) {
+    throw new Error(`${key} holds a secret (service role) key, which would be sent to every browser. Put the anon or publishable key there.`);
+  }
+}
+const publicAnonKey = process.env.SUPABASE_ANON_KEY?.trim() ?? "";
+if (publicAnonKey && isSecretKey(publicAnonKey)) {
+  throw new Error("SUPABASE_ANON_KEY holds a secret (service role) key, which would be sent to every browser. Put the anon or publishable key there.");
+}
+const buildEnv = {
+  ...publicEnvFromRoot,
+  ...(publicAnonKey ? { SUPABASE_ANON_KEY: publicAnonKey } : {}),
+};
+
 const isDev = process.env.NODE_ENV !== "production";
-// start.sh sets this for a run on one computer over plain http. Safari does not treat localhost as secure, so
-// "upgrade-insecure-requests" would turn every style and script request into https and the page would show without its layout.
-const plainHttpLocal = process.env.BOARDPREP_LOCAL_HTTP === "1";
 
 // Supabase is the only third-party origin the browser talks to. Auth, storage and realtime
 // (websocket) all live under the project origin, so a wildcard keeps custom domains working.
@@ -114,11 +134,11 @@ const contentSecurityPolicy = [
   `img-src 'self' data: blob: https://*.supabase.co${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "font-src 'self' data:",
   `connect-src ${connectSources.join(" ")}`,
-  `frame-src 'self' blob: data: https://bhargow.lovable.app https://*.supabase.co${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
+  `frame-src 'self' blob: data: https://bhargow.lovable.app https://virat-kumar.vercel.app https://*.supabase.co${supabaseOrigin ? ` ${supabaseOrigin}` : ""}`,
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
-  ...(isDev || plainHttpLocal ? [] : ["upgrade-insecure-requests"]),
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
 const securityHeaders = [
@@ -133,7 +153,7 @@ const securityHeaders = [
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
   { key: "X-DNS-Prefetch-Control", value: "off" },
   // HSTS is only meaningful (and only safe) over HTTPS in production.
-  ...(isDev || plainHttpLocal
+  ...(isDev
     ? []
     : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }]),
 ];
@@ -143,7 +163,7 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: import.meta.dirname,
   },
-  ...(Object.keys(publicEnvFromRoot).length > 0 ? { env: publicEnvFromRoot } : {}),
+  ...(Object.keys(buildEnv).length > 0 ? { env: buildEnv } : {}),
   devIndicators: false,
   // Dev only: lets a phone or laptop on the same home or school Wi-Fi open http://<this PC>:3001. Has no effect in production.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
@@ -182,15 +202,6 @@ const nextConfig: NextConfig = {
       {
         source: "/:file(.*\\.(?:webp|avif|png|jpg|jpeg|gif|svg|ico|woff|woff2|ttf|otf|pdf))",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
-      },
-      // Portfolio PDFs are shown in a popup on our own page, so they may be framed by us (and only us), and a new upload must show at once.
-      {
-        source: "/team/:file(.*\\.pdf)",
-        headers: [
-          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
-          { key: "X-Frame-Options", value: "SAMEORIGIN" },
-          { key: "Cache-Control", value: "no-cache" },
-        ],
       },
     ];
   },

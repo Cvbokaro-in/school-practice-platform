@@ -52,6 +52,19 @@ export function bearerToken(header: string | null | undefined): string | null {
   return match ? match[1] : null;
 }
 
+const EXPIRED = "Your sign-in has expired. Please sign in again.";
+
+/** A cheap look before asking Supabase, so a flood of made-up or old tokens costs it nothing. This is not the check itself. */
+function looksLive(jwt: string): boolean {
+  try {
+    const [, claims, signature] = jwt.split(".");
+    const { exp } = JSON.parse(Buffer.from(claims, "base64url").toString("utf8"));
+    return Boolean(signature) && exp * 1000 > Date.now() - 5 * 60_000; // 5 minutes of slack for a server clock that runs fast
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Verifies a JWT from a student, teacher, or admin, and looks up their profile row.
  * Uses a short server-side cache (30 s, no stale serving) so a role change or suspension
@@ -60,6 +73,7 @@ export function bearerToken(header: string | null | undefined): string | null {
 export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUser> {
   if (!jwt) throw new HttpError(401, "Sign in to use this feature.");
   if (isTestEmail(jwt)) return { userId: jwt.toLowerCase(), role: "student" };
+  if (!looksLive(jwt)) throw new HttpError(401, EXPIRED);
 
   const cacheKey = `auth:token:${hashCacheToken(jwt)}`;
   return serverCache.getOrFetch<VerifiedUser>(
@@ -68,7 +82,7 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
       const client = getSupabaseAdmin();
       const { data: authUser, error: authError } = await client.auth.getUser(jwt);
       if (authError || !authUser.user) {
-        throw new HttpError(401, "Your sign-in has expired. Please sign in again.");
+        throw new HttpError(401, EXPIRED);
       }
       let { data: profile, error: profileError } = await client
         .from("profiles")
@@ -104,7 +118,9 @@ export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUs
       };
     },
     {
-      ttlMs: 30 * 1000,
+      // Longer than the one-minute study report, so a busy school does not re-check every token on every report.
+      // Suspending or changing someone in the app clears this at once (tags below).
+      ttlMs: 2 * 60 * 1000,
       staleWhileRevalidateMs: 0,
       tags: ["auth", "users"],
     }

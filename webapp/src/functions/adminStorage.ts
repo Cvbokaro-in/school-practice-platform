@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import {
   getSupabaseAdmin,
   HttpError,
@@ -11,7 +12,7 @@ import {
   safePdfPath,
   signStreamQuery,
 } from "../services/revisionService";
-import { listPapers } from "../services/pyqService";
+import { listPapers, PyqService, PYQ_BUCKET_NAME, resolvePyqSubject } from "../services/pyqService";
 import {
   listMocks,
   deleteMockTest,
@@ -27,7 +28,7 @@ import {
   type BackendResponse,
 } from "./http";
 
-export const PYQ_BUCKET_NAME = "PYQS";
+export { PYQ_BUCKET_NAME };
 
 async function removeStorageFiles(bucket: string, paths: string[]) {
   if (paths.length === 0) return;
@@ -72,6 +73,8 @@ export type StoragePyqItem = {
   subjectId: string;
   subject: string;
   year: number;
+  source_label: string;
+  sourceLabel: string;
   storage_bucket: string;
   storageBucket: string;
   storage_path: string;
@@ -212,7 +215,7 @@ export function resolveSubjectForClass(
       return {
         subjectId: `maths-${cls}`,
         subjectName: "Mathematics",
-        subjectSlug: "maths",
+        subjectSlug: cls === 12 ? "mathematics" : "maths",
       };
     case "science":
       return {
@@ -229,9 +232,10 @@ export function resolveSubjectForClass(
         subjectSlug: "social-science",
       };
     case "english":
+    case "english-core":
       return {
         subjectId: `english-${cls}`,
-        subjectName: "English",
+        subjectName: cls === 12 ? "English Core" : "English",
         subjectSlug: "english",
       };
     case "hindi":
@@ -261,9 +265,9 @@ export function resolveSubjectForClass(
         subjectSlug: "chemistry",
       };
     default: {
-      const fallbackSlug =
-        cleaned.replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "maths";
-      const matched = subjectById(`${fallbackSlug}-${cls}`) ?? subjectById(rawSubject.trim());
+      const pyqMatch = resolvePyqSubject(cls, rawSubject);
+      const matched =
+        subjectById(`${pyqMatch.slug}-${cls}`) ?? subjectById(rawSubject.trim());
       if (matched) {
         const slug = matched.id.replace(/-(?:10|12)$/, "");
         return {
@@ -273,9 +277,9 @@ export function resolveSubjectForClass(
         };
       }
       return {
-        subjectId: `${fallbackSlug}-${cls}`,
-        subjectName: rawSubject.trim() || "Mathematics",
-        subjectSlug: fallbackSlug,
+        subjectId: `${pyqMatch.slug}-${cls}`,
+        subjectName: pyqMatch.name,
+        subjectSlug: pyqMatch.slug,
       };
     }
   }
@@ -318,25 +322,31 @@ async function getStorageAuditDataUncached(filters?: {
   if (backendSupabaseConfigured) {
     try {
       const papers = await listPapers();
-      rawPyqs = papers.map((p) => ({
-        id: p.id,
-        title: p.title,
-        class_level: p.classLevel,
-        classLevel: p.classLevel,
-        subject_id: p.subjectSlug,
-        subjectId: p.subjectSlug,
-        subject: p.subject,
-        year: p.year,
-        storage_bucket: PYQ_BUCKET_NAME,
-        storageBucket: PYQ_BUCKET_NAME,
-        storage_path: p.storagePath,
-        storagePath: p.storagePath,
-        pdfUrl: `/api/revision/pdf?path=${encodeURIComponent(p.storagePath)}&class=${p.classLevel}&subject=${encodeURIComponent(p.subjectSlug)}`,
-        has_broken_link: false,
-        hasBrokenLink: false,
-        created_at: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-      }));
+      rawPyqs = papers.map((p) => {
+        const createdAt = p.createdAt || new Date().toISOString();
+        const sourceLabel = p.sourceLabel || "verified-pyq";
+        return {
+          id: p.id,
+          title: p.title,
+          class_level: p.classLevel,
+          classLevel: p.classLevel,
+          subject_id: p.subjectSlug,
+          subjectId: p.subjectSlug,
+          subject: p.subject,
+          year: p.year,
+          source_label: sourceLabel,
+          sourceLabel,
+          storage_bucket: PYQ_BUCKET_NAME,
+          storageBucket: PYQ_BUCKET_NAME,
+          storage_path: p.storagePath,
+          storagePath: p.storagePath,
+          pdfUrl: `/api/admin/storage?action=preview&bucket=${encodeURIComponent(PYQ_BUCKET_NAME)}&path=${encodeURIComponent(p.storagePath)}`,
+          has_broken_link: false,
+          hasBrokenLink: false,
+          created_at: createdAt,
+          createdAt,
+        };
+      });
     } catch {
       rawPyqs = [...fallbackPyqs];
     }
@@ -567,7 +577,7 @@ async function getStorageAuditDataUncached(filters?: {
         classLevel: cls,
         updated_at: f.updatedAt,
         updatedAt: f.updatedAt,
-        previewUrl: `/api/revision/pdf?path=${encodeURIComponent(clean)}&class=${cls ?? 10}`,
+        previewUrl: `/api/admin/storage?action=preview&bucket=${encodeURIComponent(PYQ_BUCKET_NAME)}&path=${encodeURIComponent(clean)}`,
       });
     }
   }
@@ -613,7 +623,8 @@ async function getStorageAuditDataUncached(filters?: {
 }
 
 /**
- * Updates metadata (title, class_level, subject, year) or published status for a storage/content item.
+ * Updates metadata (title, class_level, subject, year, chapter, storage_path, source_label,
+ * duration_minutes, type) or published status for a storage/content item.
  */
 export async function updateStorageContentItem(input: {
   id: string;
@@ -622,6 +633,12 @@ export async function updateStorageContentItem(input: {
   classLevel?: 10 | 12;
   subject?: string;
   year?: number;
+  chapterName?: string;
+  chapterSlug?: string;
+  storagePath?: string;
+  sourceLabel?: string;
+  durationMinutes?: number;
+  mockType?: "mock" | "revision";
   isPublished?: boolean;
 }): Promise<{ ok: true }> {
   const id = (input.id || "").trim();
@@ -675,6 +692,10 @@ export async function updateStorageContentItem(input: {
           target.subject_id = resolved.subjectSlug;
         }
         if (input.year) target.year = input.year;
+        if (input.sourceLabel) {
+          target.sourceLabel = input.sourceLabel.trim();
+          target.source_label = target.sourceLabel;
+        }
       }
     }
     return { ok: true };
@@ -703,13 +724,21 @@ export async function updateStorageContentItem(input: {
     if (input.subject !== undefined && input.subject.trim()) {
       const resolved = resolveSubjectForClass(targetClass, input.subject);
       patch.subject_id = resolved.subjectId;
-      // Ensure the subject exists in public.subjects so foreign key constraint is satisfied
       await db
         .from("subjects")
         .upsert(
           { id: resolved.subjectId, class_level: targetClass, name: resolved.subjectName },
           { onConflict: "id" }
         );
+    }
+    if (input.durationMinutes !== undefined && Number.isFinite(input.durationMinutes)) {
+      const dur = Math.trunc(Number(input.durationMinutes));
+      if (dur >= 5 && dur <= 300) {
+        patch.duration_minutes = dur;
+      }
+    }
+    if (input.mockType === "mock" || input.mockType === "revision") {
+      patch.type = input.mockType;
     }
     if (input.isPublished !== undefined) {
       patch.is_published = Boolean(input.isPublished);
@@ -761,6 +790,21 @@ export async function updateStorageContentItem(input: {
       patch.subject_name = resolved.subjectName;
       patch.subject_slug = resolved.subjectSlug;
     }
+    if (input.chapterName !== undefined && input.chapterName.trim()) {
+      patch.chapter_name = input.chapterName.trim();
+    }
+    if (input.chapterSlug !== undefined && input.chapterSlug.trim()) {
+      patch.chapter_slug = input.chapterSlug
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+    }
+    if (input.storagePath !== undefined && input.storagePath.trim()) {
+      const validPath = safePdfPath(input.storagePath);
+      if (!validPath) throw new HttpError(400, "Storage path must be a valid relative .pdf path.");
+      patch.storage_path = validPath;
+    }
     if (input.isPublished !== undefined) {
       patch.is_published = Boolean(input.isPublished);
     }
@@ -789,6 +833,9 @@ export async function updateStorageContentItem(input: {
       }
       if (input.subject !== undefined && input.subject.trim()) {
         legacyPatch.subject_id = resolveSubjectForClass(targetClass, input.subject).subjectSlug;
+      }
+      if (patch.storage_path) {
+        legacyPatch.storage_path = patch.storage_path;
       }
       const { data: legacyRows, error: legacyError } = await db
         .from("papers")
@@ -834,7 +881,15 @@ export async function updateStorageContentItem(input: {
       patch.subject_id = resolvedSubject.subjectSlug;
     }
     if (input.year !== undefined && Number.isFinite(input.year)) {
-      patch.year = Number(input.year);
+      patch.year = Math.trunc(Number(input.year));
+    }
+    if (input.sourceLabel !== undefined && input.sourceLabel.trim()) {
+      patch.source_label = input.sourceLabel.trim().slice(0, 64);
+    }
+    if (input.storagePath !== undefined && input.storagePath.trim()) {
+      const validPath = safePdfPath(input.storagePath);
+      if (!validPath) throw new HttpError(400, "Storage path must be a valid relative .pdf path.");
+      patch.storage_path = validPath;
     }
     if (Object.keys(patch).length > 0) {
       let { error } = await db.from("papers").update(patch).eq("id", id);
@@ -849,6 +904,168 @@ export async function updateStorageContentItem(input: {
   }
 
   return { ok: true };
+}
+
+/**
+ * Replaces the stored PDF file for an existing PYQ or Revision Sheet in place (also fixes broken links).
+ */
+export async function replaceStoragePdf(input: {
+  id: string;
+  itemType: "pyq" | "revision";
+  fileBuffer: Buffer;
+  fileName?: string;
+}): Promise<{ ok: true; message: string }> {
+  const id = (input.id || "").trim();
+  if (!id) throw new HttpError(400, "Item ID is required.");
+  if (!input.fileBuffer || input.fileBuffer.byteLength === 0) {
+    throw new HttpError(400, "The uploaded PDF file is empty.");
+  }
+  if (input.fileBuffer.byteLength > 50 * 1024 * 1024) {
+    throw new HttpError(400, "PDF file size must be under 50 MB.");
+  }
+  if (!input.fileBuffer.subarray(0, 5).toString("utf8").startsWith("%PDF")) {
+    throw new HttpError(400, "Only valid PDF files (.pdf) are allowed.");
+  }
+
+  if (input.itemType === "pyq") {
+    await PyqService.replacePaperPdf(id, input.fileBuffer);
+    return { ok: true, message: "Replaced PYQ PDF file in storage." };
+  }
+
+  if (!backendSupabaseConfigured) {
+    throw new HttpError(503, "Backend database is not configured.");
+  }
+  const db = getSupabaseAdmin();
+  const { data: row } = await db
+    .from("revision_sheets")
+    .select("id, storage_path, class_level, subject_slug, chapter_slug")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!row) {
+    throw new HttpError(404, "Revision sheet not found.");
+  }
+
+  let targetPath = safePdfPath(row.storage_path);
+  if (!targetPath) {
+    const cls = Number(row.class_level) === 12 ? 12 : 10;
+    const suffix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    targetPath = `${cls}/${row.subject_slug || "general"}/${row.chapter_slug || "sheet"}-${suffix}.pdf`;
+  }
+
+  const { error: uploadErr } = await db.storage
+    .from(REVISION_BUCKET_NAME)
+    .upload(targetPath, input.fileBuffer, {
+      contentType: "application/pdf",
+      upsert: true,
+    });
+  if (uploadErr) {
+    throw new HttpError(500, `Failed to upload replacement PDF: ${uploadErr.message}`);
+  }
+
+  if (targetPath !== row.storage_path) {
+    await db
+      .from("revision_sheets")
+      .update({ storage_path: targetPath, updated_at: new Date().toISOString() })
+      .eq("id", id);
+  }
+  return { ok: true, message: "Replaced revision sheet PDF file in storage." };
+}
+
+/**
+ * Registers an orphaned storage file in `PYQS` or `REVISION_SHEETS` as an active DB record.
+ */
+export async function adoptOrphanStorageFile(input: {
+  bucket: string;
+  storagePath: string;
+  targetType: "pyq" | "revision";
+  title: string;
+  classLevel: 10 | 12;
+  subject: string;
+  subjectName?: string;
+  year?: number;
+  chapterName?: string;
+}): Promise<{ ok: true; message: string }> {
+  if (!backendSupabaseConfigured) {
+    throw new HttpError(503, "Backend database is not configured.");
+  }
+  const bucket = (input.bucket || "").trim();
+  const storagePath = safePdfPath(input.storagePath);
+  if (!storagePath) throw new HttpError(400, "A valid PDF storage path is required.");
+  if (bucket !== PYQ_BUCKET_NAME && bucket !== REVISION_BUCKET_NAME) {
+    throw new HttpError(400, "Unsupported storage bucket.");
+  }
+
+  const audit = await getStorageAuditData();
+  const orphan = audit.orphanedFiles.find(
+    (f) => f.bucket === bucket && f.path === storagePath
+  );
+  if (!orphan) {
+    throw new HttpError(
+      404,
+      "That file is not in the unused files list. Refresh the storage audit and try again."
+    );
+  }
+
+  const classLevel: 10 | 12 = Number(input.classLevel) === 12 ? 12 : 10;
+  const title = (input.title || orphan.name.replace(/\.pdf$/i, "")).trim();
+  if (title.length < 2) throw new HttpError(400, "Please enter a title.");
+
+  if (input.targetType === "pyq") {
+    if (bucket !== PYQ_BUCKET_NAME) {
+      throw new HttpError(400, `Only files inside ${PYQ_BUCKET_NAME} can be registered as PYQ papers.`);
+    }
+    const year = Math.trunc(Number(input.year || new Date().getFullYear()));
+    await PyqService.uploadPaper({
+      title,
+      classLevel,
+      subjectSlug: input.subject,
+      subjectName: input.subjectName,
+      year,
+      storagePath,
+      adoptExistingPath: true,
+    });
+    return { ok: true, message: `Registered "${title}" as an active PYQ paper.` };
+  }
+
+  if (bucket !== REVISION_BUCKET_NAME) {
+    throw new HttpError(
+      400,
+      `Only files inside ${REVISION_BUCKET_NAME} can be registered as revision sheets.`
+    );
+  }
+  const resolved = resolveSubjectForClass(classLevel, input.subject);
+  const chapterName = (input.chapterName || title).trim();
+  const chapterSlug =
+    chapterName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "revision-sheet";
+
+  const db = getSupabaseAdmin();
+  const now = new Date().toISOString();
+  const { error } = await db.from("revision_sheets").upsert(
+    {
+      id: randomUUID(),
+      title,
+      class_level: classLevel,
+      subject_id: resolved.subjectId,
+      subject_name: resolved.subjectName,
+      subject_slug: resolved.subjectSlug,
+      chapter_slug: chapterSlug,
+      chapter_name: chapterName,
+      storage_bucket: REVISION_BUCKET_NAME,
+      storage_path: storagePath,
+      is_published: true,
+      created_at: now,
+      updated_at: now,
+    },
+    { onConflict: "storage_path" }
+  );
+  if (error) {
+    throw new HttpError(500, `Could not register revision sheet: ${error.message}`);
+  }
+  return { ok: true, message: `Registered "${title}" as an active revision sheet.` };
 }
 
 /**
@@ -901,8 +1118,6 @@ export async function deleteStorageItemOrPurge(input: {
     if (!storagePath) {
       throw new HttpError(400, "Storage path is required to delete an orphaned file.");
     }
-    // Only delete a file the audit actually classified as orphaned. The old code trusted
-    // a caller-supplied bucket + path, so a stolen admin session could erase any object.
     const audit = await getStorageAuditData();
     const orphan = audit.orphanedFiles.find(
       (f) => f.bucket === bucket && f.path === storagePath
@@ -939,19 +1154,7 @@ export async function deleteStorageItemOrPurge(input: {
       if (idx !== -1) fallbackPyqs.splice(idx, 1);
       return { ok: true, message: "PYQ paper deleted." };
     }
-    const db = getSupabaseAdmin();
-    const { data: row } = await db
-      .from("papers")
-      .select("storage_path")
-      .eq("id", id)
-      .maybeSingle();
-
-    const { error } = await db.from("papers").delete().eq("id", id);
-    if (error) throw new HttpError(500, `Failed to delete PYQ row: ${error.message}`);
-
-    if (row?.storage_path) {
-      await removeStorageFiles(PYQ_BUCKET_NAME, [String(row.storage_path)]);
-    }
+    await PyqService.deletePaper(id);
     return { ok: true, message: "PYQ paper and storage object deleted." };
   }
 
@@ -959,7 +1162,71 @@ export async function deleteStorageItemOrPurge(input: {
 }
 
 /**
- * Handler for /api/admin/storage (GET, PATCH, DELETE)
+ * Runs a bulk operation (delete, publish, archive, or set_class) across selected audit items.
+ */
+export async function bulkManipulateStorageItems(input: {
+  operation: "delete" | "publish" | "archive" | "set_class";
+  items: Array<{
+    id: string;
+    itemType: "revision" | "pyq" | "mock" | "orphan";
+    bucket?: string;
+    storagePath?: string;
+  }>;
+  classLevel?: 10 | 12;
+}): Promise<{ ok: true; processed: number; message: string }> {
+  const items = Array.isArray(input.items) ? input.items.slice(0, 100) : [];
+  if (items.length === 0) {
+    throw new HttpError(400, "Select at least one item first.");
+  }
+
+  let processed = 0;
+  for (const item of items) {
+    if (input.operation === "delete") {
+      await deleteStorageItemOrPurge({
+        id: item.id,
+        itemType: item.itemType,
+        bucket: item.bucket,
+        storagePath: item.storagePath,
+      });
+      processed += 1;
+    } else if (input.operation === "publish" || input.operation === "archive") {
+      if (item.itemType === "revision" || item.itemType === "mock") {
+        await updateStorageContentItem({
+          id: item.id,
+          itemType: item.itemType,
+          isPublished: input.operation === "publish",
+        });
+        processed += 1;
+      }
+    } else if (input.operation === "set_class") {
+      if (
+        (input.classLevel === 10 || input.classLevel === 12) &&
+        (item.itemType === "revision" || item.itemType === "pyq" || item.itemType === "mock")
+      ) {
+        await updateStorageContentItem({
+          id: item.id,
+          itemType: item.itemType,
+          classLevel: input.classLevel,
+        });
+        processed += 1;
+      }
+    }
+  }
+
+  const label =
+    input.operation === "delete"
+      ? `Deleted ${processed} item(s).`
+      : input.operation === "publish"
+      ? `Published ${processed} item(s).`
+      : input.operation === "archive"
+      ? `Archived ${processed} item(s).`
+      : `Moved ${processed} item(s) to Class ${input.classLevel}.`;
+
+  return { ok: true, processed, message: label };
+}
+
+/**
+ * Handler for /api/admin/storage (GET, POST, PATCH, PUT, DELETE)
  */
 export async function handleAdminStorage(
   req: BackendRequest
@@ -973,6 +1240,7 @@ export async function handleAdminStorage(
       if (req.query?.action === "preview") {
         const bucket = String(req.query?.bucket ?? "").trim();
         const storagePath = safePdfPath(String(req.query?.path ?? ""));
+        const wantsDownload = req.query?.download === "1" || req.query?.download === "true";
         if (bucket !== REVISION_BUCKET_NAME && bucket !== PYQ_BUCKET_NAME) {
           throw new HttpError(400, "Unsupported storage bucket.");
         }
@@ -994,9 +1262,14 @@ export async function handleAdminStorage(
           });
         }
 
+        const fileName = storagePath.split("/").pop() || "document.pdf";
         const { data, error } = await getSupabaseAdmin()
           .storage.from(bucket)
-          .createSignedUrl(storagePath, 3600);
+          .createSignedUrl(
+            storagePath,
+            3600,
+            wantsDownload ? { download: fileName } : undefined
+          );
         if (error || !data?.signedUrl) {
           throw new HttpError(404, "Could not create a preview link for this PDF.");
         }
@@ -1012,6 +1285,90 @@ export async function handleAdminStorage(
 
       const data = await getStorageAuditData({ classLevel });
       return ok(data);
+    }
+
+    if (method === "POST") {
+      const action = String(body.action ?? req.query?.action ?? "").trim().toLowerCase();
+
+      if (action === "adopt_orphan") {
+        const targetType =
+          String(body.targetType ?? "pyq").trim().toLowerCase() === "revision"
+            ? "revision"
+            : "pyq";
+        let result: { ok: true; message: string };
+        try {
+          result = await adoptOrphanStorageFile({
+            bucket: String(body.bucket ?? ""),
+            storagePath: String(body.storagePath ?? body.path ?? ""),
+            targetType,
+            title: String(body.title ?? ""),
+            classLevel: Number(body.classLevel ?? body.class_level) === 12 ? 12 : 10,
+            subject: String(body.subject ?? "maths"),
+            subjectName:
+              typeof body.subjectName === "string" ? body.subjectName : undefined,
+            year: body.year !== undefined ? Number(body.year) : undefined,
+            chapterName: typeof body.chapterName === "string" ? body.chapterName : undefined,
+          });
+        } finally {
+          serverCache.invalidateByTags("storage", "revision", "pyqs", "mocks");
+        }
+        const audit = await getStorageAuditData();
+        return ok({ ...result, ...audit }, 201);
+      }
+
+      if (action === "bulk") {
+        const rawOp = String(body.operation ?? "").trim().toLowerCase();
+        if (
+          rawOp !== "delete" &&
+          rawOp !== "publish" &&
+          rawOp !== "archive" &&
+          rawOp !== "set_class"
+        ) {
+          return fail(400, "Unsupported bulk operation.");
+        }
+        const rawItems = Array.isArray(body.items) ? body.items : [];
+        const items = rawItems
+          .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
+          .map((x) => {
+            const t = String(x.itemType ?? "revision").toLowerCase();
+            const itemType: "revision" | "pyq" | "mock" | "orphan" =
+              t === "pyq" || t === "paper"
+                ? "pyq"
+                : t === "mock" || t === "test"
+                ? "mock"
+                : t === "orphan"
+                ? "orphan"
+                : "revision";
+            return {
+              id: String(x.id ?? "").trim(),
+              itemType,
+              bucket: typeof x.bucket === "string" ? x.bucket : undefined,
+              storagePath: typeof x.storagePath === "string" ? x.storagePath : undefined,
+            };
+          })
+          .filter((x) => x.id !== "");
+
+        const rawCls = body.classLevel ?? body.class_level;
+        const classLevel =
+          Number(rawCls) === 10 || Number(rawCls) === 12
+            ? (Number(rawCls) as 10 | 12)
+            : undefined;
+
+        let result: { ok: true; processed: number; message: string };
+        try {
+          result = await bulkManipulateStorageItems({
+            operation: rawOp,
+            items,
+            classLevel,
+          });
+        } finally {
+          serverCache.invalidateByTags("storage", "revision", "pyqs", "mocks");
+        }
+        const audit = await getStorageAuditData();
+        return ok({ ...result, ...audit });
+      }
+
+      return fail(400, "Unsupported POST action for storage audit.");
     }
 
     if (method === "PATCH" || method === "PUT") {
@@ -1045,6 +1402,19 @@ export async function handleAdminStorage(
           : undefined;
       const year =
         body.year !== undefined ? Number(body.year) : undefined;
+      const chapterName =
+        typeof body.chapterName === "string" ? body.chapterName.trim() : undefined;
+      const chapterSlug =
+        typeof body.chapterSlug === "string" ? body.chapterSlug.trim() : undefined;
+      const storagePath =
+        typeof body.storagePath === "string" ? body.storagePath.trim() : undefined;
+      const sourceLabel =
+        typeof body.sourceLabel === "string" ? body.sourceLabel.trim() : undefined;
+      const durationMinutes =
+        body.durationMinutes !== undefined ? Number(body.durationMinutes) : undefined;
+      const rawMockType = typeof body.mockType === "string" ? body.mockType.trim().toLowerCase() : "";
+      const mockType: "mock" | "revision" | undefined =
+        rawMockType === "mock" || rawMockType === "revision" ? rawMockType : undefined;
       const rawPub =
         body.is_published !== undefined
           ? body.is_published
@@ -1060,6 +1430,12 @@ export async function handleAdminStorage(
           classLevel,
           subject,
           year,
+          chapterName,
+          chapterSlug,
+          storagePath,
+          sourceLabel,
+          durationMinutes,
+          mockType,
           isPublished,
         });
       } finally {
@@ -1112,8 +1488,6 @@ export async function handleAdminStorage(
           storagePath,
         });
       } finally {
-        // Orphan deletion reads the audit to validate its target and can repopulate the
-        // cache before removing the file. Invalidate again so the response reflects the deletion.
         serverCache.invalidateByTags("storage", "revision", "pyqs", "mocks");
       }
       const audit = await getStorageAuditData();

@@ -225,7 +225,7 @@ test("bearer token parsing", () => {
 test("tutor tags become flags, and visits split after 30 minutes away", async () => {
   const { parseTutorTag } = await import("../src/services/tutorService.ts");
   const { visitStartFor } = await import("../src/services/activityService.ts");
-  const { toVisits } = await import("../src/functions/adminActivity.ts");
+  const { toRecentVisits, toVisits } = await import("../src/functions/adminActivity.ts");
 
   assert.equal(parseTutorTag("[[STUDY]]\nA").flag, undefined);
   assert.equal(parseTutorTag("[[OFF_STUDY]]\nA").flag, "off_study");
@@ -245,13 +245,19 @@ test("tutor tags become flags, and visits split after 30 minutes away", async ()
   ]);
   assert.deepEqual(visits.map((v) => v.seconds), [10, 930]);
 
-  const twoStudents = toVisits(["a", "b"].map((student_id) => ({ student_id, visit_start: "2026-01-01T10:00:00Z", screen: "Books", seconds: 5 })));
-  assert.deepEqual(twoStudents.map((v) => v.studentId), ["a", "b"]);
-});
-
-test("the tutor says who made BoardPrep, with the mentor, when asked", () => {
-  for (const question of ["who made you?", "Who built BoardPrep", "who are you", "tell me about your developers", "hi"]) {
-    const a = resolveFallbackAnswer({ question, classLevel: 10, command: "ask" as never });
-    assert.match(a.text, /personal AI, made by the CVBOKARO team \(Bhargow Kumar, .*Virat Kumar\) under the guidance of our mentor Sourav Sarkar/);
-  }
+  const recent = toRecentVisits(
+    [
+      { student_id: "student-1", visit_start: "2026-01-01T10:00:00Z", screen: "Dashboard", seconds: 30 },
+      { student_id: "student-2", visit_start: "2026-01-01T10:00:00Z", screen: "Books", seconds: 60 },
+      { student_id: "student-1", visit_start: "2026-01-01T10:00:00Z", screen: "PYQ: Maths", seconds: 15 },
+    ],
+    [
+      { id: "student-1", full_name: "Asha", role: "student", class_level: 10 },
+      { id: "student-2", full_name: "Ravi", role: "student", class_level: 12 },
+    ]
+  );
+  assert.deepEqual(recent.map((visit) => [visit.studentId, visit.name, visit.seconds]), [
+    ["student-1", "Asha", 45],
+    ["student-2", "Ravi", 60],
+  ]);
 });

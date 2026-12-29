@@ -6,9 +6,6 @@ import { subjectById, testMarks } from "@/data/contentMeta";
 import { count } from "@/lib/format";
 import type { Attempt, Test } from "@/lib/types";
 
-/** "social-science-10" becomes "Social Science": the subject list is no longer bundled, so read the name from the id. */
-const subjectLabel = (id: string) => id.replace(/-(10|12)$/, "").split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-
 /* One folder per subject. Tap it and that subject's mock tests open below; tap a test to start it. */
 export default function MockFolders({ tests, attempts, counting }: { tests: Test[]; attempts: Attempt[] | null; counting?: boolean }) {
   const router = useRouter();
@@ -17,7 +14,7 @@ export default function MockFolders({ tests, attempts, counting }: { tests: Test
 
   const folders: RailFolder[] = [...bySubject.entries()].map(([subjectId, list]) => ({
     id: subjectId,
-    label: subjectById(subjectId)?.name ?? subjectLabel(subjectId),
+    label: list[0]?.subjectName ?? subjectById(subjectId)?.name ?? subjectId,
     sub: counting ? "Loading tests…" : count(list.length, "test"),
     entries: list.map((t) => {
       const last = attempts?.find((a) => a.testId === t.id);

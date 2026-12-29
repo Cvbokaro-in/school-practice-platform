@@ -21,8 +21,10 @@ let lastRow: { visit_start: string; updated_at: string } | null = null;
 };
 
 const { handleStudyTime } = await import("../src/functions/studyTime.ts");
-const report = (seconds: number) =>
-  handleStudyTime({ method: "POST", headers: { authorization: "Bearer teacher-token" }, query: {}, body: { seconds, screen: "Teacher · Dashboard" } });
+// Shaped like a real sign-in token: the server turns away anything else before asking Supabase.
+const token = `e30.${Buffer.from(JSON.stringify({ exp: 4102444800 })).toString("base64url")}.sig`;
+const report = (seconds: number, bearer = token) =>
+  handleStudyTime({ method: "POST", headers: { authorization: `Bearer ${bearer}` }, query: {}, body: { seconds, screen: "Teacher · Dashboard" } });
 const saved = () => calls.filter((c) => c.table === "activity_log" && c.method === "POST").map((c) => c.body);
 
 test("a teacher's time is recorded for the admin, never more than really passed, and earns no streak", async () => {
@@ -35,4 +37,11 @@ test("a teacher's time is recorded for the admin, never more than really passed,
   assert.equal(saved()[1].seconds, 7); // 2 real seconds and 5 of slack
 
   assert.ok(!calls.some((c) => c.table === "study_time" || c.table === "student_sessions"));
+});
+
+test("a made-up or long-expired token is refused without asking the database", async () => {
+  const before = calls.length;
+  const old = `e30.${Buffer.from(JSON.stringify({ exp: 1000 })).toString("base64url")}.sig`;
+  for (const bad of ["junk", "a.b.c", old]) assert.equal((await report(15, bad)).status, 401);
+  assert.equal(calls.length, before);
 });

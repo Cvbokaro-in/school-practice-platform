@@ -9,6 +9,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     <html lang="en">
       <body>
         <FailSafe
+          mascot="study"
           title="BoardPrep could not start"
           message="Something went wrong while opening the app. Your answers and progress are safe in this browser. Try again in a moment."
           code={error.digest}

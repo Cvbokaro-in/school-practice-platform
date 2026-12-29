@@ -7,6 +7,7 @@ import {
   verifyStudentToken,
 } from "../config/supabaseAdmin";
 import { fetchAll } from "./leaderboard";
+import { serverCache } from "../lib/serverCache";
 import { ok, toResponse, fail, type BackendRequest, type BackendResponse } from "./http";
 
 /*
@@ -250,7 +251,8 @@ export async function handleTeacherOverview(req: BackendRequest): Promise<Backen
     const since30 = new Date(Date.now() - 30 * DAY).toISOString();
     const since7 = new Date(Date.now() - 7 * DAY).toISOString().slice(0, 10);
 
-    const [allStudents, attempts, daily, testRes] = await Promise.all([
+    // The whole school's rows, so they are read at most once a minute however many teachers open the page.
+    const [allStudents, attempts, daily, testRes] = await serverCache.getOrFetch("teacher-overview:rows", () => Promise.all([
       fetchAll<StudentRow>((from, to) =>
         db
           .from("profiles")
@@ -283,7 +285,7 @@ export async function handleTeacherOverview(req: BackendRequest): Promise<Backen
         .eq("is_published", true)
         .order("created_at", { ascending: false })
         .limit(1),
-    ]);
+    ]), { ttlMs: 60_000, staleWhileRevalidateMs: 60_000, tags: ["users", "mocks"], persistToDisk: false });
     if (testRes.error) throw new HttpError(500, `Could not load class data: ${testRes.error.message}`);
     const students = onlyClasses
       ? allStudents.filter((s) => {

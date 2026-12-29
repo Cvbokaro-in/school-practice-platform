@@ -175,6 +175,14 @@ export default function RevisionUploadPage() {
           <Icon name="revision" size={16} />
           <span>Revision Sheet Upload</span>
         </span>
+        <Link
+          href={`${basePrefix}/pyqs`}
+          className="tch-chip"
+          aria-pressed="false"
+        >
+          <Icon name="questions" size={16} />
+          <span>PYQ Paper Upload →</span>
+        </Link>
       </div>
 
       {/* 1. Upload Revision Sheet PDF to Supabase Bucket REVISION_SHEETS */}

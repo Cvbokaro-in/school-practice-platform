@@ -12,8 +12,8 @@ Stack: one Next.js app (`webapp/`: pages plus API route handlers) and Supabase (
    - Students: no access at all to `question_answers` (answer keys).
 3. Store the role in `profiles`, changed only by an admin. Never trust role data from user-editable metadata.
 4. Score tests on the server so answer keys never reach the browser.
-5. Keep keys in `.env`. Only `NEXT_PUBLIC_*` values reach the browser; everything else is read by server code alone. Commit only `.env.example`.
-6. Use only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` in frontend code.
+5. Keep keys in `.env`. Only explicitly public values reach the browser; everything else is read by server code alone. Commit only `.env.example`.
+6. Use `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_ANON_KEY` in frontend code. The anon key is public; never use a service-role key there.
 7. Use Next.js middleware to redirect signed-out users to `/login`. This is for a smooth experience, not protection.
 8. Write RLS tests: prove a student cannot read other students' data or any answer key.
 
@@ -71,7 +71,8 @@ Every API route is wrapped in `guard()` (`webapp/src/lib/requestGuard.ts`), whic
 | `autosave` | test progress, study time | 120 / min | 3000 / min |
 | `session` | start-up and "still signed in" checks | - | 1500 / min |
 
-The address limits are high on purpose: everyone on the school's Wi-Fi shares one address. Without a sign-in, the per-person limit
+The address limits are high on purpose: up to 5000 people on the school's Wi-Fi share one address. They rely on the proxy or tunnel
+in front of the server adding the real address to `X-Forwarded-For`; without one, a caller can invent an address for each request. Without a sign-in, the per-person limit
 falls back to the address. Counts live in the server's memory, so no keys or paid services are needed. On serverless hosting each
 running copy of the server counts separately.
 
@@ -91,6 +92,8 @@ cookies on the next visit and then removed.
 
 - Every route checks the caller inside its handler, next to the query: `authenticate`, `requireSignedIn`, `requireTeacherOrAdmin` or
   `requireAdminAccess`. Students' queries are always filtered by their own id.
+- A verified token is remembered for 2 minutes. Suspending or editing someone in the app forgets it at once; a change made
+  directly in the database, or a sign-out elsewhere, takes up to 2 minutes to apply.
 - Every answer is `private, no-store`. Only static files are cached publicly.
 - Files that use secrets start with `import "server-only"`, so a build fails if browser code ever imports them.
 

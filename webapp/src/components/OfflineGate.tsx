@@ -7,7 +7,6 @@ export const OFFLINE_TIPS = [
   "Check that Wi-Fi or mobile data is on.",
   "Move closer to your router, or switch networks.",
   "Your answers and progress are saved in this browser.",
-  "We run BoardPrep on our own server, so if this keeps happening the problem may be on our side. We fix it within a few hours, and your data is already saved.",
 ];
 
 /*
@@ -63,7 +62,7 @@ export default function OfflineGate() {
     <>
       {offline && (
         <div className="fs-overlay">
-          <FailSafe video title="You are offline" message="We cannot reach the internet right now. Nothing is lost, and this screen goes away on its own when you are back." tips={OFFLINE_TIPS} status={note}>
+          <FailSafe video mascot="study" title="You are offline" message="We cannot reach the internet right now. Nothing is lost, and this screen goes away on its own when you are back." tips={OFFLINE_TIPS} status={note}>
             <button type="button" className="btn btn-primary" onClick={retry} disabled={checking}>
               {checking ? "Checking" : "Try again"}
             </button>

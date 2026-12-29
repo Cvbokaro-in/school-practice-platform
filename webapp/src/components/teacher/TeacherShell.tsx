@@ -26,6 +26,7 @@ import Select from "@/components/ui/Select";
 const PAGES: { path: string; title: string; intro: string }[] = [
   { path: "/professor/mock", title: "Mock tests", intro: "Build a test, publish it and manage the ones your classes can see." },
   { path: "/professor/revision", title: "Revision sheets", intro: "Upload chapter PDFs for your students." },
+  { path: "/professor/pyqs", title: "PYQ papers", intro: "Upload previous-year board question papers (PDFs) for your students." },
   { path: "/professor/practice-pyq", title: "Practice PYQ", intro: "Upload a question PDF and an answer PDF for students to practise." },
   { path: "/professor/doubts", title: "Student doubts", intro: "Answer the questions your students are stuck on." },
   { path: "/professor/announcements", title: "Announcements", intro: "Post reminders and notices for your classes." },
@@ -56,6 +57,7 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
   const isUpload =
     pathname.endsWith("/mock") ||
     pathname.endsWith("/revision") ||
+    pathname.endsWith("/pyqs") ||
     pathname.includes("/ai-chat");
 
   const page = PAGES.find((p) => pathname.startsWith(p.path));

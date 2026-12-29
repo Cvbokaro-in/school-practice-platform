@@ -3,6 +3,7 @@
 // Runs the given .sql files in order against DATABASE_URL. Each file runs inside a
 // transaction and is recorded in public.applied_sql_files, so running it again
 // skips files that already ran instead of failing on "already exists".
+// Duplicate-object and unique-key conflicts skip only the conflicting statement.
 //
 // Exit codes:
 //   0 = ok
@@ -19,6 +20,134 @@ const rootEnvPath = path.join(here, '..', '.env');
 if (fs.existsSync(rootEnvPath)) {
   // override: false ensures in-memory environment variables (e.g. on Railway) take precedence
   dotenv.config({ path: rootEnvPath, override: false });
+}
+
+const SQL_CONFLICT_CODES = new Set([
+  '23505',
+  '42P03',
+  '42P04',
+  '42P05',
+  '42P06',
+  '42P07',
+  '42701',
+  '42710',
+  '42712',
+  '42723',
+]);
+
+export function splitSqlStatements(sql) {
+  const statements = [];
+  let start = 0;
+  let singleQuoted = false;
+  let escapeString = false;
+  let doubleQuoted = false;
+  let dollarTag = null;
+  let lineComment = false;
+  let blockCommentDepth = 0;
+
+  for (let i = 0; i < sql.length; i++) {
+    const char = sql[i];
+    const next = sql[i + 1];
+
+    if (lineComment) {
+      if (char === '\n' || char === '\r') lineComment = false;
+      continue;
+    }
+
+    if (blockCommentDepth > 0) {
+      if (char === '/' && next === '*') {
+        blockCommentDepth++;
+        i++;
+      } else if (char === '*' && next === '/') {
+        blockCommentDepth--;
+        i++;
+      }
+      continue;
+    }
+
+    if (dollarTag) {
+      if (sql.startsWith(dollarTag, i)) {
+        i += dollarTag.length - 1;
+        dollarTag = null;
+      }
+      continue;
+    }
+
+    if (singleQuoted) {
+      if (escapeString && char === '\\') {
+        i++;
+      } else if (char === "'" && next === "'") {
+        i++;
+      } else if (char === "'") {
+        singleQuoted = false;
+        escapeString = false;
+      }
+      continue;
+    }
+
+    if (doubleQuoted) {
+      if (char === '"' && next === '"') {
+        i++;
+      } else if (char === '"') {
+        doubleQuoted = false;
+      }
+      continue;
+    }
+
+    if (char === '-' && next === '-') {
+      lineComment = true;
+      i++;
+    } else if (char === '/' && next === '*') {
+      blockCommentDepth = 1;
+      i++;
+    } else if (char === "'") {
+      singleQuoted = true;
+      escapeString =
+        /[Ee]/.test(sql[i - 1] || '') &&
+        (i < 2 || !/[A-Za-z0-9_$]/.test(sql[i - 2]));
+    } else if (char === '"') {
+      doubleQuoted = true;
+    } else if (char === '$') {
+      const match = sql.slice(i).match(/^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/);
+      if (match) {
+        dollarTag = match[0];
+        i += dollarTag.length - 1;
+      }
+    } else if (char === ';') {
+      const statement = sql.slice(start, i + 1).trim();
+      if (statement) statements.push(statement);
+      start = i + 1;
+    }
+  }
+
+  const remainder = sql.slice(start).trim();
+  if (remainder) statements.push(remainder);
+  return statements;
+}
+
+export async function executeSqlStatements(client, sql, label, file) {
+  let skippedConflicts = 0;
+  const statements = splitSqlStatements(sql);
+
+  for (let i = 0; i < statements.length; i++) {
+    await client.query('SAVEPOINT sql_statement');
+    try {
+      await client.query(statements[i]);
+      await client.query('RELEASE SAVEPOINT sql_statement');
+    } catch (err) {
+      if (!SQL_CONFLICT_CODES.has(err?.code)) {
+        throw new Error(`${file}, statement ${i + 1}: ${err.message}`);
+      }
+      await client.query('ROLLBACK TO SAVEPOINT sql_statement');
+      await client.query('RELEASE SAVEPOINT sql_statement');
+      console.warn(
+        `[${label}] ${file}, statement ${i + 1}: ${err.message}; skipping this statement.`
+      );
+      skippedConflicts++;
+    }
+  }
+
+  return skippedConflicts;
 }
 
 // Ordered with eu-west-1 first (matches project mvlwemlsqgidhauhebpi)
@@ -258,18 +387,21 @@ export async function runSqlFiles({ label, folder, files, force = false }) {
     `);
 
     let ran = 0;
+    let alreadyApplied = 0;
+    let skippedConflicts = 0;
     for (const file of files) {
       const key = `${folder}/${file}`;
       const done = await client.query('SELECT 1 FROM public.applied_sql_files WHERE file = $1', [key]);
       if (done.rowCount && !force) {
         console.log(`[${label}] ${file}: already applied, skipping`);
+        alreadyApplied++;
         continue;
       }
       const sql = fs.readFileSync(path.join(here, folder, file), 'utf8');
       console.log(`[${label}] ${file}: running...`);
       try {
         await client.query('BEGIN');
-        await client.query(sql);
+        skippedConflicts += await executeSqlStatements(client, sql, label, file);
         await client.query(
           'INSERT INTO public.applied_sql_files (file) VALUES ($1) ON CONFLICT (file) DO UPDATE SET applied_at = NOW()',
           [key]
@@ -281,7 +413,9 @@ export async function runSqlFiles({ label, folder, files, force = false }) {
         throw new Error(`${file}: ${err.message}`);
       }
     }
-    console.log(`[${label}] done (${ran} new, ${files.length - ran} already applied).`);
+    console.log(
+      `[${label}] done (${ran} new, ${alreadyApplied} already applied, ${skippedConflicts} conflicting statements skipped).`
+    );
   } catch (err) {
     console.error(`[${label}] failed: ${err.message}`);
     process.exitCode = 1;

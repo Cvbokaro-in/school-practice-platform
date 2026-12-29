@@ -2,6 +2,9 @@
 .branches
 .temp
 
+# Private key that signs sign-in tokens (auth.signing_keys_path)
+signing_keys.json
+
 # dotenvx
 .env.keys
 .env.local

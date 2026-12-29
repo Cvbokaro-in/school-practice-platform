@@ -253,7 +253,7 @@
 .ask-row .btn-primary:disabled { opacity: 0.55; }
 
 /* the small AI panel: the full chat page, minimized */
-.ask-sheet.ask-sheet-chat { width: min(760px, calc(100vw - 2rem)); height: calc(100dvh - 2rem); top: 1rem; }
+.ask-sheet.ask-sheet-chat { width: min(480px, calc(100vw - 2rem)); height: min(620px, calc(100dvh - 2rem)); }
 .ask-sheet-chat .ask-head.slim { background: none; color: var(--ink); border: 0; padding: 0.5rem 0.6rem 0; justify-content: flex-end; flex: 0 0 auto; }
 .ask-sheet-chat .ask-close { width: 36px; height: 36px; font-size: 1.5rem; background: color-mix(in srgb, var(--ink) 12%, transparent); }
 .ask-sheet-chat .ask-full { min-height: 36px; font-size: 0.85rem; color: var(--ink-muted); }
@@ -293,10 +293,3 @@
   .ask-fab-shiny.ask-fab-shiny { width: 52px; height: 52px; padding: 0; font-size: 0; }
   .ask-fab-shiny.ask-fab-shiny span { gap: 0; }
 }
-
-/* the opening introduction on an empty chat */
-.ai-intro { flex: 0 0 auto; max-width: 640px; margin: 0 auto 1rem; padding: 0 1rem; text-align: center; color: var(--ink); line-height: 1.55; font-size: 0.97rem; }
-.ai-intro p { margin: 0 0 0.5rem; }
-.ai-intro p:first-child { font-weight: 700; }
-.ai-intro-hint { color: var(--ink-muted); font-size: 0.85rem; }
-.ask-sheet .ai-page.embedded .ai-intro { font-size: 0.92rem; }

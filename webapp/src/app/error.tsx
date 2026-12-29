@@ -12,6 +12,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
 
   return (
     <FailSafe
+      mascot="study"
       title="Something did not load properly"
       message="This page ran into a problem. Your answers and progress are safe in this browser. Try again, or go back to Study."
       code={error.digest}

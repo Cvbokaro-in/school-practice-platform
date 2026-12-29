@@ -63,7 +63,7 @@ export default function TeacherHomePage() {
     }, 120_000);
 
     let channel: any = null;
-    if (supabaseConfigured) {
+    if (supabaseConfigured()) {
       try {
         channel = supabase()
           .channel("teacher-home-doubts-sync")
@@ -142,6 +142,14 @@ export default function TeacherHomePage() {
       title: "Revision Sheets",
       note: "Add chapter revision PDFs for your students",
       icon: "revision",
+      tone: "blue",
+      doodle: "book",
+    },
+    {
+      href: `${basePrefix}/pyqs`,
+      title: "PYQ Papers",
+      note: "Upload previous-year board question papers (PDFs) for Class 10 or 12",
+      icon: "questions",
       tone: "blue",
       doodle: "book",
     },

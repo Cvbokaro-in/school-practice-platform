@@ -322,8 +322,8 @@ body:has(.arc) .bg-doodles { display: none; }
 .arc-badge:hover::after { transform: translateX(120%); }
 .arc-badge:hover svg { transform: translateX(4px); }
 
-.arc-hero h1 { font-size: clamp(1.95rem, 4.6vw, 3.5rem); font-weight: 700; max-width: 14ch; text-wrap: balance; }
-.arc-lead { max-width: 34rem; font-size: clamp(0.92rem, 1.2vw, 0.98rem); color: var(--ink2); }
+.arc-hero h1 { font-size: clamp(2.2rem, 5.6vw, 4.25rem); font-weight: 700; max-width: 14ch; text-wrap: balance; }
+.arc-lead { max-width: 37rem; font-size: clamp(0.96rem, 1.4vw, 1.08rem); color: var(--ink2); }
 .arc-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
 .arc-cta.center { justify-content: center; }
 
@@ -583,8 +583,8 @@ body:has(.arc) .bg-doodles { display: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: clamp(1.2rem, 4vw, 3rem);
-  padding: clamp(1.4rem, 4vw, 3rem);
+  gap: clamp(1.25rem, 3vw, 2.25rem);
+  padding: clamp(1.4rem, 3.2vw, 2.4rem) clamp(1.4rem, 4vw, 3rem);
   border-radius: 1.8rem;
   border: 1px solid var(--line);
   background: linear-gradient(135deg, var(--card2), var(--bg2));
@@ -597,9 +597,9 @@ body:has(.arc) .bg-doodles { display: none; }
 }
 .arc-school-card img {
   flex: none;
-  width: clamp(5.5rem, 14vw, 9rem);
+  width: clamp(4rem, 8.5vw, 5.75rem);
   height: auto;
-  filter: drop-shadow(0 8px 24px rgba(234, 90, 21, 0.28));
+  filter: drop-shadow(0 8px 20px rgba(234, 90, 21, 0.26));
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.3s ease;
 }
 .arc-school-card:hover img {

@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getSupabaseAdmin, HttpError, supabaseIsConfigured } from "../config/supabaseAdmin";
+import { isTestEmail } from "../config/testLogin";
 import { comparableMath } from "../lib/mathText";
 import { serverCache } from "../lib/serverCache";
 import {
@@ -1733,6 +1734,10 @@ export async function saveTestProgress(
       new Date(Date.now() + 60 * 60_000).toISOString(),
     updated_at: nowIso,
   };
+
+  // Test logins have no database row, and anyone can make up any number of them: nothing is kept for them on the server
+  // (the browser has its own copy of the answers).
+  if (isTestEmail(userId)) return { success: true };
 
   // Update server memory immediately so GET /api/mocks/progress is instant
   serverCache.set(

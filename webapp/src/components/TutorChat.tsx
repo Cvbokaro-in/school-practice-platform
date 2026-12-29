@@ -21,7 +21,6 @@ import {
 import PromptBar from "@/components/reactbits/PromptBar/PromptBar";
 import { Attachment01Icon } from "@/components/reactbits/PromptBar/icons";
 import AnswerFlag from "@/components/AnswerFlag";
-import { INTRO } from "@/lib/teamIntro";
 
 type Msg = {
   id: string;
@@ -215,19 +214,6 @@ export default function TutorChat({ embedded = false, ask = null }: { embedded?:
         <AiBall compact={!empty} />
       </div>
       <SyncNotice what="tutor" />
-      {empty && (
-        <div className="ai-intro">
-          <p>{INTRO}</p>
-          <p>
-            {isAdminAssistant
-              ? "I can guide you around the admin panel, explain how any teacher or student tool works, and answer academic questions."
-              : isTeacher
-                ? "I can help with lesson plans, question papers, and show you how to upload revision sheets, publish mock tests and manage doubts."
-                : "I can explain any topic, solve problems step by step, quiz you, and point you to the right mock test, revision sheet or paper."}
-          </p>
-          <p className="ai-intro-hint">Ask me anything below.</p>
-        </div>
-      )}
 
       {/* The conversation: open on the page, your messages on the right and the tutor's on the left */}
       <div className="ai-log" ref={logRef} role="log" aria-live="polite" aria-label={`${name} conversation`}>

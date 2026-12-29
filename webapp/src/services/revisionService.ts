@@ -868,7 +868,18 @@ export class RevisionService {
    * Checks Supabase Storage bucket REVISION_SHEETS first, creating a signed URL
    * with service-role key, and falls back to local static files.
    */
-  static async getSignedRevisionPdfUrl(input: RevisionPdfRequest): Promise<RevisionPdfResult> {
+  static async getSignedRevisionPdfUrl(raw: RevisionPdfRequest): Promise<RevisionPdfResult> {
+    // Everything here comes from the browser. Slugs are single path parts (no "/" to walk into other folders), and every value
+    // is short, because together they make the cache key.
+    const short = (v: string | undefined) => v?.slice(0, 300);
+    const input: RevisionPdfRequest = {
+      ...raw,
+      id: short(raw.id),
+      chapterSlug: safeSlug(short(raw.chapterSlug)),
+      subjectSlug: safeSlug(short(raw.subjectSlug)) || undefined,
+      storagePath: short(raw.storagePath),
+      pdfUrl: short(raw.pdfUrl),
+    };
     const cacheKey = `revision:signed:${input.id ?? ""}:${input.classLevel ?? 10}:${input.subjectSlug ?? ""}:${input.chapterSlug ?? ""}:${input.storagePath ?? ""}:${input.pdfUrl ?? ""}`;
     return serverCache.getOrFetch<RevisionPdfResult>(
       cacheKey,

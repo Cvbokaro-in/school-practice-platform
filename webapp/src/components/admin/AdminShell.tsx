@@ -62,13 +62,6 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     byClass: true,
   },
   {
-    href: "/CVBKadmin/logging",
-    label: "Logging Panel",
-    shortLabel: "Logging",
-    intro: "When students came online, what they did, and anything the AI flagged.",
-    icon: "results",
-  },
-  {
     href: "/CVBKadmin/login-log",
     label: "Login Log",
     shortLabel: "Login Log",

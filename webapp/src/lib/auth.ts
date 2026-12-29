@@ -21,7 +21,9 @@ const RESEND_COOLDOWN_MS = 30 * 1000;
 const MAX_SENDS = 4;
 const CODE_LENGTH = 6;
 
-export const authIsLive = supabaseConfigured;
+export function authIsLive(): boolean {
+  return supabaseConfigured();
+}
 
 const ADMIN_KEY_USER = "admin-key";
 const ADMIN_KEY_MIN = 16;
@@ -175,7 +177,7 @@ export async function requestOtp(
   }
   const checked = validate(rawEmail, rawRegNo);
   if (!checked.ok) return checked;
-  if (!authIsLive) {
+  if (!authIsLive()) {
     return {
       ok: false,
       error:
@@ -365,7 +367,7 @@ function nameFromEmail(email: string) {
 }
 
 export async function verifyOtp(code: string, getProof: GetProof): Promise<Result> {
-  if (!authIsLive) {
+  if (!authIsLive()) {
     return {
       ok: false,
       error:
@@ -559,7 +561,7 @@ export async function refreshSession(): Promise<AppSession | null> {
     clearLocal();
     return null;
   }
-  if (!authIsLive) {
+  if (!authIsLive()) {
     const s = getSession();
     if (s && s.role === "student" && !s.section) {
       return { ...s, section: "A" };
@@ -726,5 +728,5 @@ export function signOut() {
       .catch(() => undefined);
   }
 
-  if (authIsLive) void endAuthSession();
+  if (authIsLive()) void endAuthSession();
 }

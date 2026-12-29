@@ -75,12 +75,6 @@ fi
 if [ -z "${SUPABASE_URL:-}" ] && [ -n "${NEXT_PUBLIC_SUPABASE_URL:-}" ]; then
   export SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL"
 fi
-if [ -z "${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" ] && [ -n "${SUPABASE_ANON_KEY:-}" ]; then
-  export NEXT_PUBLIC_SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
-fi
-if [ -z "${SUPABASE_ANON_KEY:-}" ] && [ -n "${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}" ]; then
-  export SUPABASE_ANON_KEY="$NEXT_PUBLIC_SUPABASE_ANON_KEY"
-fi
 
 has_in_memory_env() {
   [ -n "${NEXT_PUBLIC_SUPABASE_URL:-}" ] || \
@@ -111,8 +105,6 @@ if [ -z "${RAILWAY_ENVIRONMENT:-}" ] && [ -z "${RAILWAY_PROJECT_ID:-}" ] && [ "$
     export BOARDPREP_DEMO_LOGIN=1
     DEMO_BY_SCRIPT=1
   fi
-  # Plain http on this computer: do not force https (Safari would break the page layout).
-  export BOARDPREP_LOCAL_HTTP="${BOARDPREP_LOCAL_HTTP:-1}"
   echo "[BoardPrep] Demo login (009) is ENABLED for this local run."
 fi
 

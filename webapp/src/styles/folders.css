@@ -21,9 +21,10 @@
 .fr-arrows { display: none; gap: 0.4rem; }
 @media (hover: hover) and (min-width: 700px) { .fr-arrows { display: inline-flex; } }
 .fr-arrow { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer; }
-.fr-rail { list-style: none; margin: 0; padding: 0.2rem 0.2rem 0.8rem; display: flex; gap: 0.7rem; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
-.fr-rail > li { flex: none; scroll-snap-align: start; }
-.fr-chip { display: grid; gap: 2px; min-width: 210px; max-width: 260px; min-height: 84px; padding: 0.8rem 1rem; align-content: center; text-align: left; font: inherit; cursor: pointer; color: var(--coffee-deep, #2b211b); background: var(--paper); border: 1px solid color-mix(in srgb, var(--coffee, #3a3029) 25%, transparent); border-radius: 14px; }
+.fr-rail { list-style: none; margin: 0; padding: 0.2rem 0.2rem 0.8rem; display: flex; align-items: stretch; gap: 0.7rem; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.fr-rail > li { display: flex; flex: none; scroll-snap-align: start; }
+.fr-chip { display: grid; gap: 2px; width: 230px; min-height: 12rem; padding: 0.65rem 1rem; text-align: left; font: inherit; cursor: pointer; color: var(--coffee-deep, #2b211b); background: var(--paper); border: 1px solid color-mix(in srgb, var(--coffee, #3a3029) 25%, transparent); border-radius: 16px; line-height: 1.4; }
+.fr-chip strong, .fr-chip small { overflow-wrap: anywhere; }
 .fr-chip small { font-size: 0.78rem; opacity: 0.75; }
 .fr-chip.on { outline: 2px solid var(--yellow); outline-offset: 1px; }
 .fr-chip.muted-chip { opacity: 0.65; }
@@ -36,7 +37,7 @@
 @media (max-width: 700px) {
   .fr-rail { flex-wrap: wrap; gap: 0.55rem; padding-inline: 0; overflow: visible; }
   .fr-rail > li { flex: 1 1 100%; }
-  .fr-chip { width: 100%; max-width: none; border-radius: 16px; }
+  .fr-chip { width: 100%; min-height: 12rem; border-radius: 16px; }
 }
 
 /* cheat sheet shelf: subject tabs and a row of note cards with a folded corner */
