@@ -96,6 +96,51 @@ cleanup() {
 }
 trap cleanup EXIT
 
+read_env_value() {
+  local name="$1"
+  local line value
+
+  line="$(grep -E "^[[:space:]]*(export[[:space:]]+)?${name}=" "$ROOT/.env" | tail -n 1 || true)"
+  value="${line#*=}"
+  value="${value%$'\r'}"
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  if [[ "${value:0:1}" == '"' && "${value: -1}" == '"' ]] ||
+    [[ "${value:0:1}" == "'" && "${value: -1}" == "'" ]]; then
+    value="${value:1:${#value}-2}"
+  fi
+  printf '%s' "$value"
+}
+
+is_service_role_key() {
+  local key="$1"
+  local service_key="$2"
+  local payload decoded
+
+  [[ "$key" == sb_secret_* ]] && return 0
+  [[ -n "$service_key" && "$key" == "$service_key" ]] && return 0
+
+  if [[ "$key" =~ ^[^.]+\.([^.]+)\.[^.]+$ ]]; then
+    payload="${BASH_REMATCH[1]}"
+    case $((${#payload} % 4)) in
+      2) payload+="==" ;;
+      3) payload+="=" ;;
+    esac
+    if decoded="$(printf '%s' "$payload" | tr '_-' '/+' | base64 --decode 2>/dev/null)" &&
+      grep -Eq '"role"[[:space:]]*:[[:space:]]*"service_role"' <<<"$decoded"; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+anon_key="$(read_env_value SUPABASE_ANON_KEY)"
+service_role_key="$(read_env_value SUPABASE_SERVICE_ROLE_KEY)"
+if [[ -n "$anon_key" ]] && is_service_role_key "$anon_key" "$service_role_key"; then
+  echo "Unsafe SUPABASE_ANON_KEY in $ENV_FILE: use the Supabase anon or publishable key; keep the service-role key only in SUPABASE_SERVICE_ROLE_KEY." >&2
+  exit 1
+fi
+
 site_is_up() {
   local port="$1"
   local deadline=$((SECONDS + WAIT_SECONDS))
