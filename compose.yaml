@@ -28,6 +28,7 @@ services:
         required: false
     environment:
       NODE_ENV: production
+      REDIS_URL: redis://redis:6379
     ports:
       - "127.0.0.1:${BOARDPREP_PORT:-3000}:3000"
     logging:
@@ -53,6 +54,16 @@ services:
           ignore:
             - node_modules/
             - .next/
+
+  # Shared cache for questions, PYQs and mock tests. No published port: only these containers can reach it.
+  # Nothing is written to disk; after a restart it fills again from the database.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
 
   gateway:
     image: nginx:alpine

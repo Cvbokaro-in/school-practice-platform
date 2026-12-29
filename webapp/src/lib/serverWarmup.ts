@@ -26,21 +26,9 @@ export async function runServerCacheSync(forceRefresh = false): Promise<{
   lastSyncAt: string;
   syncCount: number;
 }> {
-  const tasks: Array<Promise<unknown>> = [
-    listSubjects(),
-    listMocks(),
-    listPapers(),
-    RevisionService.listRevisionSheets(),
-    listAllAnnouncements(),
-    listActiveQotd({ classLevel: 10 }),
-    listActiveQotd({ classLevel: 12 }),
-    listAllQotd(),
-    listDoubts(),
-    listCurriculum(),
-  ];
-
+  // Invalidate first: doing it after the calls started threw the warm entries away without reloading them.
   if (forceRefresh) {
-    serverCache.invalidateByTags(
+    serverCache.invalidateLocalByTags(
       "mocks",
       "pyqs",
       "revision",
@@ -51,7 +39,18 @@ export async function runServerCacheSync(forceRefresh = false): Promise<{
     );
   }
 
-  await Promise.allSettled(tasks);
+  await Promise.allSettled([
+    listSubjects(),
+    listMocks(),
+    listPapers(),
+    RevisionService.listRevisionSheets(),
+    listAllAnnouncements(),
+    listActiveQotd({ classLevel: 10 }),
+    listActiveQotd({ classLevel: 12 }),
+    listAllQotd(),
+    listDoubts(),
+    listCurriculum(),
+  ]);
   lastSyncAt = new Date().toISOString();
   syncCount += 1;
   return { ok: true, lastSyncAt, syncCount };

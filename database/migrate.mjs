@@ -34,5 +34,6 @@ await runSqlFiles({
     'login_audit.sql',
     'live_monitor.sql',
     'realtime_publication.sql',
+    'query_indexes.sql',
   ],
 });
