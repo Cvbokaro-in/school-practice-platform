@@ -30,7 +30,7 @@ export const PEOPLE: readonly TeamPerson[] = [
     founding: true,
     zoom: 1.15,
     scale: 1.2,
-    portfolio: "/team/bhargow-portfolio.pdf",
+    portfolio: "https://bhargow.vercel.app/",
     x: 26,
     y: 12,
   },
