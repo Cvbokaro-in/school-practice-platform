@@ -76,6 +76,13 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
     icon: "results",
   },
   {
+    href: "/CVBKadmin/practice-pyq",
+    label: "Practice PYQ",
+    shortLabel: "Practice PYQ",
+    intro: "Upload a question PDF and an answer PDF for students to practise.",
+    icon: "questions",
+  },
+  {
     href: "/CVBKadmin/curriculum",
     label: "Curriculum",
     shortLabel: "Curriculum",

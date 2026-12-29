@@ -87,7 +87,7 @@ function ViewerContent() {
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", overflow: "hidden" }}>
           <button
             type="button"
-            onClick={() => router.push("/student/pyqs")}
+            onClick={() => router.push("/student/pyqs/cbse")}
             className="btn btn-ghost"
             style={{ padding: "4px 12px", fontSize: "0.85rem" }}
           >
@@ -151,7 +151,7 @@ function ViewerContent() {
             <p style={{ color: "var(--orange)", margin: 0 }}>{errorMsg}</p>
             <button
               type="button"
-              onClick={() => router.push("/student/pyqs")}
+              onClick={() => router.push("/student/pyqs/cbse")}
               className="btn btn-primary"
             >
               Return to Papers

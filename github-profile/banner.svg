@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f172a"/><stop offset="1" stop-color="#7c2d12"/></linearGradient></defs>
+<rect width="1200" height="300" fill="url(#g)"/>
+<g fill="none" stroke="#fb923c" stroke-opacity=".18" stroke-width="2"><circle cx="1050" cy="60" r="140"/><circle cx="1050" cy="60" r="90"/><circle cx="1050" cy="60" r="40"/></g>
+<g font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<text x="70" y="120" font-size="54" font-weight="700" fill="#fff">Chinmaya Vidyalaya, BKSC</text>
+<text x="70" y="168" font-size="26" fill="#fdba74">Bokaro Steel City · BoardPrep student tech</text>
+<text x="70" y="214" font-size="20" fill="#cbd5e1">Free board-exam practice for Class 10 &amp; 12 — built by our students, for our school</text>
+</g>
+<rect x="70" y="238" width="120" height="5" rx="2" fill="#fb923c"/>
+</svg>

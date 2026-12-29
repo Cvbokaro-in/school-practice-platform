@@ -146,6 +146,14 @@ export default function TeacherHomePage() {
       doodle: "book",
     },
     {
+      href: `${basePrefix}/practice-pyq`,
+      title: "Practice PYQ",
+      note: "Upload a question PDF and answer PDF. AI marks students' answers",
+      icon: "questions",
+      tone: "blue",
+      doodle: "book",
+    },
+    {
       href: `${basePrefix}/doubts`,
       title: "Student Doubts",
       note: doubts === null ? "Answer what your students are stuck on" : openDoubts.length === 0 ? "No doubts are waiting for an answer" : `${count(openDoubts.length, "open doubt")} waiting for your answer`,

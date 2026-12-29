@@ -3,6 +3,7 @@ import "../config/rootEnv";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { invalidateRedis, throughRedis } from "./redisCache";
 
 /**
  * Two-Tier Server Cache (RAM + Persistent Disk Snapshot), Singleflight Request Deduplication,
@@ -75,6 +76,8 @@ const DISK_DENYLIST = [
   // Signed storage URLs are short-lived credentials; keep them out of the disk snapshot.
   "pyqs:signed:",
   "revision:signed:",
+  // Holds the answer key.
+  "practicepyq:row:",
 ];
 
 const isDiskSensitiveKey = (key: string) => DISK_DENYLIST.some((prefix) => key.startsWith(prefix));
@@ -345,7 +348,7 @@ class ServerCacheManager {
 
     const promise = (async () => {
       try {
-        const freshValue = await fetcher();
+        const freshValue = await throughRedis(key, fetcher, options?.forceRefresh);
         this.set(key, freshValue, options);
         return freshValue;
       } finally {
@@ -414,6 +417,12 @@ class ServerCacheManager {
   }
 
   invalidateByTags(...tags: string[]) {
+    invalidateRedis(tags);
+    this.invalidateLocalByTags(...tags);
+  }
+
+  /** This server's memory only; the shared Redis copy stays. */
+  invalidateLocalByTags(...tags: string[]) {
     const tagSet = new Set(tags);
     for (const [key, entry] of this.store.entries()) {
       for (const t of entry.tags) {

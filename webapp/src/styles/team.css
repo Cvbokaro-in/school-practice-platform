@@ -840,6 +840,14 @@ html[data-lite="1"] .ly-sway { animation: none; }
 
 /* portfolio button on the back of a card, and its popup */
 .ly-folio { padding: calc(4 * var(--u)) calc(10 * var(--u)); border-radius: 999px; background: #ea5a15; color: #fff; font-size: max(9px, calc(9.6 * var(--u))); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+/* a light sweep and a pulsing glow, only while the card is turned over */
+.is-lit .ly-folio { background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.75) 50%, transparent 65%) 100% 0 / 300% 100% no-repeat, #ea5a15; animation: ly-shine 1.8s linear infinite; }
+@keyframes ly-shine {
+  0% { background-position: 100% 0; box-shadow: 0 0 0 0 rgba(255, 150, 80, 0.8); }
+  60%, 100% { background-position: 0 0; box-shadow: 0 0 0 calc(7 * var(--u)) rgba(255, 150, 80, 0); }
+}
+html[data-lite="1"] .ly-folio { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ly-folio { animation: none !important; } }
 .ly-modal { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 1rem; background: rgba(0, 0, 0, 0.65); }
 .ly-modal-box { display: flex; flex-direction: column; width: min(960px, 100%); height: min(88vh, 900px); border-radius: 14px; overflow: hidden; background: #fff; color: #111; }
 .ly-modal-bar { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1rem; border-bottom: 1px solid #ddd; }

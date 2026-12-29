@@ -33,7 +33,7 @@ type Tone = "emerald" | "blue" | "sand" | "copper" | "highlight";
 
 // Mock tests and doubts are the main jobs here, so theirs are the filled tiles.
 const offerings: { href: string; label: string; note: string; icon: IconName; tone: Tone; doodle: DoodleName }[] = [
-  { href: "/student/pyqs", label: "Previous-year papers", note: "Original CBSE PDFs", icon: "questions", tone: "blue", doodle: "book" },
+  { href: "/student/pyqs", label: "Previous-year papers", note: "CBSE papers and teacher practice papers", icon: "questions", tone: "blue", doodle: "book" },
   { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", tone: "highlight", doodle: "clip" },
   { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", tone: "blue", doodle: "bulb" },
   { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", tone: "blue", doodle: "chart" },
@@ -42,6 +42,7 @@ const offerings: { href: string; label: string; note: string; icon: IconName; to
 const learn: typeof offerings = [
   { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", tone: "highlight", doodle: "pencil" },
   { href: "/student/announcements", label: "Announcements", note: "School updates and notices", icon: "megaphone", tone: "blue", doodle: "wave" },
+  { href: "/student/books", label: "Digital books", note: "Read your textbooks online", icon: "book", tone: "sand", doodle: "book" },
 ];
 
 /* One row of linked boxes. Each box is a ReactBits Glare Hover card. */

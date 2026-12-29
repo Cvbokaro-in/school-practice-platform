@@ -12,6 +12,7 @@ await runSqlFiles({
     'doubts_status_workflow.sql',
     'scoring_rpc.sql',
     'pyq.sql',
+    'practice_pyq.sql',
     'section_and_subject.sql',
     'sync_profiles_to_auth_users.sql',
     'revision_sheets.sql',
@@ -32,5 +33,6 @@ await runSqlFiles({
     'login_audit.sql',
     'live_monitor.sql',
     'realtime_publication.sql',
+    'query_indexes.sql',
   ],
 });

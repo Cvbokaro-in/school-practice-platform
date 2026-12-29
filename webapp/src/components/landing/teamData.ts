@@ -92,7 +92,7 @@ export const PEOPLE: readonly TeamPerson[] = [
     tags: ["Performance", "UI / Motion", "Caching"],
     bio: "Optimizes site speed, caching systems, smooth motion, and cohesive dark-mode UI across BoardPrep so every dashboard feels instant on any device.",
     photo: "/team/virat-portrait.webp",
-    portfolio: "/team/virat-portfolio.pdf",
+    portfolio: "https://virat-kumar.vercel.app/",
   },
 ];
 

@@ -1,0 +1,67 @@
+import "server-only";
+import "../config/rootEnv";
+import { createClient } from "redis";
+
+/**
+ * Shared cache for questions, PYQs and mock tests, so a second user (or a second server, or a restart)
+ * loads from Redis instead of the database. Without REDIS_URL, or with Redis down, reads go to the database.
+ */
+const TTL_SECONDS = 150; // 2.5 minutes
+const PREFIXES = ["mocks:", "pyqs:list", "practicepyq:"];
+const TAGS = ["mocks", "pyqs", "storage", "curriculum", "practice-pyqs"];
+const VERSION_KEY = "bp:version";
+
+type RedisLike = {
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string, options: { EX: number }): Promise<unknown>;
+  incr(key: string): Promise<unknown>;
+};
+
+let client: RedisLike | null | undefined;
+// Settles on the first connect, or after 2s, so the loads right after a restart are not skipped.
+let connected: Promise<unknown> | undefined;
+
+function getClient(): RedisLike | null {
+  if (client !== undefined) return client;
+  const url = process.env.REDIS_URL?.trim();
+  if (!url) return (client = null);
+  // No offline queue: while Redis is unreachable a command fails at once instead of holding the request.
+  const redis = createClient({ url, disableOfflineQueue: true, socket: { connectTimeout: 2000 } });
+  let warned = false;
+  redis.on("error", (err) => {
+    if (!warned) console.warn("[redisCache] Redis unavailable, using the database:", err.message);
+    warned = true;
+  });
+  redis.on("ready", () => (warned = false));
+  connected = Promise.race([redis.connect().catch(() => {}), new Promise((done) => setTimeout(done, 2000))]);
+  return (client = redis as unknown as RedisLike);
+}
+
+export async function throughRedis<T>(
+  key: string,
+  load: () => Promise<T>,
+  forceRefresh = false,
+  redis = getClient()
+): Promise<T> {
+  if (!redis || !PREFIXES.some((p) => key.startsWith(p))) return load();
+  let sharedKey: string | null = null;
+  await connected;
+  try {
+    // The version is read before the database, so a load that overlaps a write is stored under the old version.
+    sharedKey = `bp:${(await redis.get(VERSION_KEY)) ?? 0}:${key}`;
+    const hit = forceRefresh ? null : await redis.get(sharedKey);
+    if (hit !== null) return JSON.parse(hit) as T;
+  } catch {
+    // fall through to the database
+  }
+  const value = await load();
+  if (sharedKey && value !== undefined) {
+    void redis.set(sharedKey, JSON.stringify(value), { EX: TTL_SECONDS }).catch(() => {});
+  }
+  return value;
+}
+
+/** After a teacher or admin write: move to a new version; the old keys expire by themselves. */
+export function invalidateRedis(tags: string[], redis = getClient()) {
+  if (redis && tags.some((t) => TAGS.includes(t))) void redis.incr(VERSION_KEY).catch(() => {});
+}

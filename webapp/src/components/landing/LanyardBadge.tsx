@@ -137,11 +137,11 @@ function LanyardBadge({ person, index, highlighted, physics }: Props) {
     setHeld(false);
   };
 
-  const web = /^https?:/.test(person.portfolio ?? "");
   const openFolio = () => {
+    // a website opens in its own tab; only files show in the popup
+    if (/^https?:/.test(person.portfolio!)) return void window.open(person.portfolio, "_blank", "noopener,noreferrer");
     setFolio(true);
     setFolioOk(true);
-    if (web) return; // a website: cannot be probed from here
     fetch(person.portfolio!, { method: "HEAD" }).then((r) => setFolioOk(r.ok), () => setFolioOk(false)); // no file yet: say so, not a 404 page
   };
   const hitsFolio = (x: number, y: number) => {
@@ -302,9 +302,7 @@ function LanyardBadge({ person, index, highlighted, physics }: Props) {
           <div className="ly-modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="ly-modal-bar">
               <b>{person.name} · Portfolio</b>
-              {folioOk && (web
-                ? <a href={person.portfolio} target="_blank" rel="noopener noreferrer">Open site</a>
-                : <a href={person.portfolio} download>Download</a>)}
+              {folioOk && <a href={person.portfolio} download>Download</a>}
               <button type="button" onClick={() => setFolio(false)} aria-label="Close">×</button>
             </div>
             {folioOk ? <iframe src={person.portfolio} title={`${person.name} portfolio`} /> : <p className="ly-modal-empty">Portfolio coming soon.</p>}
