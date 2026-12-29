@@ -20,6 +20,13 @@ jobs:
     steps:
       - name: Get the code
         uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Show deployed revision
+        shell: bash
+        run: |
+          echo "Deploying main at $(git rev-parse HEAD)"
 
       - name: Build, test, swap
         shell: bash
