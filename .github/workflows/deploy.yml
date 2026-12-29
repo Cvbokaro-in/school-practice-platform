@@ -12,6 +12,9 @@ concurrency:
   group: deploy-school-pc
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     # Runs on the runner installed on the school PC (see docs/auto-deploy.md).
@@ -22,6 +25,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
+
+      - name: Pull latest main
+        shell: bash
+        run: |
+          git fetch origin main
+          git reset --hard origin/main
 
       - name: Show deployed revision
         shell: bash
