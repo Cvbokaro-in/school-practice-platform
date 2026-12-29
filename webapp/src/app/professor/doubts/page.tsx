@@ -50,7 +50,7 @@ export default function DoubtsPage() {
     }, 120_000);
 
     let channel: any = null;
-    if (supabaseConfigured) {
+    if (supabaseConfigured()) {
       try {
         channel = supabase()
           .channel("teacher-doubts-sync")

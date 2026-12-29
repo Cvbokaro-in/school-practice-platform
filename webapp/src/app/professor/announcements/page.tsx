@@ -83,7 +83,7 @@ export default function AnnouncementsPage() {
     }, 120_000);
 
     let channel: any = null;
-    if (supabaseConfigured) {
+    if (supabaseConfigured()) {
       try {
         channel = supabase()
           .channel("teacher-announcements-sync")
