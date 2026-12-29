@@ -27,3 +27,29 @@ test("the old NEXT_PUBLIC anon-key variable is ignored", async () => {
   assert.equal(config.default.env?.SUPABASE_ANON_KEY, token("anon"));
   assert.equal(config.default.env?.NEXT_PUBLIC_SUPABASE_ANON_KEY, undefined);
 });
+
+test("Supabase configuration detects public env loaded after module initialization", async () => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "";
+  process.env.SUPABASE_URL = "";
+  process.env.SUPABASE_ANON_KEY = "";
+  const { supabaseConfigured } = await import("../src/lib/supabase.ts");
+  assert.equal(supabaseConfigured(), false);
+
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      location: { origin: "https://example.supabase.co" },
+      __BOARDPREP_ENV__: {
+        NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co",
+        SUPABASE_ANON_KEY: "sb_publishable_test",
+      },
+    },
+  });
+  try {
+    assert.equal(supabaseConfigured(), true);
+  } finally {
+    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});

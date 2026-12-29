@@ -25,7 +25,7 @@ export function useRealtimeProvider(enabled: boolean) {
   const router = useRouter();
 
   useEffect(() => {
-    if (!enabled || !supabaseConfigured) return;
+    if (!enabled || !supabaseConfigured()) return;
 
     let cancelled = false;
     let channel: ReturnType<ReturnType<typeof supabase>["channel"]> | null = null;

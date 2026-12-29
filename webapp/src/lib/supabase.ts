@@ -45,9 +45,10 @@ export function getPublicSupabaseConfig(): { url: string; anonKey: string } {
   };
 }
 
-const initialConfig = getPublicSupabaseConfig();
-export const supabaseConfigured =
-  initialConfig.url !== "" && initialConfig.anonKey !== "";
+export function supabaseConfigured(): boolean {
+  const config = getPublicSupabaseConfig();
+  return config.url !== "" && config.anonKey !== "";
+}
 
 let clientInstance: SupabaseClient | null = null;
 
