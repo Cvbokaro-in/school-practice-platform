@@ -1,8 +1,54 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Icon from "@/components/Icon";
+import Select from "@/components/ui/Select";
 import { SUBJECTS_BY_CLASS } from "@/lib/subjects";
 import { deletePractice, fetchPracticePapers, uploadPractice, type PracticePaper } from "@/lib/practicePyq";
+import "@/styles/practice-upload.css";
+
+const MAX_BYTES = 4 * 1024 * 1024; // the server's limit per file
+
+/** One large target for a PDF: click it or drop a file on it. */
+function PdfDrop({ step, label, file, disabled, onFile, onError }: {
+  step: number;
+  label: string;
+  file: File | null;
+  disabled: boolean;
+  onFile: (f: File | null) => void;
+  onError: (message: string) => void;
+}) {
+  const [over, setOver] = useState(false);
+
+  function take(f: File | undefined) {
+    if (!f || disabled) return;
+    if (f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) return onError(`${f.name} is not a PDF.`);
+    if (f.size > MAX_BYTES) return onError(`${f.name} is ${(f.size / 1048576).toFixed(1)} MB. Each PDF must be under 4 MB.`);
+    onError("");
+    onFile(f);
+  }
+
+  return (
+    <label
+      className={`pu-drop${over ? " over" : ""}${file ? " done" : ""}`}
+      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files[0]); }}
+    >
+      <input
+        className="sr-only"
+        type="file"
+        accept="application/pdf"
+        disabled={disabled}
+        onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }}
+      />
+      <span className="pu-step" aria-hidden="true">{file ? <Icon name="check" size={18} /> : step}</span>
+      <b>{label}</b>
+      <span className="pu-file">{file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : "Drop the PDF here or click to choose"}</span>
+      {file && <span className="muted pu-hint">Click or drop to replace</span>}
+    </label>
+  );
+}
 
 /** Teacher and admin screen: upload a question PDF and an answer PDF; the AI pairs each question with its answer by number. */
 export default function PracticePyqManager() {
@@ -20,15 +66,17 @@ export default function PracticePyqManager() {
   const reload = () => fetchPracticePapers().then(setPapers, () => setPapers([]));
   useEffect(() => { reload(); }, []);
 
+  const subject = SUBJECTS_BY_CLASS[classLevel].find((s) => s.slug === subjectId)?.name ?? "";
+  const autoTitle = `${subject} Class ${classLevel} ${year}`;
+
   async function upload(e: React.FormEvent) {
     e.preventDefault();
-    if (!question || !answer) return setError("Choose both PDFs: the question paper and the answer key.");
+    if (!question || !answer) return;
     setBusy(true); setError(""); setMsg("");
     try {
-      const r = await uploadPractice({ title, classLevel, subjectId, year, question, answer });
+      const r = await uploadPractice({ title: title.trim() || autoTitle, classLevel, subjectId, year, question, answer });
       setMsg(`Added. The AI found ${r?.paper.questionCount ?? 0} questions and paired each with its answer.`);
       setTitle(""); setQuestion(null); setAnswer(null);
-      (e.target as HTMLFormElement).reset();
       reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload. Please try again.");
@@ -44,25 +92,43 @@ export default function PracticePyqManager() {
 
   return (
     <div className="stack" style={{ gap: "1.5rem" }}>
-      <form className="card stack" style={{ gap: "0.8rem" }} onSubmit={upload}>
+      <form className="card stack" style={{ gap: "1rem" }} onSubmit={upload}>
         <h2 style={{ margin: 0 }}>Add a practice paper</h2>
-        <p className="muted" style={{ margin: 0 }}>Upload the question paper and its answer key as PDFs (up to 4 MB each). The AI matches every question to its answer by number.</p>
-        <input required placeholder="Title, e.g. Maths Class 10 2024 Set 1" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} />
-        <div className="row" style={{ gap: "0.6rem", flexWrap: "wrap" }}>
-          <select aria-label="Class" value={classLevel} onChange={(e) => { const c = Number(e.target.value) as 10 | 12; setClassLevel(c); setSubjectId(SUBJECTS_BY_CLASS[c][0].slug); }}>
-            <option value={10}>Class 10</option>
-            <option value={12}>Class 12</option>
-          </select>
-          <select aria-label="Subject" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-            {SUBJECTS_BY_CLASS[classLevel].map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
-          </select>
-          <input aria-label="Year" type="number" min={2000} max={new Date().getFullYear() + 1} value={year} onChange={(e) => setYear(Number(e.target.value))} style={{ width: 110 }} />
+
+        <div className="pu-drops">
+          <PdfDrop step={1} label="Question paper" file={question} disabled={busy} onFile={setQuestion} onError={setError} />
+          <PdfDrop step={2} label="Answer key" file={answer} disabled={busy} onFile={setAnswer} onError={setError} />
         </div>
-        <label>Question paper (PDF)<input type="file" accept="application/pdf" onChange={(e) => setQuestion(e.target.files?.[0] ?? null)} /></label>
-        <label>Answer key (PDF)<input type="file" accept="application/pdf" onChange={(e) => setAnswer(e.target.files?.[0] ?? null)} /></label>
+
+        <div className="pu-fields">
+          <label className="field">
+            <span>Class</span>
+            <Select className="input" aria-label="Class" value={classLevel} onChange={(e) => { const c = Number(e.target.value) as 10 | 12; setClassLevel(c); setSubjectId(SUBJECTS_BY_CLASS[c][0].slug); }}>
+              <option value={10}>Class 10</option>
+              <option value={12}>Class 12</option>
+            </Select>
+          </label>
+          <label className="field">
+            <span>Subject</span>
+            <Select className="input" aria-label="Subject" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+              {SUBJECTS_BY_CLASS[classLevel].map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
+            </Select>
+          </label>
+          <label className="field">
+            <span>Year</span>
+            <input className="input" type="number" required min={2000} max={new Date().getFullYear() + 1} value={year} onChange={(e) => setYear(Number(e.target.value))} />
+          </label>
+          <label className="field pu-title">
+            <span>Title (optional)</span>
+            <input className="input" placeholder={autoTitle} value={title} onChange={(e) => setTitle(e.target.value)} minLength={3} maxLength={120} />
+          </label>
+        </div>
+
         {error && <p className="notice" role="alert">{error}</p>}
         {msg && <p className="notice" role="status">{msg}</p>}
-        <button className="btn btn-primary" disabled={busy}>{busy ? "Reading the PDFs, this can take a minute..." : "Upload and read with AI"}</button>
+        <button className="btn btn-primary" disabled={busy || !question || !answer}>
+          {busy ? "Reading the PDFs, this can take a minute..." : !question || !answer ? "Add both PDFs to upload" : "Upload and read with AI"}
+        </button>
       </form>
 
       <section className="stack" style={{ gap: "0.6rem" }}>

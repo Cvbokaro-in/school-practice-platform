@@ -1,0 +1,15 @@
+/* The practice paper upload form. */
+.pu-drops { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.8rem; }
+.pu-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; min-height: 160px; padding: 1rem; border: 2px dashed color-mix(in srgb, currentColor 30%, transparent); border-radius: 16px; text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.pu-drop:hover, .pu-drop.over { border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 10%, transparent); }
+.pu-drop.done { border-style: solid; border-color: #3fae5a; background: color-mix(in srgb, #3fae5a 10%, transparent); }
+.pu-drop:focus-within { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.pu-step { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, currentColor 14%, transparent); font-weight: 800; }
+.pu-drop.done .pu-step { background: #3fae5a; color: #fff; }
+.pu-file { font-size: 0.9rem; word-break: break-word; }
+.pu-hint { font-size: 0.78rem; }
+.pu-fields { display: grid; grid-template-columns: 1fr 1.6fr 0.8fr; gap: 0 0.8rem; }
+.pu-fields .field { margin: 0 0 0.6rem; }
+.pu-fields .input { width: 100%; }
+.pu-title { grid-column: 1 / -1; }
+@media (max-width: 600px) { .pu-fields { grid-template-columns: 1fr; } }
