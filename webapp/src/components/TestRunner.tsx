@@ -93,8 +93,9 @@ export default function TestRunner({ test }: { test: Test }) {
   answersRef.current = answers;
 
   useEffect(() => {
-    const saved = loadProgress(session.userId);
-    if (saved && saved.testId === test.id && saved.unsent && saved.endsAt <= Date.now()) {
+    const saved = loadProgress(session.userId, test.id);
+    // Saved progress is cleared once the server has it, so any answer still here was never handed in.
+    if (saved && saved.testId === test.id && saved.endsAt <= Date.now() && Object.values(saved.answers).some((v) => v.trim() !== "")) {
       // Time ran out but the answers never reached the server: hand them in now instead of losing them.
       setAnswers(saved.answers);
       setReview(new Set(saved.review));
@@ -160,7 +161,7 @@ export default function TestRunner({ test }: { test: Test }) {
         testTitle: attempt.testTitle ?? test.title,
         classLevel: attempt.classLevel ?? test.classLevel,
       });
-      clearProgress(session.userId);
+      clearProgress(session.userId, test.id);
       leaveFullscreen();
       router.replace(`/student/results/${attempt.id}`);
     } catch (err: any) {
@@ -186,10 +187,10 @@ export default function TestRunner({ test }: { test: Test }) {
       return;
     }
     done.current = true;
-    clearProgress(session.userId);
+    clearProgress(session.userId, test.id);
     leaveFullscreen();
     setNothingToSubmit(true);
-  }, [phase, endsAt, now, submit, session.userId, leaveFullscreen]);
+  }, [phase, endsAt, now, submit, session.userId, test.id, leaveFullscreen]);
 
   useEffect(() => {
     if (phase !== "running" || done.current || endsAt === 0) return;

@@ -2,7 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { apiCall, ApiError } from "@/lib/apiAuth";
+import { apiCall, ApiError, SAVE_UNCONFIRMED } from "@/lib/apiAuth";
+import SkeletonList from "@/components/SkeletonList";
 
 /* Opened rarely, so its code is fetched the first time it is needed. */
 const SuspendDialog = dynamic(() => import("@/components/SuspendDialog"), { ssr: false });
@@ -29,11 +30,13 @@ export default function StudentsPage() {
   const [target, setTarget] = useState<Student | null>(null);
   const [dialogError, setDialogError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     try {
       const res = await apiCall<{ students: Student[] }>("/api/teacher/students", undefined, { forceNetwork: true });
-      setStudents(res?.students ?? []);
+      if (!res) throw new Error(); // no answer is not an empty class
+      setStudents(res.students ?? []);
       setError("");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not load students. Please try again.");
@@ -50,20 +53,38 @@ export default function StudentsPage() {
   }, [students, query, onlySuspended]);
 
   async function change(student: Student, reason: string | null) {
-    setBusy(true);
+    const patch = (p: Partial<Student>) =>
+      setStudents((list) => list?.map((s) => (s.id === student.id ? { ...s, ...p } : s)) ?? null);
     setDialogError("");
+    setSaving((ids) => [...ids, student.id]);
+    if (reason) setBusy(true);
+    else {
+      // Restoring has no typed text to lose, so it shows at once. Suspending waits for the server.
+      setTarget(null);
+      patch({ suspended: false });
+    }
     try {
-      await apiCall("/api/suspension", undefined, {
+      const res = await apiCall("/api/suspension", undefined, {
         method: "POST",
         body: { studentId: student.id, action: reason ? "suspend" : "restore", reason: reason ?? undefined },
       });
-      setTarget(null);
+      if (!res) throw new ApiError(0, SAVE_UNCONFIRMED); // apiCall answers null when the save failed
+      if (reason) {
+        setTarget(null);
+        patch({ suspended: true, reason, by: null, at: null });
+      }
       setNotice(reason ? `${student.name} is suspended. They will see your reason when they sign in.` : `${student.name} can sign in again.`);
-      await load();
+      void load();
     } catch (e) {
-      setDialogError(e instanceof ApiError ? e.message : "Could not save. Please try again.");
+      const message = e instanceof ApiError ? e.message : "Could not save. Please try again.";
+      if (reason) setDialogError(message);
+      else {
+        patch({ suspended: true });
+        setError(`${student.name} was not restored. ${message}`);
+      }
     } finally {
-      setBusy(false);
+      if (reason) setBusy(false);
+      setSaving((ids) => ids.filter((x) => x !== student.id));
     }
   }
 
@@ -95,9 +116,9 @@ export default function StudentsPage() {
       </div>
 
       {students === null ? (
-        <p className="muted">Loading students</p>
+        <SkeletonList rows={6} height={48} label="Loading students" />
       ) : shown.length === 0 ? (
-        <p className="muted">{students.length === 0 ? "No students found." : "No student matches that."}</p>
+        <p className="muted">{students.length === 0 ? (error ? "" : "No students found.") : "No student matches that."}</p>
       ) : (
         <div className="tch-table-wrap">
           <table className="tch-table">
@@ -128,6 +149,7 @@ export default function StudentsPage() {
                     <button
                       type="button"
                       className="btn btn-ghost"
+                      disabled={saving.includes(s.id)}
                       onClick={() => {
                         setDialogError("");
                         setNotice("");

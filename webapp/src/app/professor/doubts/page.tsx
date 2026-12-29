@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
+import SkeletonList from "@/components/SkeletonList";
 import { className, inSel, scopeText, useClassChoice } from "@/components/teacher/teacher";
 import { subjectById } from "@/data/contentMeta";
 import {
@@ -14,6 +15,14 @@ import {
 } from "@/lib/doubts";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
+function formatTime(createdAt: number) {
+  const diffHours = Math.floor((Date.now() - createdAt) / (1000 * 60 * 60));
+  if (diffHours < 1) return "just now";
+  if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
+  const days = Math.floor(diffHours / 24);
+  return `${days} day${days > 1 ? "s" : ""} ago`;
+}
+
 /* Open doubts for the chosen class, oldest first. An answer is saved in this browser until the doubts backend serves teachers. */
 export default function DoubtsPage() {
   const { sel } = useClassChoice();
@@ -22,10 +31,14 @@ export default function DoubtsPage() {
   const [draft, setDraft] = useState<string>("");
   const [discardingId, setDiscardingId] = useState<string>("");
   const [discardReason, setDiscardReason] = useState<string>("");
-  const [busy, setBusy] = useState<string>("");
+  // Saves still on their way, shown at once. Kept apart from the list so a refresh cannot overwrite them.
+  const [pending, setPending] = useState<Record<string, Partial<Doubt>>>({});
+  // Text of a save that failed, so opening the box again brings it back.
+  const unsent = useRef<Record<string, string>>({});
   const [filterTab, setFilterTab] = useState<"pending" | "resolved" | "discarded" | "all">("pending");
   const [statusMessage, setStatusMessage] = useState<string>("");
-  const [actionError, setActionError] = useState<string>("");
+  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
+  const [loadError, setLoadError] = useState<string>("");
 
   const refreshDoubts = useCallback(async (forceNetwork = false) => {
     try {
@@ -34,8 +47,10 @@ export default function DoubtsPage() {
         onUpdate: (synced) => setDoubts(synced),
       });
       setDoubts(list);
-    } catch {
-      // keep existing
+      setLoadError("");
+    } catch (err) {
+      // Only shown when there is no list yet; an older list stays on screen.
+      setLoadError(err instanceof Error ? err.message : "Could not load doubts.");
     }
   }, []);
 
@@ -76,49 +91,64 @@ export default function DoubtsPage() {
     };
   }, [refreshDoubts]);
 
+  async function save(
+    id: string,
+    change: Partial<Doubt>,
+    send: () => Promise<{ ok: boolean; error?: string }>,
+    done: string,
+    failed: string
+  ) {
+    setPending((p) => ({ ...p, [id]: change }));
+    setActionErrors((e) => ({ ...e, [id]: "" }));
+    const res = await send().catch(() => ({ ok: false, error: undefined }));
+    if (res.ok) {
+      setDoubts((list) => list?.map((d) => (d.id === id ? { ...d, ...change } : d)) ?? null);
+      setStatusMessage(done);
+      setTimeout(() => setStatusMessage(""), 4000);
+      void refreshDoubts();
+    } else {
+      setActionErrors((e) => ({ ...e, [id]: `${failed} ${res.error ?? "Please try again."}` }));
+    }
+    setPending((p) => {
+      const next = { ...p };
+      delete next[id];
+      return next;
+    });
+    return res.ok;
+  }
+
   async function handleResolve(id: string) {
     const answer = draft.trim();
     if (!answer) return;
-    setBusy(id);
-    setActionError("");
-    try {
-      const res = await resolveDoubtAction(id, answer);
-      if (!res.ok) {
-        setActionError(res.error ?? "Your answer was not sent. Please try again.");
-        return; // the typed answer stays in the box
-      }
-      setOpenId("");
-      setDraft("");
-      setStatusMessage("Doubt resolved and answer sent to student!");
-      setTimeout(() => setStatusMessage(""), 4000);
-      await refreshDoubts();
-    } finally {
-      setBusy("");
-    }
+    setOpenId("");
+    setDraft("");
+    const ok = await save(
+      id,
+      { status: "resolved", answer },
+      () => resolveDoubtAction(id, answer),
+      "Doubt resolved and answer sent to student!",
+      "Your answer was not sent. Your text is kept: open the answer box to send it again."
+    );
+    if (ok) delete unsent.current[id];
+    else unsent.current[id] = answer;
   }
 
   async function handleDiscard(id: string) {
-    setBusy(id);
-    setActionError("");
-    try {
-      const reason = discardReason.trim() || "Discarded as invalid or spam";
-      const res = await discardDoubtAction(id, reason);
-      if (!res.ok) {
-        setActionError(res.error ?? "The doubt was not discarded. Please try again.");
-        return;
-      }
-      setDiscardingId("");
-      setDiscardReason("");
-      setStatusMessage("Doubt discarded.");
-      setTimeout(() => setStatusMessage(""), 4000);
-      await refreshDoubts();
-    } finally {
-      setBusy("");
-    }
+    const reason = discardReason.trim() || "Discarded as invalid or spam";
+    setDiscardingId("");
+    setDiscardReason("");
+    await save(
+      id,
+      { status: "discarded", answer: reason },
+      () => discardDoubtAction(id, reason),
+      "Doubt discarded.",
+      "The doubt was not discarded."
+    );
   }
 
   // Filter doubts by class selection
-  const classFiltered = (doubts ?? []).filter((d) => {
+  const current = (doubts ?? []).map((d) => (pending[d.id] ? { ...d, ...pending[d.id] } : d));
+  const classFiltered = current.filter((d) => {
     if (!sel || sel === "all") return true;
     if (sel.startsWith("10") || sel === "10" || sel === "c10a" || sel === "c10b") return d.classLevel === 10;
     if (sel.startsWith("12") || sel === "12" || sel === "c12a" || sel === "c12b" || sel === "c12c") return d.classLevel === 12;
@@ -143,14 +173,6 @@ export default function DoubtsPage() {
     const isDoneB = b.status === "resolved" || b.status === "answered" || b.status === "discarded";
     return Number(isDoneA) - Number(isDoneB) || b.createdAt - a.createdAt;
   });
-
-  function formatTime(createdAt: number) {
-    const diffHours = Math.floor((Date.now() - createdAt) / (1000 * 60 * 60));
-    if (diffHours < 1) return "just now";
-    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? "s" : ""} ago`;
-    const days = Math.floor(diffHours / 24);
-    return `${days} day${days > 1 ? "s" : ""} ago`;
-  }
 
   return (
     <div className="tch-sub-stack">
@@ -213,7 +235,16 @@ export default function DoubtsPage() {
         </div>
 
         {doubts === null ? (
-          <div className="skeleton" style={{ height: 120 }} aria-busy="true" />
+          loadError ? (
+            <div className="notice" role="alert">
+              {loadError}{" "}
+              <button type="button" className="btn btn-ghost small" onClick={() => { setLoadError(""); void refreshDoubts(true); }}>
+                Try again
+              </button>
+            </div>
+          ) : (
+            <SkeletonList rows={3} height={120} label="Loading doubts" />
+          )
         ) : sortedList.length === 0 ? (
           <div className="card" style={{ textAlign: "center", padding: "2rem", color: "var(--ink-muted)" }}>
             <p style={{ margin: 0, fontSize: "0.95rem" }}>
@@ -227,6 +258,7 @@ export default function DoubtsPage() {
             {sortedList.map((d) => {
               const isResolved = d.status === "resolved" || d.status === "answered";
               const isDiscarded = d.status === "discarded";
+              const isSaving = Boolean(pending[d.id]);
               const subj = subjectById(d.subjectId);
               const studentName = d.student?.name || (d.student?.email ? d.student.email.split("@")[0] : "Student");
 
@@ -271,8 +303,8 @@ export default function DoubtsPage() {
                     </div>
                   )}
 
-                  {actionError && (openId === d.id || discardingId === d.id) && (
-                    <p className="error" role="alert" style={{ margin: "0.6rem 0 0" }}>{actionError}</p>
+                  {actionErrors[d.id] && (
+                    <p className="error" role="alert" style={{ margin: "0.6rem 0 0" }}>{actionErrors[d.id]}</p>
                   )}
 
                   {/* Answer Box Form */}
@@ -298,7 +330,6 @@ export default function DoubtsPage() {
                           onClick={() => {
                             setOpenId("");
                             setDraft("");
-                            setActionError("");
                           }}
                         >
                           Cancel
@@ -307,10 +338,10 @@ export default function DoubtsPage() {
                           type="button"
                           className="btn btn-primary"
                           style={{ flex: "1 1 auto", minHeight: "40px" }}
-                          disabled={busy === d.id || !draft.trim()}
+                          disabled={!draft.trim()}
                           onClick={() => handleResolve(d.id)}
                         >
-                          {busy === d.id ? "Saving..." : "Answer & Resolve"}
+                          Answer & Resolve
                         </button>
                       </div>
                     </div>
@@ -337,7 +368,6 @@ export default function DoubtsPage() {
                           onClick={() => {
                             setDiscardingId("");
                             setDiscardReason("");
-                            setActionError("");
                           }}
                         >
                           Cancel
@@ -346,10 +376,9 @@ export default function DoubtsPage() {
                           type="button"
                           className="btn btn-danger small"
                           style={{ flex: "1 1 auto", minHeight: "38px", color: "var(--crimson, #e05252)" }}
-                          disabled={busy === d.id}
                           onClick={() => handleDiscard(d.id)}
                         >
-                          {busy === d.id ? "Discarding..." : "Confirm Discard"}
+                          Confirm Discard
                         </button>
                       </div>
                     </div>
@@ -361,13 +390,14 @@ export default function DoubtsPage() {
                           type="button"
                           className="btn btn-primary small"
                           style={{ minHeight: "38px" }}
+                          disabled={isSaving}
                           onClick={() => {
                             setOpenId(d.id);
-                            setDraft(d.answer || "");
+                            setDraft(unsent.current[d.id] ?? (d.answer || ""));
                             setDiscardingId("");
                           }}
                         >
-                          {isResolved ? "Edit Answer" : "Answer Doubt"}
+                          {isSaving ? "Saving..." : isResolved ? "Edit Answer" : "Answer Doubt"}
                         </button>
                       </div>
 
@@ -376,6 +406,7 @@ export default function DoubtsPage() {
                           type="button"
                           className="btn btn-ghost small"
                           style={{ color: "var(--orange)", fontSize: "0.82rem", minHeight: "38px" }}
+                          disabled={isSaving}
                           onClick={() => {
                             setDiscardingId(d.id);
                             setDiscardReason("");

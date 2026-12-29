@@ -22,6 +22,11 @@ export default function ResultsListPage() {
     return mergeAttempts(getCachedResults(), loadAttempts(session.userId));
   });
 
+  /** Until the server has answered, an empty list is not "No results yet". */
+  const [settled, setSettled] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
+
   useEffect(() => {
     const local = loadAttempts(session.userId);
     const cachedRemote = getCachedResults();
@@ -37,12 +42,17 @@ export default function ResultsListPage() {
         if (!active || !Array.isArray(remote) || remote.length === 0) return;
         setAttempts(mergeAttempts(remote, local));
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => {
+        if (active) setSettled(true);
+      });
 
     return () => {
       active = false;
     };
-  }, [session.userId]);
+  }, [session.userId, reload]);
 
   return (
     <div className="stack">
@@ -51,9 +61,18 @@ export default function ResultsListPage() {
         <p>Every test you have submitted, newest first.</p>
       </div>
 
-      {attempts === null ? (
+      {failed && (
+        <p className="notice" role="alert">
+          Could not load your saved results. Check your connection.{" "}
+          <button type="button" className="btn btn-ghost small" onClick={() => { setFailed(false); setSettled(false); setReload((n) => n + 1); }}>
+            Try again
+          </button>
+        </p>
+      )}
+
+      {attempts === null || (attempts.length === 0 && !settled) ? (
         <div className="skeleton" style={{ height: 160 }} aria-busy="true" />
-      ) : attempts.length === 0 ? (
+      ) : attempts.length === 0 && failed ? null : attempts.length === 0 ? (
         <div className="card">
           <h3>No results yet</h3>
           <p className="muted">Take a mock test and your result will be saved here.</p>

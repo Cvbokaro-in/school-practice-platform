@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSession } from "@/components/session";
 import ClassNote from "@/components/ClassNote";
 import SyncNotice from "@/components/SyncNotice";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { ApiError, SAVE_UNCONFIRMED } from "@/lib/apiAuth";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { subjectById } from "@/data/contentMeta";
 import { fetchMocks } from "@/lib/mocks";
@@ -19,6 +21,9 @@ import {
   type Doubt,
 } from "@/lib/doubts";
 
+// Module level, so reading the clock is not flagged as impure render code.
+const now = () => Date.now();
+
 export default function DoubtBoard() {
   const session = useSession();
   const [classLevel] = useClassLevel();
@@ -32,6 +37,13 @@ export default function DoubtBoard() {
   const [saved, setSaved] = useState(false);
   const [list, setList] = useState<Doubt[] | null>(() => loadCachedDoubts(session.userId));
   const [busy, setBusy] = useState(false);
+  // Optimistic changes sit on top of `list`, so a failure only has to drop them and a background sync cannot undo them.
+  const [pending, setPending] = useState<Doubt | null>(null);
+  const [deleting, setDeleting] = useState<string[]>([]);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [listError, setListError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,12 +75,12 @@ export default function DoubtBoard() {
         },
       })
         .then((data) => {
-          if (!cancelled) setList(data);
+          if (cancelled) return;
+          setList(data);
+          setLoadError("");
         })
         .catch((err) => {
-          if (!cancelled && !cached) {
-            setError(err instanceof Error ? err.message : "Could not load doubts.");
-          }
+          if (!cancelled) setLoadError(err instanceof Error ? err.message : "Could not load doubts.");
         });
     };
 
@@ -86,7 +98,7 @@ export default function DoubtBoard() {
       clearInterval(interval);
       window.removeEventListener("visibilitychange", onFocus);
     };
-  }, [session.userId]);
+  }, [session.userId, reload]);
 
   const activeSubjectId =
     availableSubjects.find((s) => s.id === subjectId)?.id ??
@@ -115,6 +127,8 @@ export default function DoubtBoard() {
     }
 
     setBusy(true);
+    setPending({ id: "pending", classLevel, subjectId: activeSubjectId, text: trimmed, createdAt: now(), status: "open" });
+    setText("");
     try {
       const updated = await addDoubt(session.userId, {
         classLevel,
@@ -122,28 +136,36 @@ export default function DoubtBoard() {
         text: trimmed,
       });
       setList(updated);
-      setText("");
       setSaved(true);
       setTimeout(() => setSaved(false), 4000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save your doubt. Please try again.");
+      setText(text);
+      setError(`Your doubt was not posted. ${err instanceof ApiError ? err.message : SAVE_UNCONFIRMED}`);
     } finally {
+      setPending(null);
       setBusy(false);
     }
   }
 
   async function handleDelete(id: string) {
-    if (busy) return;
-    setError("");
+    setConfirmId(null);
+    setListError("");
+    setDeleting((ids) => [...ids, id]);
     try {
-      const updated = await removeDoubt(session.userId, id);
-      setList(updated);
+      await removeDoubt(session.userId, id);
+      // Drop only this one: the reply to an earlier delete can still list a later one.
+      setList((current) => current && current.filter((d) => d.id !== id));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not delete that doubt.");
+      const reason = err instanceof Error ? err.message : "Please try again.";
+      setListError(err instanceof ApiError ? `Your doubt was not deleted. ${reason}` : reason);
+    } finally {
+      setDeleting((ids) => ids.filter((x) => x !== id));
     }
   }
 
-  const visibleDoubts = list ? list.filter((d) => !d.classLevel || d.classLevel === classLevel) : null;
+  const shownDoubts =
+    list || pending ? [...(pending ? [pending] : []), ...(list ?? []).filter((d) => !deleting.includes(d.id))] : null;
+  const visibleDoubts = shownDoubts ? shownDoubts.filter((d) => !d.classLevel || d.classLevel === classLevel) : null;
   const doubtCount = visibleDoubts ? visibleDoubts.length : 0;
 
   return (
@@ -247,7 +269,7 @@ export default function DoubtBoard() {
       <section style={{ marginTop: "1rem" }} aria-label="Your Doubts">
         <div className="row-between" style={{ marginBottom: "0.75rem" }}>
           <h2 style={{ fontSize: "1.3rem", margin: 0 }}>
-            Your Doubts ({list === null ? "..." : doubtCount})
+            Your Doubts{visibleDoubts ? ` (${doubtCount})` : ""}
           </h2>
           {doubtCount > 0 && (
             <span className="muted" style={{ fontSize: "0.85rem" }}>
@@ -256,7 +278,16 @@ export default function DoubtBoard() {
           )}
         </div>
 
-        {visibleDoubts === null ? (
+        {listError && <p className="df-msg bad" role="alert">{listError}</p>}
+
+        {visibleDoubts === null && loadError ? (
+          <p className="notice" role="alert">
+            {loadError}{" "}
+            <button type="button" className="btn btn-ghost small" onClick={() => { setLoadError(""); setReload((n) => n + 1); }}>
+              Try again
+            </button>
+          </p>
+        ) : visibleDoubts === null ? (
           <div className="skeleton" style={{ height: 100 }} aria-busy="true" />
         ) : visibleDoubts.length === 0 ? (
           <div className="card" style={{ textAlign: "center", padding: "2rem 1.5rem", color: "var(--ink-muted)" }}>
@@ -284,7 +315,7 @@ export default function DoubtBoard() {
                     <div className="doubt-badges">
                       <span className="chip">{subj?.name ?? "Subject"}</span>
                       <span className={`badge ${isAnswered ? "badge-answered" : isDiscarded ? "badge-discarded" : "badge-open"}`}>
-                        {isAnswered ? "Answered" : isDiscarded ? "Discarded" : "Open"}
+                        {d === pending ? "Posting..." : isAnswered ? "Answered" : isDiscarded ? "Discarded" : "Open"}
                       </span>
                     </div>
                     <span className="muted" style={{ fontSize: "0.82rem" }}>
@@ -325,6 +356,7 @@ export default function DoubtBoard() {
                   )}
 
                   {/* Action Bar */}
+                  {d !== pending && (
                   <div className="doubt-footer-row">
                     <Link
                       href={`/student/ai-chat?q=${encodeURIComponent(d.text)}`}
@@ -336,18 +368,32 @@ export default function DoubtBoard() {
                     <button
                       type="button"
                       className="btn btn-ghost small"
-                      onClick={() => handleDelete(d.id)}
+                      onClick={() => setConfirmId(d.id)}
+                      disabled={busy}
                       title="Delete this doubt"
                     >
                       Delete
                     </button>
                   </div>
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
       </section>
+
+      {confirmId && (
+        <ConfirmDialog
+          title="Delete this doubt?"
+          confirmLabel="Delete"
+          tone="danger"
+          onConfirm={() => handleDelete(confirmId)}
+          onCancel={() => setConfirmId(null)}
+        >
+          <p>The question and any answer to it are removed. This cannot be undone.</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

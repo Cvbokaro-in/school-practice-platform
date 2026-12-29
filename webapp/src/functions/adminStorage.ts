@@ -19,6 +19,7 @@ import {
 } from "../services/mockService";
 import { subjectById } from "../data/content";
 import { serverCache } from "../lib/serverCache";
+import { fetchAll } from "../lib/fetchAll";
 import {
   asObject,
   fail,
@@ -154,11 +155,17 @@ async function listBucketFilesRecursive(
   if (!backendSupabaseConfigured || depth > 3) return [];
   const db = getSupabaseAdmin();
   try {
-    const { data, error } = await db.storage.from(bucket).list(prefix, {
-      limit: 200,
-      sortBy: { column: "name", order: "asc" },
-    });
-    if (error || !Array.isArray(data)) return [];
+    const data = [];
+    for (let offset = 0; ; offset += 1000) {
+      const page = await db.storage.from(bucket).list(prefix, {
+        limit: 1000,
+        offset,
+        sortBy: { column: "name", order: "asc" },
+      });
+      if (page.error || !Array.isArray(page.data)) return [];
+      data.push(...page.data);
+      if (page.data.length < 1000) break;
+    }
 
     const results: Array<{
       bucket: string;
@@ -1068,6 +1075,19 @@ export async function adoptOrphanStorageFile(input: {
   return { ok: true, message: `Registered "${title}" as an active revision sheet.` };
 }
 
+/** Every storage path a database row points at. Throws if it cannot be read: nothing may be deleted on a guess. */
+async function referencedStoragePaths(): Promise<Set<string>> {
+  const db = getSupabaseAdmin();
+  const paths = new Set<string>();
+  for (const table of ["papers", "revision_sheets"]) {
+    const rows = await fetchAll<{ storage_path: string | null }>((from, to) =>
+      db.from(table).select("storage_path").order("id").range(from, to)
+    );
+    for (const row of rows) paths.add(String(row.storage_path ?? "").replace(/^\/+/, ""));
+  }
+  return paths;
+}
+
 /**
  * Deletes a specific Revision Sheet, PYQ Paper, Mock Test, or Orphaned Storage object,
  * or bulk-purges all orphaned storage files (`action: 'purge_orphans'`).
@@ -1089,9 +1109,13 @@ export async function deleteStorageItemOrPurge(input: {
       };
     }
 
+    let purged = audit.orphanedFiles;
     if (backendSupabaseConfigured) {
+      // The audit is cached and forgives read errors, so check the database again before deleting.
+      const referenced = await referencedStoragePaths();
+      purged = purged.filter((orphan) => !referenced.has(orphan.path.replace(/^\/+/, "")));
       const byBucket = new Map<string, string[]>();
-      for (const orphan of audit.orphanedFiles) {
+      for (const orphan of purged) {
         const list = byBucket.get(orphan.bucket) ?? [];
         list.push(orphan.path);
         byBucket.set(orphan.bucket, list);
@@ -1104,8 +1128,8 @@ export async function deleteStorageItemOrPurge(input: {
 
     return {
       ok: true,
-      purgedCount: audit.orphanedFiles.length,
-      message: `Purged ${audit.orphanedFiles.length} orphaned storage file(s).`,
+      purgedCount: purged.length,
+      message: `Purged ${purged.length} orphaned storage file(s).`,
     };
   }
 
@@ -1129,6 +1153,9 @@ export async function deleteStorageItemOrPurge(input: {
       );
     }
     if (backendSupabaseConfigured) {
+      if ((await referencedStoragePaths()).has(orphan.path.replace(/^\/+/, ""))) {
+        throw new HttpError(409, "That file is still in use. Refresh the storage audit.");
+      }
       await removeStorageFiles(orphan.bucket, [orphan.path]);
     }
     return { ok: true, message: "Orphaned storage file deleted." };

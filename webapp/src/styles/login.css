@@ -1,7 +1,6 @@
-/* Sign-in screens: Arclight-inspired glass card with full dark + light theme support
-   and clean browser autofill styling across all states. */
+/* Sign-in screens: Arclight-inspired glass card with clean browser autofill styling across all states. A study lamp lights the screen: black enamel at night, orange enamel by day. */
 .auth-page {
-  --a-bg: #0a0a09;
+  --a-bg: #0d0c0b;
   --a-ink: #f4f2ee;
   --a-soft: #aaa6a0;
   --a-line: rgba(255, 255, 255, 0.12);
@@ -9,9 +8,6 @@
   --a-ember-hover: #ff8f5c;
   --a-card-bg: rgba(20, 20, 19, 0.76);
   --a-card-shadow: 0 32px 72px -28px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 125, 66, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.07);
-  --a-grid-line: rgba(255, 255, 255, 0.05);
-  --a-glow-corner: rgba(242, 120, 46, 0.52);
-  --a-glow-top: rgba(255, 125, 66, 0.12);
   --auth-input-bg: #121211;
   --auth-input-bg-focus: #161513;
   --auth-input-ink: #f4f2ee;
@@ -20,89 +16,52 @@
   --auth-input-border-hover: rgba(255, 255, 255, 0.28);
   --auth-focus-ring: rgba(255, 125, 66, 0.26);
   --auth-error: #ffb08a;
-  --auth-btn-bg: #0d0c0b;
-  --auth-btn-ink: #ffffff;
+  --auth-btn-bg: #e6d5b8;
+  --auth-btn-ink: #14110d;
   --auth-note-bg: rgba(255, 125, 66, 0.1);
   --auth-note-border: rgba(255, 125, 66, 0.3);
-  --arc-block-rgb: 255, 125, 66;
-  --arc-aura-wide: rgba(234, 90, 21, 0.2);
-  --arc-aura-core: rgba(255, 140, 70, 0.28);
 
-  background: var(--a-bg);
+  --enamel-edge: #14120f;
+  --enamel-mid: #26221d;
+  --enamel-hi: #5d5142;
+  --cord: #4a443b;
+  --beam: 255 214 152;
+  --doodle-tone: none;
+
+  background: radial-gradient(120% 90% at 50% 0%, #1d1915, var(--a-bg) 68%);
   color: var(--a-ink);
   isolation: isolate;
   overflow: hidden;
 }
 
 :root[data-theme="light"] .auth-page {
-  --a-bg: #f6f3ee;
-  --a-ink: #1a1410;
-  --a-soft: #5c534c;
-  --a-line: rgba(26, 20, 16, 0.12);
-  --a-ember: #ea5a15;
-  --a-ember-hover: #d44d0e;
-  --a-card-bg: rgba(255, 253, 251, 0.88);
-  --a-card-shadow: 0 28px 64px -28px rgba(60, 30, 12, 0.24), 0 0 0 1px rgba(234, 90, 21, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --a-grid-line: rgba(63, 34, 5, 0.06);
-  --a-glow-corner: rgba(255, 146, 102, 0.38);
-  --a-glow-top: rgba(255, 184, 142, 0.28);
-  --auth-input-bg: #fffdfb;
+  --a-bg: #ecdcc3;
+  --a-ink: #2a1c10;
+  --a-soft: #66564a;
+  --a-line: rgba(90, 55, 20, 0.16);
+  --a-ember: #c94a0c;
+  --a-ember-hover: #a93d08;
+  --a-card-bg: rgba(255, 252, 247, 0.88);
+  --a-card-shadow: 0 30px 60px -28px rgba(92, 52, 14, 0.45);
+  --auth-input-bg: #fffdfa;
   --auth-input-bg-focus: #ffffff;
-  --auth-input-ink: #1a1410;
-  --auth-input-placeholder: #7a7068;
-  --auth-input-border: rgba(63, 34, 5, 0.18);
-  --auth-input-border-hover: rgba(234, 90, 21, 0.48);
-  --auth-focus-ring: rgba(234, 90, 21, 0.2);
+  --auth-input-ink: #2a1c10;
+  --auth-input-placeholder: #7a6c60;
+  --auth-input-border: rgba(90, 55, 20, 0.22);
+  --auth-input-border-hover: rgba(201, 74, 12, 0.55);
+  --auth-focus-ring: rgba(201, 74, 12, 0.22);
   --auth-error: #b42318;
-  --auth-btn-bg: #1a1410;
-  --auth-btn-ink: #fffdfb;
-  --auth-note-bg: rgba(234, 90, 21, 0.08);
-  --auth-note-border: rgba(234, 90, 21, 0.24);
-  --arc-block-rgb: 241, 96, 31;
-  --arc-aura-wide: rgba(255, 143, 87, 0.3);
-  --arc-aura-core: rgba(241, 96, 31, 0.22);
-}
-
-.auth-page::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(46% 56% at 0% 100%, var(--a-glow-corner), transparent 74%),
-    radial-gradient(46% 56% at 100% 100%, var(--a-glow-corner), transparent 74%),
-    radial-gradient(58% 38% at 50% 0%, var(--a-glow-top), transparent 75%);
-}
-
-.auth-grid {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--a-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--a-grid-line) 1px, transparent 1px);
-  background-size: 28px 28px;
-  -webkit-mask-image: radial-gradient(90% 90% at 50% 40%, #000 25%, transparent 90%);
-  mask-image: radial-gradient(90% 90% at 50% 40%, #000 25%, transparent 90%);
-}
-
-.auth-page .arc-field {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-
-.auth-page .arc-blocks {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
+  --auth-btn-bg: #c94a0c;
+  --auth-btn-ink: #ffffff;
+  --auth-note-bg: rgba(201, 74, 12, 0.08);
+  --auth-note-border: rgba(201, 74, 12, 0.24);
+  --enamel-edge: #8f340c;
+  --enamel-mid: #c9551a;
+  --enamel-hi: #ff9d5e;
+  --cord: #6d5b48;
+  --beam: 255 168 46;
+  --doodle-tone: brightness(0.45) sepia(0.7) saturate(2);
+  background: radial-gradient(120% 90% at 50% 0%, #fffaf2, var(--a-bg) 78%);
 }
 
 .auth-card {
@@ -478,3 +437,98 @@
 :root[data-theme="light"] .auth-shiny.auth-shiny {
   --gleam-inset: rgba(26, 20, 16, 0.2);
 }
+
+
+
+/* ---------- the lamp scene ---------- */
+.auth-lit { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 400px; }
+.lamp { position: relative; z-index: 2; width: var(--lamp-w, 230px); }
+.lamp-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lamp-grab, .lamp-switch { cursor: grab; touch-action: none; }
+.lamp-grab:active, .lamp-switch:active { cursor: grabbing; }
+.lamp-switch:focus, .lamp-switch:focus-visible { outline: none; }
+.lamp-switch:focus-visible path { stroke: var(--a-ink); stroke-width: 2.5; }
+.lamp-bulb { filter: drop-shadow(0 0 8px #ffd27a) drop-shadow(0 0 22px #ffab3d); }
+
+/* the cone swings with the lamp: its origin is the same point on the ceiling */
+.lamp-beam {
+  position: absolute; z-index: 0; top: calc(var(--lamp-w, 230px) * 0.577); left: calc(50% - 390px); width: 780px; height: 560px; transform-origin: 50% calc(var(--lamp-w, 230px) * -1.731); pointer-events: none;
+  background: radial-gradient(ellipse 72% 100% at 50% 0, rgb(var(--beam) / 0.46), rgb(var(--beam) / 0.2) 55%, rgb(var(--beam) / 0.05) 100%);
+  clip-path: polygon(37.5% 0, 62.5% 0, 100% 100%, 0 100%);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+}
+.auth-lit .auth-card { position: relative; z-index: 1; margin-top: 18px; }
+.auth-lit .auth-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 55% at 50% 0, rgb(var(--beam) / 0.2), transparent 100%); }
+.auth-lit .auth-head { padding-top: 1.25rem; }
+.auth-page .auth-lit button.auth-btn { background: var(--auth-btn-bg); color: var(--auth-btn-ink); }
+
+/* study doodles on the wall, seen only where the lamp's light reaches. The art is very faint, so it is stacked. */
+.lamp-wall {
+  position: absolute; inset: 0; pointer-events: none;
+  background-image: url("/splash-doodles.svg"), url("/splash-doodles.svg"), url("/splash-doodles.svg"), url("/splash-doodles.svg");
+  filter: var(--doodle-tone);
+  -webkit-mask-image: radial-gradient(620px 700px at 50% 230px, transparent 27%, #000 43%, transparent 100%);
+  mask-image: radial-gradient(620px 700px at 50% 230px, transparent 27%, #000 43%, transparent 100%);
+}
+/* where the beam lands */
+.auth-page::after { content: ""; position: absolute; left: 50%; bottom: -130px; width: min(940px, 160%); height: 270px; transform: translateX(-50%); pointer-events: none; background: radial-gradient(closest-side, rgb(var(--beam) / 0.3), transparent); }
+
+.lamp-tools { position: fixed; top: 16px; right: 16px; z-index: 5; display: flex; gap: 8px; }
+.lamp-hud { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--a-line); background: var(--a-card-bg); color: var(--a-ink); font: inherit; font-size: 0.8rem; cursor: pointer; }
+.lamp-hud .to-dark, :root[data-theme="light"] .lamp-hud .to-light { display: none; }
+:root[data-theme="light"] .lamp-hud .to-dark { display: inline; }
+.lamp-hud:focus-visible { outline: 2px solid var(--a-ember); outline-offset: 2px; }
+
+/* the knob invites a pull: a slow ripple while lit; a quicker ripple, a tug and words while the lamp is off */
+.lamp-ring { stroke: var(--a-ember); stroke-width: 2; opacity: 0; pointer-events: none; transform-box: fill-box; transform-origin: center; animation: lamp-ripple 3s ease-out infinite; }
+.auth-page[data-lit="false"] .lamp-ring { animation-duration: 1.4s; }
+.auth-page[data-lit="false"] .lamp-tug { animation: lamp-tug 1.4s ease-in-out infinite; }
+.lamp-words { fill: var(--a-ink); font-size: 15px; font-weight: 700; pointer-events: none; }
+@keyframes lamp-ripple { 0% { opacity: 0.9; transform: scale(0.8); } 60%, 100% { opacity: 0; transform: scale(2.1); } }
+@keyframes lamp-tug { 0%, 45%, 100% { transform: translateY(0); } 15% { transform: translateY(6px); } 30% { transform: translateY(1px); } 38% { transform: translateY(4px); } }
+
+/* switching the light: a short filament flicker on, a quick fade off */
+.lamp-glow, .lamp-beam, .lamp-wall, .auth-page::after, .auth-lit .auth-card::before { transition: opacity 0.35s ease; }
+.auth-page[data-lit="true"] :is(.lamp-glow, .lamp-beam) { animation: lamp-on 0.6s linear; }
+@keyframes lamp-on { 0% { opacity: 0; } 22% { opacity: 0.85; } 34% { opacity: 0.2; } 52% { opacity: 0.95; } 64% { opacity: 0.6; } 100% { opacity: 1; } }
+.auth-page[data-lit="false"] :is(.lamp-glow, .lamp-beam, .auth-card::before), .auth-page[data-lit="false"]::after { opacity: 0; }
+.auth-page[data-lit="false"] .lamp-wall { opacity: 0.2; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-page[data-lit="true"] :is(.lamp-glow, .lamp-beam), .lamp-ring, .auth-page[data-lit="false"] .lamp-tug { animation: none; }
+  .lamp-glow, .lamp-beam, .lamp-wall, .auth-page::after, .auth-lit .auth-card::before { transition: none; }
+}
+@media (max-width: 480px) { .auth-lit { --lamp-w: 200px; } }
+
+/* short phones: a smaller lamp and a tighter card, so "Send code" is on the first screen */
+@media (max-width: 899px) and (max-height: 760px) {
+  .auth-page.center-page { padding: 60px 0.75rem 0.75rem; align-items: flex-start; }
+  .auth-lit { --lamp-w: 150px; }
+  .auth-lit .auth-card { margin-top: 8px; }
+  .auth-lit .auth-head { padding-top: 0.75rem; }
+  .auth-head .auth-brand { margin-bottom: 0.2rem; }
+  .auth-title { font-size: 1.6rem; }
+  .auth-body { padding-top: 0.5rem; padding-bottom: 1rem; }
+  .auth-body p { margin-bottom: 0.7rem; }
+  .auth-body .field { margin-bottom: 0.6rem; }
+}
+
+/* ---------- laptop and PC: desk lamp on the left, form on the right ---------- */
+.auth-page[data-kind="desk"] .auth-lit { display: grid; grid-template-columns: minmax(0, 320px) 400px; align-items: center; gap: 72px; max-width: 792px; }
+.auth-page[data-kind="desk"]::after { display: none; }
+.auth-page[data-kind="desk"] { background: radial-gradient(ellipse 55% 60% at 30% 46%, rgb(var(--beam) / 0.16), transparent 70%), var(--a-bg); }
+.auth-page[data-kind="desk"][data-lit="false"] { background: var(--a-bg); }
+.auth-page[data-kind="desk"] .lamp-wall { -webkit-mask-image: radial-gradient(520px 560px at 30% 45%, transparent 30%, #000 48%, transparent 100%); mask-image: radial-gradient(520px 560px at 30% 45%, transparent 30%, #000 48%, transparent 100%); }
+.desk-svg { display: block; width: 100%; max-height: min(440px, 80vh); height: auto; overflow: visible; }
+.desk-hint { margin: 0.5rem 0 0; text-align: center; font-size: 0.8rem; color: var(--a-ink); opacity: 0.75; text-shadow: 0 0 6px var(--a-bg), 0 0 10px var(--a-bg); }
+.desk [role="button"] { cursor: pointer; outline: none; }
+.desk [role="button"].lamp-grab { cursor: grab; }
+.desk [role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 8px; }
+/* the form is only there while the lamp is on, and slides in from the side */
+.auth-page[data-kind="desk"] .auth-card { margin-top: 0; transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.5s; }
+.auth-page[data-kind="desk"][data-lit="false"] .auth-card { opacity: 0; visibility: hidden; transform: translateX(24px); }
+/* one colour runs the light and the button; clicking the shade cycles it */
+:root .auth-page[data-kind="desk"] { --accent: #f0a832; --beam: 240 168 50; --auth-btn-bg: var(--accent); --auth-btn-ink: #1c1c1c; }
+:root .auth-page[data-kind="desk"][data-colour="1"] { --accent: #f43f7d; --beam: 244 63 125; }
+:root .auth-page[data-kind="desk"][data-colour="2"] { --accent: #dcebfb; --beam: 220 235 251; }
+@media (prefers-reduced-motion: reduce) { .auth-page[data-kind="desk"] .auth-card { transition: none; } }

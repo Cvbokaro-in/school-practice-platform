@@ -29,20 +29,17 @@ const CardDoodle = dynamic(() => import("@/components/CardDoodle"), { ssr: false
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
 
-type Tone = "emerald" | "blue" | "sand" | "copper" | "highlight";
-
-// Mock tests and doubts are the main jobs here, so theirs are the filled tiles.
-const offerings: { href: string; label: string; note: string; icon: IconName; tone: Tone; doodle: DoodleName }[] = [
-  { href: "/student/pyqs", label: "Previous-year papers", note: "CBSE papers and teacher practice papers", icon: "questions", tone: "blue", doodle: "book" },
-  { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", tone: "highlight", doodle: "clip" },
-  { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", tone: "blue", doodle: "bulb" },
-  { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", tone: "blue", doodle: "chart" },
+const offerings: { href: string; label: string; note: string; icon: IconName; doodle: DoodleName }[] = [
+  { href: "/student/pyqs", label: "Previous-year papers", note: "CBSE papers and teacher practice papers", icon: "questions", doodle: "book" },
+  { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", doodle: "clip" },
+  { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", doodle: "bulb" },
+  { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", doodle: "chart" },
 ];
 
 const learn: typeof offerings = [
-  { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", tone: "highlight", doodle: "pencil" },
-  { href: "/student/announcements", label: "Announcements", note: "School updates and notices", icon: "megaphone", tone: "blue", doodle: "wave" },
-  { href: "/student/books", label: "Digital books", note: "Read your textbooks online", icon: "book", tone: "sand", doodle: "book" },
+  { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", doodle: "pencil" },
+  { href: "/student/announcements", label: "Announcements", note: "School updates and notices", icon: "megaphone", doodle: "wave" },
+  { href: "/student/books", label: "Digital books", note: "Read your textbooks online", icon: "book", doodle: "book" },
 ];
 
 /* One row of linked boxes. Each box is a ReactBits Glare Hover card. */
@@ -64,7 +61,7 @@ function OfferGrid({ items, two, three }: { items: typeof offerings; two?: boole
           >
             <Link
               href={o.href}
-              className={`offer tinted a-${o.tone} has-doodle`}
+              className={`offer tinted a-blue has-doodle`}
               style={{ width: "100%", height: "100%" }}
             >
               <CardDoodle name={o.doodle} />
@@ -185,7 +182,7 @@ export default function StudyPage() {
   const weak = topics.filter((t) => t.percentage < REVISION_THRESHOLD);
 
   return (
-    <div className="stack sd" ref={rootRef}>
+    <div className="stack sd sd-home" ref={rootRef}>
       <header className="sd-head">
         <div>
           <SplitText
@@ -317,7 +314,7 @@ export default function StudyPage() {
               ease="power3.out"
               threshold={0.12}
             >
-              <section className="card tinted a-copper has-doodle" aria-labelledby="sd-revise">
+              <section className="card tinted a-blue has-doodle" aria-labelledby="sd-revise">
                 <CardDoodle name="target" />
                 <div className="sd-card-head">
                   <p className="label" id="sd-revise">
@@ -348,7 +345,7 @@ export default function StudyPage() {
           ease="power3.out"
           threshold={0.12}
         >
-          <section className="card tinted a-emerald has-doodle" aria-labelledby="sd-recent">
+          <section className="card tinted a-blue has-doodle" aria-labelledby="sd-recent">
             <CardDoodle name="wave" />
             <div className="sd-card-head">
               <p className="label" id="sd-recent">

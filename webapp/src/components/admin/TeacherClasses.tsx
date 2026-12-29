@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getAccessToken } from "@/lib/apiAuth";
 
 /* Admin Users screen: tick the classes a teacher teaches. Saves as you tick. */
@@ -9,7 +9,9 @@ export default function TeacherClasses({ teacherId, name }: { teacherId: string;
   const [assigned, setAssigned] = useState<string[]>([]);
   const [available, setAvailable] = useState<string[]>([]);
   const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
+  const saved = useRef<string[]>([]); // the last list the server confirmed
+  const queue = useRef(Promise.resolve());
+  const latest = useRef(0);
 
   async function call(init?: RequestInit, query = "") {
     const token = await getAccessToken();
@@ -32,8 +34,10 @@ export default function TeacherClasses({ teacherId, name }: { teacherId: string;
     if (!next) return;
     setMsg("Loading…");
     try {
+      await queue.current;
       const j = await call(undefined, `?teacherId=${encodeURIComponent(teacherId)}`);
-      setAssigned(j.assigned ?? []);
+      saved.current = j.assigned ?? [];
+      setAssigned(saved.current);
       setAvailable(j.available ?? []);
       setMsg("");
     } catch (e) {
@@ -41,18 +45,24 @@ export default function TeacherClasses({ teacherId, name }: { teacherId: string;
     }
   }
 
-  async function tick(label: string) {
+  // The tick shows at once. Saves run one at a time and each sends the whole list, so only the newest is needed.
+  function tick(label: string) {
     const next = assigned.includes(label) ? assigned.filter((x) => x !== label) : [...assigned, label];
-    setBusy(true);
-    try {
-      await call({ method: "PUT", body: JSON.stringify({ teacherId, classes: next }) });
-      setAssigned(next);
-      setMsg("Saved.");
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Could not save.");
-    } finally {
-      setBusy(false);
-    }
+    const request = ++latest.current;
+    setAssigned(next);
+    setMsg("Saving…");
+    queue.current = queue.current.then(async () => {
+      if (request !== latest.current) return;
+      try {
+        await call({ method: "PUT", body: JSON.stringify({ teacherId, classes: next }) });
+        saved.current = next;
+        if (request === latest.current) setMsg("Saved.");
+      } catch (e) {
+        if (request !== latest.current) return;
+        setAssigned(saved.current);
+        setMsg(`Classes not saved. ${e instanceof Error ? e.message : ""}`.trim());
+      }
+    });
   }
 
   return (
@@ -69,8 +79,7 @@ export default function TeacherClasses({ teacherId, name }: { teacherId: string;
                 type="button"
                 className="tch-chip"
                 aria-pressed={assigned.includes(label)}
-                disabled={busy}
-                onClick={() => void tick(label)}
+                onClick={() => tick(label)}
                 style={{ minHeight: "30px", padding: "0 0.6rem", fontSize: "0.78rem" }}
               >
                 {label}

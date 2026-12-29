@@ -17,7 +17,7 @@ import { ok, fail, toResponse, type BackendRequest, type BackendResponse } from 
  * Teachers and admins report too, but only for the admin's activity view: they have no streak.
  */
 export const STREAK_GOAL_SECONDS = 15 * 60;
-const MAX_PER_REPORT = 90;
+const MAX_PER_REPORT = 180; // a report can carry a refused one (lib/studyReport.ts); elapsed time still caps it
 const FIRST_REPORT_MAX = 60;
 const DAY_CAP = 6 * 60 * 60;
 const SLACK_SECONDS = 5;

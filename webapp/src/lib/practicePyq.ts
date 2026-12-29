@@ -13,11 +13,17 @@ export type PracticeResult = {
 const AI_WAIT = 150_000;
 
 export async function fetchPracticePapers(): Promise<PracticePaper[]> {
-  return (await apiCall<{ papers: PracticePaper[] }>("/api/practice-pyqs", undefined, { forceNetwork: true }))?.papers ?? [];
+  const res = await apiCall<{ papers: PracticePaper[] }>("/api/practice-pyqs", undefined, { forceNetwork: true });
+  // null is a server error or timeout with nothing cached, not an empty list.
+  if (!res) throw new Error("Could not load the papers. Check your connection and try again.");
+  return res.papers ?? [];
 }
 
-export const fetchPracticeDetail = (id: string) =>
-  apiCall<PracticeDetail>(`/api/practice-pyqs/${id}`, undefined, { forceNetwork: true });
+export async function fetchPracticeDetail(id: string): Promise<PracticeDetail> {
+  const paper = await apiCall<PracticeDetail>(`/api/practice-pyqs/${id}`, undefined, { forceNetwork: true });
+  if (!paper) throw new Error("Could not open this paper. Check your connection and try again.");
+  return paper;
+}
 
 export const submitPractice = (id: string, answers: Record<string, string>) =>
   apiCall<PracticeResult>(`/api/practice-pyqs/${id}/submit`, undefined, { method: "POST", body: { answers }, timeoutMs: AI_WAIT });

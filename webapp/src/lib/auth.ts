@@ -1,5 +1,4 @@
 import type { SuspensionInfo } from "@/config/suspension";
-import { isTestEmail } from "@/config/testLogin";
 import type { AppRole, AppSession } from "./types";
 import { adoptSession, endAuthSession, getAuthSession, keepSession } from "./authSession";
 import { signInClient, supabase, supabaseConfigured } from "./supabase";
@@ -162,10 +161,9 @@ export async function requestOtp(
 ): Promise<SignInResult> {
   const email = rawEmail.trim();
   const regNo = rawRegNo.trim();
-  if (isTestEmail(email)) {
-    const testEmail = email.toLowerCase();
-    const saved = saveSession({ userId: testEmail, role: "student", displayName: nameFromEmail(testEmail), email: testEmail, section: "A" });
-    return saved.ok ? { ok: true, direct: true } : saved;
+  // These accounts are ranking data only (scripts/test-students.mjs): nobody signs in as one.
+  if (/@boardprep\.local$/i.test(email)) {
+    return { ok: false, field: "email", error: "This email cannot be used to sign in." };
   }
   const typed = rawEmail.trim();
   if (
@@ -603,7 +601,11 @@ export async function refreshSession(): Promise<AppSession | null> {
     return null;
   }
   const cached = getSession();
-  if (cached && isTestEmail(cached.userId)) return cached;
+  // A browser still holding the old no-code login is signed out.
+  if (cached && /@boardprep\.local$/i.test(cached.userId)) {
+    clearLocal();
+    return null;
+  }
   // A slow or unreachable server must not sign anyone out.
   const auth = await withTimeout(getAuthSession({ ask: true }).then((value) => ({ value })), 8000);
   if (!auth || auth.value === undefined) {

@@ -72,7 +72,7 @@ export default function LoginForm() {
   return (
     <>
       <LoginPreloader onSessionChecked={handlePreloadSession} />
-      <AuthShell title="Sign in" onSubmit={submit}>
+      <AuthShell title="Sign in" onSubmit={submit} mustShow={Boolean(suspended)}>
       {suspended && <SuspendedNotice info={suspended} email={email} regNo={regNo} onForgiven={() => setSuspended(null)} />}
       <p>We email you a 6-digit code. No password to remember.</p>
 

@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { ALL_SUBJECT_NAMES } from "@/lib/subjects";
 import TeacherClasses from "@/components/admin/TeacherClasses";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getAccessToken } from "@/lib/apiAuth";
 import { getCached, invalidateClientCache, swrFetch } from "@/lib/clientCache";
 import { useAdminClass } from "@/components/admin/AdminShell";
@@ -13,6 +13,7 @@ import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import RowMenu from "@/components/admin/RowMenu";
 import ActivityDialog from "@/components/admin/ActivityDialog";
 import StatValue from "@/components/StatValue";
+import SkeletonList from "@/components/SkeletonList";
 
 /* Opened rarely, so its code is fetched the first time it is needed. */
 const SuspendDialog = dynamic(() => import("@/components/SuspendDialog"), { ssr: false });
@@ -121,8 +122,17 @@ export default function AdminUsersPage() {
   // Bulk Import state
   const [bulkText, setBulkText] = useState("");
 
+  // Typing filters the rows on screen at once; the server is only asked after a pause.
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const latestRequest = useRef(0);
+
   const fetchUsers = useCallback(async (forceNetwork = false) => {
-    const cacheKey = `admin:users:${search.trim()}:${roleFilter}:${statusFilter}:${classFilter}`;
+    const request = ++latestRequest.current;
+    const cacheKey = `admin:users:${query}:${roleFilter}:${statusFilter}:${classFilter}`;
     const cached = getCached<{ users?: AdminUser[]; summary?: UserSummary }>(cacheKey);
     if (cached && !forceNetwork) {
       if (cached.users) setUsers(cached.users);
@@ -134,6 +144,7 @@ export default function AdminUsersPage() {
     setError("");
 
     const applyResult = (json: { users?: AdminUser[]; summary?: UserSummary }) => {
+      if (request !== latestRequest.current) return;
       setUsers(json.users ?? []);
       if (json.summary) setSummary(json.summary);
       setLoading(false);
@@ -146,7 +157,7 @@ export default function AdminUsersPage() {
         async () => {
           const token = await getAccessToken();
           const params = new URLSearchParams();
-          if (search.trim()) params.set("search", search.trim());
+          if (query) params.set("search", query);
           if (roleFilter !== "all") params.set("role", roleFilter);
           if (statusFilter !== "all") params.set("status", statusFilter);
           if (classFilter !== "all") params.set("class_level", classFilter);
@@ -174,13 +185,13 @@ export default function AdminUsersPage() {
       );
       applyResult(data);
     } catch (e) {
-      if (!cached) {
+      if (!cached && request === latestRequest.current) {
         setError(e instanceof Error ? e.message : "Could not load users.");
       }
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
-  }, [search, roleFilter, statusFilter, classFilter]);
+  }, [query, roleFilter, statusFilter, classFilter]);
 
   useEffect(() => {
     void fetchUsers();
@@ -766,10 +777,10 @@ export default function AdminUsersPage() {
               </tr>
             </thead>
             <tbody>
-              {loading && displayedUsers.length === 0 ? (
+              {(loading || search.trim() !== query) && displayedUsers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: "center", padding: "2rem" }}>
-                    Loading user profiles...
+                  <td colSpan={6}>
+                    <SkeletonList rows={4} height={48} label="Loading user profiles" />
                   </td>
                 </tr>
               ) : displayedUsers.length === 0 ? (

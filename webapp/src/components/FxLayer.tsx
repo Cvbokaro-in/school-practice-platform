@@ -176,7 +176,12 @@ export default function FxLayer() {
         if (tilted) gsap.to(tilted, { rotationX: 0, rotationY: 0, duration: 0.4, ease: "power2.out" });
         tilted = null;
       };
-      const onMove = (e: PointerEvent) => {
+      // Read layout and tween once per frame, using the newest pointer position.
+      let pending = 0;
+      let latest: PointerEvent;
+      const tilt = () => {
+        pending = 0;
+        const e = latest;
         const frame = (e.target as Element | null)?.closest(".offer-frame");
         const box = frame?.querySelector<HTMLElement>(".rb-box") ?? null;
         if (box !== tilted) reset();
@@ -194,12 +199,17 @@ export default function FxLayer() {
           overwrite: "auto",
         });
       };
+      const onMove = (e: PointerEvent) => {
+        latest = e;
+        pending ||= requestAnimationFrame(tilt);
+      };
       if (canHover && !lite) document.addEventListener("pointermove", onMove);
 
       cleanupFn = () => {
         stops.forEach((s) => s());
         st.kill();
         document.removeEventListener("pointermove", onMove);
+        cancelAnimationFrame(pending);
       };
     });
 

@@ -5,6 +5,7 @@ import Icon from "@/components/Icon";
 import { formatDateTime } from "@/lib/format";
 import CardDoodle from "@/components/CardDoodle";
 import DateTimePicker from "@/components/ui/DateTimePicker";
+import SkeletonList from "@/components/SkeletonList";
 import { scopeText, useClassChoice } from "@/components/teacher/teacher";
 import { useSession } from "@/components/session";
 import {
@@ -29,6 +30,9 @@ export default function AnnouncementsPage() {
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [listError, setListError] = useState("");
+  const [removing, setRemoving] = useState<string[]>([]); // hidden while the delete is on its way
+  const [saving, setSaving] = useState<string[]>([]); // one change per announcement at a time
 
   // Form states
   const [title, setTitle] = useState("");
@@ -186,7 +190,8 @@ export default function AnnouncementsPage() {
   const handleTogglePin = async (id: string, current: boolean) => {
     const nextPinned = !Boolean(current);
     const before = announcements;
-    setErrorMessage("");
+    setListError("");
+    setSaving((ids) => [...ids, id]);
     setAnnouncements((prev) =>
       [...prev]
         .map((a) => (a.id === id ? { ...a, isPinned: nextPinned, updatedAt: new Date().toISOString() } : a))
@@ -195,42 +200,55 @@ export default function AnnouncementsPage() {
           return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         })
     );
-    const res = await updateAnnouncementAction(id, { isPinned: nextPinned });
+    const res = await updateAnnouncementAction(id, { isPinned: nextPinned }).finally(() =>
+      setSaving((ids) => ids.filter((x) => x !== id))
+    );
     if (!res.ok) {
       setAnnouncements(before);
-      setErrorMessage(res.error || "The change was not saved.");
+      setListError(res.error || "The change was not saved.");
     } else if (res.announcements) setAnnouncements(res.announcements);
   };
 
   const handleToggleActive = async (id: string, current: boolean) => {
     const nextActive = !Boolean(current);
     const before = announcements;
-    setErrorMessage("");
+    setListError("");
+    setSaving((ids) => [...ids, id]);
     setAnnouncements((prev) =>
       prev.map((a) => (a.id === id ? { ...a, isActive: nextActive, updatedAt: new Date().toISOString() } : a))
     );
-    const res = await updateAnnouncementAction(id, { isActive: nextActive });
+    const res = await updateAnnouncementAction(id, { isActive: nextActive }).finally(() =>
+      setSaving((ids) => ids.filter((x) => x !== id))
+    );
     if (!res.ok) {
       setAnnouncements(before);
-      setErrorMessage(res.error || "The change was not saved.");
+      setListError(res.error || "The change was not saved.");
     } else if (res.announcements) setAnnouncements(res.announcements);
   };
 
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to permanently delete this announcement?")) return;
-    setErrorMessage("");
-    const res = await deleteAnnouncementAction(id);
-    if (!res.ok) {
-      setErrorMessage(res.error || "The announcement was not deleted.");
-      return;
+    setListError("");
+    setRemoving((ids) => [...ids, id]);
+    try {
+      const res = await deleteAnnouncementAction(id);
+      if (!res.ok) {
+        const name = announcements.find((a) => a.id === id)?.title;
+        setListError(`"${name}" was not deleted. ${res.error ?? "Please try again."}`);
+        return;
+      }
+      if (res.announcements) setAnnouncements(res.announcements);
+      setStatusMessage("Announcement removed.");
+      setTimeout(() => setStatusMessage(""), 4000);
+    } finally {
+      setRemoving((ids) => ids.filter((x) => x !== id));
     }
-    if (res.announcements) setAnnouncements(res.announcements);
-    setStatusMessage("Announcement removed.");
-    setTimeout(() => setStatusMessage(""), 4000);
   };
 
   // Filter existing announcements by active class selector
-  const filteredList = announcements.filter((a) => matchesClassFilter(a.targetClasses, sel));
+  const filteredList = announcements.filter(
+    (a) => !removing.includes(a.id) && matchesClassFilter(a.targetClasses, sel)
+  );
 
   return (
     <div className="tch-sub-stack">
@@ -456,10 +474,12 @@ export default function AnnouncementsPage() {
           </div>
         </div>
 
-        {loading ? (
-          <p className="muted" style={{ padding: "1.5rem 0", textAlign: "center" }}>
-            Loading announcements...
-          </p>
+        {listError && (
+          <p className="notice" role="alert">{listError}</p>
+        )}
+
+        {loading && filteredList.length === 0 ? (
+          <SkeletonList rows={3} height={130} label="Loading announcements" />
         ) : filteredList.length === 0 ? (
           <div style={{ padding: "2rem 1rem", textAlign: "center", color: "var(--ink-muted)" }}>
             <p style={{ margin: 0, fontSize: "1rem" }}>No announcements found for this class filter.</p>
@@ -578,7 +598,7 @@ export default function AnnouncementsPage() {
                         type="button"
                         className="btn btn-ghost"
                         style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem", minHeight: "36px" }}
-                        disabled={isExpired && !pinned}
+                        disabled={saving.includes(item.id) || (isExpired && !pinned)}
                         onClick={() => handleTogglePin(item.id, pinned)}
                       >
                         {pinned ? "Unpin" : "Pin"}
@@ -587,7 +607,7 @@ export default function AnnouncementsPage() {
                         type="button"
                         className="btn btn-ghost"
                         style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem", minHeight: "36px" }}
-                        disabled={isExpired && !item.isActive}
+                        disabled={saving.includes(item.id) || (isExpired && !item.isActive)}
                         onClick={() => handleToggleActive(item.id, item.isActive)}
                       >
                         {item.isActive ? "Hide" : "Show"}
@@ -596,6 +616,7 @@ export default function AnnouncementsPage() {
                         type="button"
                         className="btn btn-ghost"
                         style={{ fontSize: "0.78rem", padding: "0.3rem 0.65rem", minHeight: "36px", color: "var(--crimson, #e05252)" }}
+                        disabled={saving.includes(item.id)}
                         onClick={() => handleDelete(item.id)}
                       >
                         Delete

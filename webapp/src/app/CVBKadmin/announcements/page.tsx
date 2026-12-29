@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CardDoodle from "@/components/CardDoodle";
 import DateTimePicker from "@/components/ui/DateTimePicker";
+import SkeletonList from "@/components/SkeletonList";
 import Icon from "@/components/Icon";
 import { formatDate } from "@/lib/format";
 import { useAdminClass } from "@/components/admin/AdminShell";
@@ -201,7 +202,7 @@ export default function AdminAnnouncementsPage() {
         </div>
 
         {loading ? (
-          <p className="muted" role="status">Loading announcements...</p>
+          <SkeletonList height={110} label="Loading announcements" />
         ) : filteredAnnouncements.length === 0 ? (
           <p className="muted">No announcements found for this class filter.</p>
         ) : (

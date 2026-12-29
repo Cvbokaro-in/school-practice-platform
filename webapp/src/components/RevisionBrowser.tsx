@@ -28,6 +28,7 @@ export default function RevisionBrowser({
   const [revisionSheets, setRevisionSheets] = useState<RevisionSheetItem[]>(() =>
     getInitialRevisionSheets()
   );
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -42,7 +43,10 @@ export default function RevisionBrowser({
           setRevisionSheets(loaded);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -126,6 +130,7 @@ export default function RevisionBrowser({
         revisionSheets={classRevisionSheets}
         classLevel={classLevel}
         kind={tab}
+        loading={loading}
         selectedChapter={validChapter}
         onSelectChapter={(slug) => setChapter(slug)}
       />

@@ -106,3 +106,15 @@ test("serverCache: invalidates by tag and prefix on mutations", async () => {
   assert.equal(afterInvalidate, 2);
   assert.equal( hashCacheToken("sample-jwt").length, 24 );
 });
+
+test("serverCache: a read that was under way when a write invalidated it is not kept", async () => {
+  serverCache.clearAll();
+  let release!: (v: string) => void;
+  const slow = serverCache.getOrFetch("race:key", () => new Promise<string>((r) => (release = r)), { tags: ["race"] });
+  await new Promise((r) => setImmediate(r));
+  serverCache.invalidateByTags("race");
+  assert.equal(await serverCache.getOrFetch("race:key", async () => "new", { tags: ["race"] }), "new");
+  release("old");
+  assert.equal(await slow, "old");
+  assert.equal(await serverCache.getOrFetch("race:key", async () => "unused", { tags: ["race"] }), "new");
+});
