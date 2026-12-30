@@ -169,5 +169,6 @@ cd "$ROOT/webapp" || exit 1
 if [ "$MODE" = "dev" ]; then
   exec npm run dev -- -H "$HOST" -p "$PORT"
 else
-  exec npm run start -- -H "$HOST" -p "$PORT"
+  export BOARDPREP_HOST="$HOST"
+  exec node cluster.mjs
 fi

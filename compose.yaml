@@ -41,6 +41,8 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
     restart: unless-stopped
+    # cluster.mjs runs 3 workers and adds a 4th core when they are saturated.
+    cpus: 4
     healthcheck:
       test:
         [
