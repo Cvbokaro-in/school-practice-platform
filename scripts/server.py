@@ -65,7 +65,7 @@ def tail():
         except OSError: pass
         time.sleep(5)
 def poll():
-    """Every 2 s: which containers are up, Redis cache hits and misses, database load and students online."""
+    """Every 2 s: which containers are up, Redis cache hits and misses, database load and who is signed in."""
     prev = None
     while True:
         t0 = time.time(); found = [l.split('\t') for l in sh('docker', 'ps', '-a', '--format', '{{.Names}}\t{{.State}}\t{{.Status}}').splitlines() if l.count('\t') == 2]
@@ -83,9 +83,14 @@ def poll():
         info['home'] = sh('docker', 'exec', REDIS, 'redis-cli', 'zcount', 'bp:presence', str(int(time.time()*1000)-120000), '+inf') or '?'
         db = next((c[0] for c in found if c[0].startswith('supabase_db')), '')
         q = ("select (select count(*) from pg_stat_activity where state='active'), (select count(*) from pg_stat_activity), pg_size_pretty(pg_database_size(current_database())), "
-             "(select count(distinct student_id) from student_sessions where last_seen_at > now() - interval '2 minutes')")
+             # everyone whose browser reported activity in the last 2 minutes, by role: 'student:10,teacher:1'
+             "(select string_agg(r||':'||n, ',') from (select coalesce(p.role, 'student') r, count(distinct a.student_id) n from activity_log a "
+             "left join profiles p on p.id = a.student_id where a.updated_at > now() - interval '2 minutes' group by 1) x)")
         out = sh('docker', 'exec', db, 'psql', '-U', 'postgres', '-tAc', q).split('|') if db else []
-        info['db'] = dict(zip(('active', 'conns', 'size', 'online'), out)) if len(out) == 4 else {}
+        info['db'] = dict(zip(('active', 'conns', 'size', 'roles'), out)) if len(out) == 4 else {}
+        if info['db']:
+            roles = {k: int(v) for k, v in (x.split(':') for x in info['db']['roles'].split(',') if x.count(':') == 1 and x.split(':')[1].isdigit())}
+            info['db'].update(roles=roles, online=sum(roles.values()))
         time.sleep(max(.2, 2-(time.time()-t0)))
 NAMES = ['STUDENTS', 'NETWORK', 'FIREWALL', 'SERVER', 'CACHE', 'DATABASE']
 def panel(sel, helpon):
@@ -97,14 +102,14 @@ def panel(sel, helpon):
     num = lambda v, u='': '-' if v is None else f'{v:.0f}{u}'
     hits, miss = info['cache']; w = waf[-1] if waf else None
     rows = {
-        'STUDENTS': [f'signed in now    {d.get("online", "?")}', f'on home page     {info["home"]}', f'requests / s     {sm.get("rps", 0):.1f}', f'last minute      {sm.get("n", 0)} requests', '', 'A screen flashes when its', 'page arrives.'],
+        'STUDENTS': [f'signed in now    {d.get("online", "?")}']+[f'  {r+"s":<15}{n}' for r, n in sorted(d.get('roles', {}).items())]+[f'on home page     {info["home"]}', f'requests / s     {sm.get("rps", 0):.1f}', f'last minute      {sm.get("n", 0)} requests', '', 'A screen flashes when its', 'page arrives.'],
         'NETWORK': [f'in               {rate(sm.get("i", 0))}', f'out              {rate(sm.get("o", 0))}', f'open connections {sm.get("con", "?")}', f'tunnel           {state("NETWORK")}'],
         'FIREWALL': [f'blocked / minute {sm.get("blk", 0)}', f'blocked so far   {len(waf)}', f'last rule        {w[1] if w else "-"}', f'last path        {(w[3] if w else "-")[:16]}', f'from             {w[2] if w else "-"}'],
         'SERVER': [f'website          {state("SERVER")}', f'requests / s     {sm.get("rps", 0):.1f}', f'average reply    {num(sm.get("avg"), " ms")}', f'p95 reply        {num(sm.get("p95"), " ms")}',
                    f'errors / minute  {sm.get("err", 0)}', f'cores  {spark([v*100 for v in show], 100)}'],
         'CACHE': [f'redis            {state("CACHE")}', f'hits / s         {hits:.1f}', f'misses / s       {miss:.1f}', f'hit rate         {num(100*hits/(hits+miss) if hits+miss else None, "%")}',
                   f'memory           {r.get("used_memory_human", "?")}', f'ops / s          {r.get("instantaneous_ops_per_sec", "?")}'],
-        'DATABASE': [f'database         {state("DATABASE")}', f'busy queries     {d.get("active", "?")}', f'connections      {d.get("conns", "?")}', f'size             {d.get("size", "?")}', f'students online  {d.get("online", "?")}'],
+        'DATABASE': [f'database         {state("DATABASE")}', f'busy queries     {d.get("active", "?")}', f'connections      {d.get("conns", "?")}', f'size             {d.get("size", "?")}', f'signed in now    {d.get("online", "?")}'],
     }[n]
     return [(f'{n}  {sel+1}/6', CY)]+[(l, '255;110;110' if 'DOWN' in l else GY) for l in rows]+[('', ''), ('Tab next   Esc close', GY)]
 W, H = shutil.get_terminal_size(); P = (H-4)*2; V = 2 if W*H < 9000 else 1; GW, GH = 2*W, P*V; S = min(W/14.8, P/7.6); SX, SY = 2*S, V*S; st, ct = sin(.5), cos(.5); cy = P*.77*V; big = W >= 100 and H >= 28; gap = .39/S

@@ -237,11 +237,15 @@ def connections():
 
 
 def online():
-    """Logged-in students seen in the last 2 minutes, same rule as the admin live monitor."""
+    """Everyone whose browser reported activity in the last 2 minutes, every role: '4 = 3 student 1 admin'."""
     db = next((n for n in sh("docker", "ps", "--format", "{{.Names}}").split() if n.startswith("supabase_db")), "")
-    sql = "select count(distinct student_id) from student_sessions where last_seen_at > now() - interval '2 minutes'"
-    out = sh("docker", "exec", db, "psql", "-U", "postgres", "-tAc", sql) if db else ""
-    return out if out.isdigit() else "?"
+    sql = ("select coalesce(p.role, 'student'), count(distinct a.student_id) from activity_log a left join profiles p on p.id = a.student_id"
+           " where a.updated_at > now() - interval '2 minutes' group by 1 order by 2 desc")
+    out = sh("docker", "exec", db, "psql", "-U", "postgres", "-tAF", " ", "-c", sql) if db else ""
+    rows = [line.split() for line in out.splitlines() if len(line.split()) == 2 and line.split()[1].isdigit()]
+    if not db or (out and not rows):
+        return "?"
+    return f"{sum(int(n) for _, n in rows)}" + (" = " + " ".join(f"{n} {role}" for role, n in rows) if rows else "")
 
 
 def on_site():
@@ -602,12 +606,13 @@ def compact():
     lines += [f"{C}{graph('CPU', cpu)}{X} CPU", f"{G}{graph('RAM', ram)}{X} RAM",
               f"{Y}{graph('Temp', temp, 30, 100)}{X} {temp_text(temp)}", ""]
     lines += [f"Reply time   {'no reply' if speed is None else f'{speed} ms'}",
-              f"Visitors     {online()} signed in, {on_site()} on home page",
+              f"Signed in    {online()}",
+              f"Home page    {on_site()} visitors",
               f"Redis cache  {info.get('keyspace_hits', '?')} hits, {info.get('keyspace_misses', '?')} misses",
               f"Redis speed  {redis_speed(info)}",
               f"Network      down {down:.1f}  up {up:.1f} Mbps",
               f"Disk I/O     read {disk_read:.1f}  write {disk_write:.1f} MB/s",
-              f"IP           {local_ip()}", ""]
+              f"IP           {local_ip()}"]
     status = f"{R}✖ Check: {', '.join(bad)}{X}" if bad else f"{G}✔ All Systems Operational{X}"
     lines += [status, f"{datetime.now():%a %d %b  %H:%M:%S}"]
     return [fit(line, PANE) for line in lines]
