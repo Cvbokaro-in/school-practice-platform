@@ -21,10 +21,13 @@ export default function AuthShell({
   title,
   onSubmit,
   mustShow = false,
+  bare = false,
   children,
 }: {
   title: string;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit?: (e: React.FormEvent) => void;
+  /** The children bring their own card (the code page's domino field): no form, heading or card of ours around them. */
+  bare?: boolean;
   /** Something the person has to read, such as a suspension notice: the lamp stays on. */
   mustShow?: boolean;
   children: React.ReactNode;
@@ -71,6 +74,12 @@ export default function AuthShell({
         ) : (
           <PendantLamp lit={lit} onToggle={toggleLamp} />
         )}
+        {bare ? (
+          <div className="auth-card auth-bare" inert={wide && !lit}>
+            <h1 className="sr-only">{title}</h1>
+            {children}
+          </div>
+        ) : (
         <form className="auth-card" onSubmit={onSubmit} noValidate inert={wide && !lit}>
           <div className="auth-head">
             <p className="auth-brand">
@@ -80,6 +89,7 @@ export default function AuthShell({
           </div>
           <div className="auth-body">{children}</div>
         </form>
+        )}
       </div>
     </div>
   );
