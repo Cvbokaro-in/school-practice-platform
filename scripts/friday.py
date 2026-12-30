@@ -181,7 +181,13 @@ def redis_info():
 
 def redis_speed(info):
     """Data in and out of Redis right now (Redis's own average over the last few seconds)."""
-    return (f"in {info.get('instantaneous_input_kbps', '?')}  out {info.get('instantaneous_output_kbps', '?')} KB/s, "
+    def mb(key):  # Redis reports KB/s
+        try:
+            return f"{float(info[key]) / 1024:.2f}"
+        except (KeyError, ValueError):
+            return "?"
+
+    return (f"in {mb('instantaneous_input_kbps')}  out {mb('instantaneous_output_kbps')} MB/s, "
             f"{info.get('instantaneous_ops_per_sec', '?')} ops/s")
 
 
