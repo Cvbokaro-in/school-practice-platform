@@ -231,7 +231,8 @@ body { overscroll-behavior-x: none; -webkit-tap-highlight-color: transparent; }
 }
 
 /* ---------- light theme, Arclight glow ----------
-   A plain paper page with a maroon dot grid over all of it. Cards are frosted white with a peach edge, the main buttons and highlights are orange (not mocha), and the
+   A pale warm page with the same orange light the dark theme has, rising from the corners, plus a faint grid that fades out
+   down the page. Cards are frosted white with a peach edge, the main buttons and highlights are orange (not mocha), and the
    question ribbon is dark with an orange glow. Loaded last, so it wins over the earlier light rules. */
 :root[data-theme="light"] {
   --paper-deep: #fff8f2;
@@ -241,10 +242,20 @@ body { overscroll-behavior-x: none; -webkit-tap-highlight-color: transparent; }
   --sand-tone: #ffd9c2;
   --yellow: #c94a0c;           /* orange, dark enough for white text and for links on white */
 }
-:root[data-theme="light"] body::after {
-  background-image: radial-gradient(rgba(128, 0, 32, 0.55) 1.1px, transparent 1.6px); /* maroon dot paper */
-  background-size: 28px 28px;
+:root[data-theme="light"] body::before {
+  background:
+    radial-gradient(52% 46% at 0% 0%, rgba(255, 125, 66, 0.36), transparent 72%),
+    radial-gradient(52% 46% at 100% 0%, rgba(255, 125, 66, 0.30), transparent 72%),
+    radial-gradient(55% 40% at 100% 100%, rgba(255, 125, 66, 0.20), transparent 72%),
+    radial-gradient(45% 35% at 0% 100%, rgba(255, 125, 66, 0.12), transparent 72%),
+    #fff8f2;
   -webkit-mask-image: none; mask-image: none;
+}
+:root[data-theme="light"] body::after {
+  background-image: linear-gradient(rgba(201, 74, 12, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(201, 74, 12, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 30%, transparent 78%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 30%, transparent 78%);
 }
 :root[data-theme="light"] .card,
 :root[data-theme="light"] .tinted {
@@ -275,8 +286,14 @@ body { overscroll-behavior-x: none; -webkit-tap-highlight-color: transparent; }
    Layered cards: a soft gradient face, a gradient edge that is brighter at the corners, and three stacked shadows (a tight
    contact shadow, a mid shadow and a wide soft one) so cards sit above a page that is tinted a little deeper toward the bottom. */
 :root[data-theme="light"] body::before {
-  background: #fffdfc; /* plain paper: the dots in body::after are the only pattern */
-  -webkit-mask-image: none; mask-image: none;
+  background:
+    radial-gradient(52% 46% at 0% 0%, rgba(255, 125, 66, 0.38), transparent 72%),
+    radial-gradient(52% 46% at 100% 0%, rgba(255, 125, 66, 0.32), transparent 72%),
+    radial-gradient(42% 32% at 12% 58%, rgba(255, 150, 100, 0.12), transparent 72%),
+    radial-gradient(46% 34% at 92% 66%, rgba(255, 150, 100, 0.12), transparent 72%),
+    radial-gradient(60% 40% at 100% 100%, rgba(255, 125, 66, 0.24), transparent 72%),
+    radial-gradient(45% 35% at 0% 100%, rgba(255, 125, 66, 0.16), transparent 72%),
+    linear-gradient(180deg, #fff9f4 0%, #fff1e6 55%, #ffe8d9 100%);
 }
 :root[data-theme="light"] .card,
 :root[data-theme="light"] .tinted {
