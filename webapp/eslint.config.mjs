@@ -14,5 +14,7 @@ export default defineConfig([
     ".data/**",
     // Third-party animation components copied in from React Bits.
     "src/components/reactbits/**",
+    // The sign-in code field, copied in from github.com/iayushch/otp-domino.
+    "src/components/otp-domino/**",
   ]),
 ]);

@@ -162,6 +162,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   turbopack: {
     root: import.meta.dirname,
+    // the sign-in code field's sounds (components/otp-domino): importing one gives its URL
+    rules: { "*.mp3": { type: "asset" } },
   },
   ...(Object.keys(buildEnv).length > 0 ? { env: buildEnv } : {}),
   devIndicators: false,
