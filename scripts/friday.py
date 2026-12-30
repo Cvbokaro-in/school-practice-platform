@@ -94,14 +94,22 @@ def cpu_and_network():
                 fields = data.split()
                 down += int(fields[0])
                 up += int(fields[8])
-        return sum(cpu), cpu[3] + cpu[4], down, up
+        rd = wr = 0
+        for line in read("/proc/diskstats").splitlines():
+            f = line.split()
+            # whole disks only (partitions and dm-/loop would count the same bytes twice)
+            if len(f) > 9 and os.path.exists(f"/sys/block/{f[2]}") and not f[2].startswith(("loop", "ram", "dm-")):
+                rd += int(f[5]) * 512
+                wr += int(f[9]) * 512
+        return sum(cpu), cpu[3] + cpu[4], down, up, rd, wr
 
     first = snap()
     time.sleep(1)
     last = snap()
     total = last[0] - first[0]
     cpu = round(100 * (total - (last[1] - first[1])) / total) if total else None
-    return cpu, (last[2] - first[2]) * 8 / 1e6, (last[3] - first[3]) * 8 / 1e6
+    return (cpu, (last[2] - first[2]) * 8 / 1e6, (last[3] - first[3]) * 8 / 1e6,
+            (last[4] - first[4]) / 2**20, (last[5] - first[5]) / 2**20)
 
 
 def memory():
@@ -227,7 +235,7 @@ def dot(label, ok, text, pad=12):
 
 
 def render():
-    cpu, down, up = cpu_and_network()
+    cpu, down, up, disk_read, disk_write = cpu_and_network()
     ram, swap = memory()
     release = dict(l.split("=", 1) for l in read("/etc/os-release").splitlines() if "=" in l)
     seconds = int(float(read("/proc/uptime").split()[0])) if read("/proc/uptime") else 0
@@ -265,7 +273,8 @@ def render():
                              f"Load     {load}"]),
         ("CPU & MEMORY", [bar("CPU", cpu), bar("RAM", ram, G), bar("Swap", swap)]))
     lines += pair(
-        ("DISK USAGE", disk("/") + (disk("/data") if os.path.ismount("/data") else [])),
+        ("DISK USAGE", disk("/") + (disk("/data") if os.path.ismount("/data") else [])
+         + [f"{G}↓{X} Read      {disk_read:.1f} MB/s", f"{C}↑{X} Write     {disk_write:.1f} MB/s"]),
         ("NETWORK (right now)", [f"{G}↓{X} Download  {down:.1f} Mbps", f"{C}↑{X} Upload    {up:.1f} Mbps",
                                  f"  IP        {local_ip()}"]))
     lines += pair(
@@ -452,7 +461,7 @@ _database = [0.0, False]  # last check time and answer
 
 def compact():
     """The narrow screen pinned at the left of the split view. Fits 46 columns by 35 rows."""
-    cpu, down, up = cpu_and_network()
+    cpu, down, up, disk_read, disk_write = cpu_and_network()
     ram, _ = memory()
     if time.monotonic() - _database[0] > 60 or not _database[0]:  # it leaves the PC, so ask once a minute
         _database[:] = time.monotonic(), database_ok()
@@ -472,6 +481,7 @@ def compact():
               f"Visitors     {online()} signed in, {on_site()} on home page",
               f"Redis cache  {info.get('keyspace_hits', '?')} hits, {info.get('keyspace_misses', '?')} misses",
               f"Network      down {down:.1f}  up {up:.1f} Mbps",
+              f"Disk I/O     read {disk_read:.1f}  write {disk_write:.1f} MB/s",
               f"IP           {local_ip()}", ""]
     status = f"{R}✖ Check: {', '.join(bad)}{X}" if bad else f"{G}✔ All Systems Operational{X}"
     lines += [status, f"{datetime.now():%a %d %b  %H:%M:%S}"]
