@@ -15,6 +15,8 @@ import { forgetHome, rememberHome } from "./savedHome";
 
 const SESSION_KEY = "boardprep.session";
 const PENDING_KEY = "boardprep.pending";
+/** Set at sign-in; the dashboard plays the streak fire once and removes it. */
+export const STREAK_FIRE_KEY = "boardprep.streakFire";
 const CLASS_KEY = "boardprep.class";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
 const RESEND_COOLDOWN_MS = 30 * 1000;
@@ -688,7 +690,8 @@ function clearLocal() {
         (k.startsWith("boardprep.annPopup.") ||
           k.startsWith("boardprep.panel-route.") ||
           k === "boardprep.panel-login-transition" ||
-          k === "showPostLoginLoader")
+          k === "showPostLoginLoader" ||
+          k === STREAK_FIRE_KEY)
       ) {
         sessionStorage.removeItem(k);
       }

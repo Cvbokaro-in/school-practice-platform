@@ -4,7 +4,7 @@ import { homeForRole } from "@/lib/routes";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getChallenge, getSession, requestOtp, verifyOtp, withAuthTimeout } from "@/lib/auth";
+import { getChallenge, getSession, requestOtp, STREAK_FIRE_KEY, verifyOtp, withAuthTimeout } from "@/lib/auth";
 import type { SuspensionInfo } from "@/config/suspension";
 import AuthShell from "@/components/AuthShell";
 import SuspendedNotice from "@/components/SuspendedNotice";
@@ -68,6 +68,7 @@ export default function VerifyOtpPage() {
   function enter() {
     try {
       sessionStorage.setItem("showPostLoginLoader", "true");
+          sessionStorage.setItem(STREAK_FIRE_KEY, "1");
     } catch {}
     router.replace(homeForRole(getSession()?.role));
   }

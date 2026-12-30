@@ -7,6 +7,11 @@ import Icon from "@/components/Icon";
 import { apiCall } from "@/lib/apiAuth";
 import { getCached } from "@/lib/clientCache";
 import type { LeaderboardData } from "@/functions/leaderboard";
+import gsap from "gsap";
+import AnimatedFireStreak from "@/components/AnimatedFireStreak";
+import { hasPostLoginFlag } from "@/components/PanelLoadingScreen";
+import { STUDENT_HOME } from "@/lib/routes";
+import { STREAK_FIRE_KEY } from "@/lib/auth";
 
 /*
  * Two dark "cutouts" in the top bar for students:
@@ -56,6 +61,8 @@ export default function TopStats({ trackOnly = false }: { trackOnly?: boolean })
   const countedAtLoad = useRef(false);
   const [pop, setPop] = useState<{ scope: Scope; dir: "up" | "down" | "top" } | null>(null);
   const stepRef = useRef<HTMLDivElement>(null);
+  const streakRef = useRef<HTMLSpanElement>(null);
+  const [fire, setFire] = useState(false);
 
   useEffect(() => {
     if (trackOnly) return;
@@ -125,6 +132,25 @@ export default function TopStats({ trackOnly = false }: { trackOnly?: boolean })
       void flush();
     };
   }, []);
+
+  // The streak fire plays once per sign-in: on the dashboard, after the post-login loader has gone. A reload or a data
+  // refresh does not play it again because the flag is removed as soon as it starts.
+  const loaded = data !== null;
+  useEffect(() => {
+    if (trackOnly || !loaded) return;
+    const id = window.setInterval(() => {
+      try {
+        if (!sessionStorage.getItem(STREAK_FIRE_KEY)) return window.clearInterval(id);
+        if (window.location.pathname !== STUDENT_HOME || hasPostLoginFlag()) return;
+        sessionStorage.removeItem(STREAK_FIRE_KEY);
+      } catch {
+        return window.clearInterval(id);
+      }
+      window.clearInterval(id);
+      setFire(true);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [trackOnly, loaded]);
 
   // close the people list on a tap outside or Escape
   useEffect(() => {
@@ -229,7 +255,7 @@ export default function TopStats({ trackOnly = false }: { trackOnly?: boolean })
 
   return (
     <div className="top-stats" aria-label="Your streak and rank">
-      <span className={`tb-streak${done ? " done" : ""}`} title={tip} aria-label={tip} role="img">
+      <span ref={streakRef} className={`tb-streak${done ? " done" : ""}`} title={tip} aria-label={tip} role="img">
         <Icon name="flame" size={17} />
         <span className="tb-streak-txt">
           <span className="tb-streak-num">
@@ -239,6 +265,16 @@ export default function TopStats({ trackOnly = false }: { trackOnly?: boolean })
           <small>streak</small>
         </span>
       </span>
+
+      {fire && (
+        <AnimatedFireStreak
+          previousCount={Math.max(0, streak - 1)}
+          newCount={streak}
+          targetRef={streakRef}
+          onImpact={() => gsap.fromTo(streakRef.current, { y: 0, scale: 1 }, { y: -3, scale: 1.12, duration: 0.14, yoyo: true, repeat: 1, ease: "power2.out" })}
+          onComplete={() => setFire(false)}
+        />
+      )}
 
       <div className="tb-steps" ref={stepRef}>
         {stepper("section")}

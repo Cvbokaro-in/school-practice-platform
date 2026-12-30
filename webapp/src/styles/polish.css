@@ -380,3 +380,13 @@ body { overscroll-behavior-x: none; -webkit-tap-highlight-color: transparent; }
 @media (max-width: 600px) { .tb-steps { gap: 0.25rem; } .tb-steps .tb-arrow { width: 22px; } .tb-steps .tb-rank { min-width: 36px; padding: 0 0.15rem; } }
 @media (max-width: 600px) { .top-stats .tb-steps .tb-pop { position: fixed; top: 68px; left: 8px; right: 8px; width: auto; max-width: none; transform: none; animation: none; } }
 .tb-pop ol.tb-pop-top { max-height: min(50vh, 420px); overflow-y: auto; padding: 2px; }
+
+/* Streak fire after a fresh sign-in (AnimatedFireStreak): dim layer, full-screen canvas, the count card under the fire */
+.fire-streak { position: fixed; inset: 0; z-index: 9000; pointer-events: none; }
+.fire-streak-dim { position: absolute; inset: 0; background: rgba(13, 7, 5, 0.42); opacity: 0; }
+.fire-streak-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fire-streak-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14rem 1rem 0; }
+.fire-streak-card { opacity: 0; padding: 0.75rem 1.5rem; border-radius: 1rem; background: rgba(20, 13, 10, 0.92); color: #fff; border: 1px solid rgba(251, 146, 60, 0.35); box-shadow: 0 25px 50px rgba(0, 0, 0, 0.35); text-align: center; }
+.fire-streak-count { font-size: 1.875rem; font-weight: 800; color: #ffd25a; font-variant-numeric: tabular-nums; }
+.fire-streak-count em { font-style: normal; font-size: 1rem; font-weight: 700; color: #fff; }
+.fire-streak-card p { margin: 0.15rem 0 0; font-size: 0.75rem; color: rgba(255, 237, 213, 0.8); }

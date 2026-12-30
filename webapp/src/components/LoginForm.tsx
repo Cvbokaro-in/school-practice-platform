@@ -4,7 +4,7 @@ import { homeForRole } from "@/lib/routes";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { getSession, requestOtp, takeSuspendedNotice, withAuthTimeout } from "@/lib/auth";
+import { getSession, requestOtp, STREAK_FIRE_KEY, takeSuspendedNotice, withAuthTimeout } from "@/lib/auth";
 import LoginPreloader from "@/components/LoginPreloader";
 import type { SuspensionInfo } from "@/config/suspension";
 import AuthShell from "@/components/AuthShell";
@@ -51,6 +51,7 @@ export default function LoginForm() {
       if (result.direct) {
         try {
           sessionStorage.setItem("showPostLoginLoader", "true");
+          sessionStorage.setItem(STREAK_FIRE_KEY, "1");
         } catch {}
         router.replace(homeForRole(getSession()?.role));
         return;

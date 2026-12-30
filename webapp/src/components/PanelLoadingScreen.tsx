@@ -92,7 +92,7 @@ function clearPostLoginFlag() {
 
 function preloadPanelAssets(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
-  const srcs = ["/logo-owl-anim.webp", "/logo-owl.webp"];
+  const srcs = ["/logo-owl-anim.webp", "/logo-owl.webp", "/fire-sprite-6f.png"];
   return Promise.allSettled([
     document.fonts?.ready ?? Promise.resolve(),
     ...srcs.map(
