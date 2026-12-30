@@ -71,7 +71,7 @@ export default function PracticeAttempt() {
         <p style={{ margin: 0 }}><Link href="/student/pyqs/practice">← Practice papers</Link></p>
         <h1 style={{ fontSize: "1.6rem" }}>{paper.title}</h1>
         <p className="muted" style={{ margin: 0 }}>{paper.subject} • {paper.year} • Class {paper.classLevel}</p>
-        {paper.questionUrl && <p><a href={paper.questionUrl} target="_blank" rel="noreferrer" className="btn btn-ghost">Open the question paper PDF</a></p>}
+        {paper.questionUrl && <p><a href={paper.questionUrl} target="_blank" rel="noreferrer" className="btn btn-ghost">Open the question paper</a></p>}
       </div>
 
       {error && <p className="notice" role="alert">{error}</p>}

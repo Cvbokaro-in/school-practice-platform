@@ -1,4 +1,13 @@
 import { apiCall } from "./apiAuth";
+import { openScanFile, packScanFiles } from "./scanFiles";
+
+// by extension: Windows often reports no type, or the wrong one, for .txt and .docx
+const MIME: Record<string, string> = {
+  pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", txt: "text/plain",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+};
+export const PAPER_ACCEPT = Object.keys(MIME).map((e) => `.${e}`).join(",");
+export const paperMime = (name: string) => MIME[name.split(".").pop()?.toLowerCase() ?? ""];
 
 export type PracticePaper = { id: string; title: string; classLevel: 10 | 12; subject: string; subjectSlug: string; year: number; questionCount: number };
 export type PracticeDetail = {
@@ -30,13 +39,17 @@ export const submitPractice = (id: string, answers: Record<string, string>) =>
 
 export const deletePractice = (id: string) => apiCall(`/api/practice-pyqs/${id}`, undefined, { method: "DELETE" });
 
-const toBase64 = (file: File) =>
-  new Promise<{ mimeType: string; data: string }>((resolve, reject) => {
+const toBase64 = async (file: File): Promise<{ mimeType: string; data: string }> => {
+  const mimeType = paperMime(file.name) ?? file.type;
+  // photos are turned upright and shrunk to fit, the same way as scanned pages
+  if (mimeType.startsWith("image/")) return (await packScanFiles([await openScanFile(new File([file], file.name, { type: mimeType }))]))[0];
+  return new Promise<{ mimeType: string; data: string }>((resolve, reject) => {
     const r = new FileReader();
-    r.onload = () => resolve({ mimeType: file.type || "application/pdf", data: String(r.result).split(",")[1] ?? "" });
+    r.onload = () => resolve({ mimeType, data: String(r.result).split(",")[1] ?? "" });
     r.onerror = () => reject(new Error("Could not read the file."));
     r.readAsDataURL(file);
   });
+};
 
 export async function uploadPractice(p: { title: string; classLevel: 10 | 12; subjectId: string; year: number; question: File; answer: File }) {
   const { question, answer, ...rest } = p;

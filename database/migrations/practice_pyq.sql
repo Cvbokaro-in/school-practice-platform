@@ -4,8 +4,8 @@
 -- so the answer key can not leak to the browser.
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('PRACTICE_PYQ', 'PRACTICE_PYQ', false, 5242880, ARRAY['application/pdf'])
-ON CONFLICT (id) DO NOTHING;
+VALUES ('PRACTICE_PYQ', 'PRACTICE_PYQ', false, 5242880, ARRAY['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
+ON CONFLICT (id) DO UPDATE SET allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 CREATE TABLE IF NOT EXISTS public.practice_pyqs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

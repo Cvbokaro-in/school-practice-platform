@@ -2,6 +2,7 @@ import "server-only";
 import { HttpError } from "../config/supabaseAdmin";
 import { repairJsonBackslashes } from "../lib/mathText";
 import { breakerFetch } from "../lib/breaker";
+import { docxText } from "../lib/docxText";
 
 /*
  * Files people attach for the AI (a photo of a question paper, a scanned page, a PDF).
@@ -43,6 +44,26 @@ export function validateAttachment(raw: unknown): AiAttachment {
   }
   return { mimeType: real, data };
 }
+
+export const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** A practice paper file: what validateAttachment takes, plus Word (.docx) and plain text. */
+export function validatePaperFile(raw: unknown): AiAttachment {
+  const { mimeType, data } = (raw ?? {}) as { mimeType?: unknown; data?: unknown };
+  if (mimeType !== DOCX_MIME && mimeType !== "text/plain") return validateAttachment(raw);
+  if (typeof data !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) throw new HttpError(400, "The attached file is empty or could not be read.");
+  const bytes = Buffer.from(data, "base64");
+  if (bytes.length > MAX_ATTACHMENT_BYTES) throw new HttpError(413, "That file is too big. Keep it under 4 MB.");
+  if (mimeType === DOCX_MIME && !docxText(bytes)) throw new HttpError(400, "That Word file has no text we can read. Save it as PDF and upload that.");
+  if (mimeType === "text/plain" && (bytes.includes(0) || !bytes.toString("utf8").trim())) {
+    throw new HttpError(400, "That text file is empty or is not plain UTF-8 text.");
+  }
+  return { mimeType, data };
+}
+
+/** The AI cannot open a Word file, so it gets the words as plain text. */
+export const forAi = (a: AiAttachment): AiAttachment =>
+  a.mimeType === DOCX_MIME ? { mimeType: "text/plain", data: Buffer.from(docxText(Buffer.from(a.data, "base64"))).toString("base64") } : a;
 
 export const geminiInlinePart = (a: AiAttachment) => ({ inlineData: { mimeType: a.mimeType, data: a.data } });
 

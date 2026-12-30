@@ -11,5 +11,5 @@ export const GET = guard("read", async (req: Request) => toNextResponse(await ha
 
 export const POST = guard("ai", async (req: Request) => toNextResponse(await handlePracticePyqs(await toBackendRequest(req)), req), {
   maxBytes: 12 * 1024 * 1024,
-  tooBig: "Those PDFs are too big. Keep each one under 4 MB.",
+  tooBig: "Those files are too big. Keep each one under 4 MB.",
 });

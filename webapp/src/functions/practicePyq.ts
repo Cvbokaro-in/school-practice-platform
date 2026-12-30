@@ -1,6 +1,6 @@
 import "server-only";
 import { bearerToken, HttpError, verifyStudentToken } from "../config/supabaseAdmin";
-import { validateAttachment } from "../services/aiFiles";
+import { validatePaperFile } from "../services/aiFiles";
 import { SUBJECTS_BY_CLASS } from "../lib/subjects";
 import { submitOnce } from "../lib/submitOnce";
 import {
@@ -36,8 +36,8 @@ export async function handlePracticePyqs(req: BackendRequest): Promise<BackendRe
       classLevel,
       subjectId,
       year,
-      question: validateAttachment(body.question),
-      answer: validateAttachment(body.answer),
+      question: validatePaperFile(body.question),
+      answer: validatePaperFile(body.answer),
       createdBy: staff.userId ?? "admin",
     });
     return ok({ paper }, 201);

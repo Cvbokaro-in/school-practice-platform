@@ -6,13 +6,13 @@ import Select from "@/components/ui/Select";
 import SkeletonList from "@/components/SkeletonList";
 import { SAVE_UNCONFIRMED } from "@/lib/apiAuth";
 import { SUBJECTS_BY_CLASS } from "@/lib/subjects";
-import { deletePractice, fetchPracticePapers, uploadPractice, type PracticePaper } from "@/lib/practicePyq";
+import { deletePractice, fetchPracticePapers, uploadPractice, type PracticePaper, PAPER_ACCEPT, paperMime } from "@/lib/practicePyq";
 import "@/styles/practice-upload.css";
 
 const MAX_BYTES = 4 * 1024 * 1024; // the server's limit per file
 
-/** One large target for a PDF: click it or drop a file on it. */
-function PdfDrop({ step, label, file, disabled, onFile, onError }: {
+/** One large target for a paper file: click it or drop a file on it. */
+function FileDrop({ step, label, file, disabled, onFile, onError }: {
   step: number;
   label: string;
   file: File | null;
@@ -24,8 +24,8 @@ function PdfDrop({ step, label, file, disabled, onFile, onError }: {
 
   function take(f: File | undefined) {
     if (!f || disabled) return;
-    if (f.type !== "application/pdf" && !/\.pdf$/i.test(f.name)) return onError(`${f.name} is not a PDF.`);
-    if (f.size > MAX_BYTES) return onError(`${f.name} is ${(f.size / 1048576).toFixed(1)} MB. Each PDF must be under 4 MB.`);
+    if (!paperMime(f.name)) return onError(`${f.name} cannot be read. Use PDF, Word (.docx), text (.txt), PNG, JPG or WEBP.`);
+    if (f.size > MAX_BYTES && !paperMime(f.name).startsWith("image/")) return onError(`${f.name} is ${(f.size / 1048576).toFixed(1)} MB. Each file must be under 4 MB.`);
     onError("");
     onFile(f);
   }
@@ -40,19 +40,19 @@ function PdfDrop({ step, label, file, disabled, onFile, onError }: {
       <input
         className="sr-only"
         type="file"
-        accept="application/pdf"
+        accept={PAPER_ACCEPT}
         disabled={disabled}
         onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }}
       />
       <span className="pu-step" aria-hidden="true">{file ? <Icon name="check" size={18} /> : step}</span>
       <b>{label}</b>
-      <span className="pu-file">{file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : "Drop the PDF here or click to choose"}</span>
+      <span className="pu-file">{file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : "Drop a PDF, Word, text or photo here, or click to choose"}</span>
       {file && <span className="muted pu-hint">Click or drop to replace</span>}
     </label>
   );
 }
 
-/** Teacher and admin screen: upload a question PDF and an answer PDF; the AI pairs each question with its answer by number. */
+/** Teacher and admin screen: upload a question paper and an answer key; the AI pairs each question with its answer by number. */
 export default function PracticePyqManager() {
   const [papers, setPapers] = useState<PracticePaper[] | null>(null);
   const [title, setTitle] = useState("");
@@ -115,8 +115,8 @@ export default function PracticePyqManager() {
         <h2 style={{ margin: 0 }}>Add a practice paper</h2>
 
         <div className="pu-drops">
-          <PdfDrop step={1} label="Question paper" file={question} disabled={busy} onFile={setQuestion} onError={setError} />
-          <PdfDrop step={2} label="Answer key" file={answer} disabled={busy} onFile={setAnswer} onError={setError} />
+          <FileDrop step={1} label="Question paper" file={question} disabled={busy} onFile={setQuestion} onError={setError} />
+          <FileDrop step={2} label="Answer key" file={answer} disabled={busy} onFile={setAnswer} onError={setError} />
         </div>
 
         <div className="pu-fields">
@@ -146,7 +146,7 @@ export default function PracticePyqManager() {
         {error && <p className="notice" role="alert">{error}</p>}
         {msg && <p className="notice" role="status">{msg}</p>}
         <button className="btn btn-primary" disabled={busy || !question || !answer}>
-          {busy ? "Reading the PDFs, this can take a minute..." : !question || !answer ? "Add both PDFs to upload" : "Upload and read with AI"}
+          {busy ? "Reading the files, this can take a minute..." : !question || !answer ? "Add both files to upload" : "Upload and read with AI"}
         </button>
       </form>
 
