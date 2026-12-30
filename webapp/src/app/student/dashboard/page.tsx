@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/components/session";
 import QuestionRibbon from "@/components/QuestionRibbon";
@@ -29,17 +29,17 @@ const CardDoodle = dynamic(() => import("@/components/CardDoodle"), { ssr: false
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
 
-const offerings: { href: string; label: string; note: string; icon: IconName; doodle: DoodleName; image: string; ratio: number }[] = [
-  { href: "/student/pyqs", label: "Previous-year papers", note: "CBSE papers and teacher practice papers", icon: "questions", doodle: "book", image: "/dashboard/pyq-card.webp", ratio: 1420 / 358 },
-  { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", doodle: "clip", image: "/dashboard/mock-card.webp", ratio: 1521 / 255 },
-  { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", doodle: "bulb", image: "/dashboard/revision-card.webp", ratio: 1419 / 279 },
-  { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", doodle: "chart", image: "/dashboard/results-card.webp", ratio: 1468 / 288 },
+const offerings: { href: string; label: string; note: string; icon: IconName; doodle: DoodleName }[] = [
+  { href: "/student/pyqs", label: "Previous-year papers", note: "CBSE papers and teacher practice papers", icon: "questions", doodle: "book" },
+  { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", doodle: "clip" },
+  { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", doodle: "bulb" },
+  { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", doodle: "chart" },
 ];
 
 const learn: typeof offerings = [
-  { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", doodle: "pencil", image: "/dashboard/doubts-art.webp", ratio: 564 / 154 },
-  { href: "/student/announcements", label: "Announcements", note: "School updates and notices", icon: "megaphone", doodle: "wave", image: "/dashboard/announcements-art.webp", ratio: 563 / 154 },
-  { href: "/student/books", label: "Digital books", note: "Read your textbooks online", icon: "book", doodle: "book", image: "/dashboard/books-art.webp", ratio: 563 / 154 },
+  { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", doodle: "pencil" },
+  { href: "/student/announcements", label: "Announcements", note: "School updates and notices", icon: "megaphone", doodle: "wave" },
+  { href: "/student/books", label: "Digital books", note: "Read your textbooks online", icon: "book", doodle: "book" },
 ];
 
 /* One row of linked boxes. Each box is a ReactBits Glare Hover card. */
@@ -61,11 +61,9 @@ function OfferGrid({ items, two, three }: { items: typeof offerings; two?: boole
           >
             <Link
               href={o.href}
-              className="offer tinted a-blue has-doodle has-card-image"
-              style={{ width: "100%", height: "100%", "--card-ratio": o.ratio } as CSSProperties}
+              className={`offer tinted a-blue has-doodle`}
+              style={{ width: "100%", height: "100%" }}
             >
-              {/* the light theme shows this picture; the dark theme shows the icon and text below */}
-              <img src={o.image} alt={three ? "" : `${o.label}: ${o.note}`} className="offer-card-image" loading="lazy" />
               <CardDoodle name={o.doodle} />
               <span className="offer-ico">
                 <Icon name={o.icon} />
@@ -74,7 +72,7 @@ function OfferGrid({ items, two, three }: { items: typeof offerings; two?: boole
                 <strong>{o.label}</strong>
                 <small>{o.note}</small>
               </span>
-              <span className="chev" aria-hidden="true">
+              <span className="chev">
                 <Icon name="chevron" size={18} />
               </span>
             </Link>
@@ -347,7 +345,7 @@ export default function StudyPage() {
           ease="power3.out"
           threshold={0.12}
         >
-          <section className="card tinted a-blue has-doodle recent-activity-card" aria-labelledby="sd-recent">
+          <section className="card tinted a-blue has-doodle" aria-labelledby="sd-recent">
             <CardDoodle name="wave" />
             <div className="sd-card-head">
               <p className="label" id="sd-recent">
