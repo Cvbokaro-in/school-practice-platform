@@ -24,6 +24,7 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
+from math import cos, hypot, pi, sin
 
 C, G, Y, R, B, X = "\033[96m", "\033[92m", "\033[93m", "\033[91m", "\033[1m", "\033[0m"
 COL = 46  # shortcut: fixed 93-column layout; make it follow the terminal width if a small screen needs it
@@ -612,13 +613,63 @@ def compact():
     return [fit(line, PANE) for line in lines]
 
 
+def hud(t, load):
+    """Five moving rows in the JARVIS style: a spinning arc reactor, a name scanner, a sweep, a beat line and data."""
+    cells = [[[0] * 12 for _ in range(5)] for _ in range(2)]  # braille bits and brightness, 12 x 5 characters
+    for i in range(96):
+        a = 2 * pi * i / 96
+        for r, speed, segment in ((9.2, 1.8, False), (6.2, -2.6, True), (3.4, 4, True)):
+            if segment and int(i - t * speed * 15) % 8 < 3:  # the gaps turn with the ring
+                continue
+            light = 0.25 + 0.75 * ((a - t * speed) % (2 * pi)) / (2 * pi)  # a bright head with a fading tail
+            x, y = int(11.5 + r * cos(a)), int(9.5 + r * sin(a))
+            if 0 <= x < 24 and 0 <= y < 20:
+                row, col = y // 4, x // 2
+                cells[0][row][col] |= (0x01, 0x02, 0x04, 0x40, 0x08, 0x10, 0x20, 0x80)[(x % 2) * 4 + y % 4]
+                cells[1][row][col] = max(cells[1][row][col], light)
+    core = 1.6 + 0.5 * sin(t * 5)
+    for y in range(20):
+        for x in range(24):
+            if hypot(x - 11.5, y - 9.5) < core:
+                cells[0][y // 4][x // 2] |= (0x01, 0x02, 0x04, 0x40, 0x08, 0x10, 0x20, 0x80)[(x % 2) * 4 + y % 4]
+                cells[1][y // 4][x // 2] = 1.2
+    ring = ["".join(f"\033[38;2;{int(60 * b)};{min(255, int(150 + 90 * b))};{min(255, int(170 + 85 * b))}m{chr(0x2800 + bits)}" if bits else " "
+                    for bits, b in zip(cells[0][row], cells[1][row])) + X for row in range(5)]
+    name = "F.R.I.D.A.Y"
+    lit = int(t * 8) % (len(name) + 6)
+    side = ["".join(f"{B}\033[97m{ch}{X}" if abs(i - lit) < 1 else f"{C}{ch}{X}" for i, ch in enumerate(name)) + f"  {G}{'●' if int(t * 2) % 2 else '○'} LIVE{X}",
+            f"\033[38;5;245m{datetime.now():%H:%M:%S}  {'◐◓◑◒'[int(t * 6) % 4]} scanning systems{X}",
+            "".join(f"\033[38;2;0;{int(80 + 175 * g)};{int(120 + 135 * g)}m━" for g in
+                    (max(0.0, 1 - abs(x - (sin(t * 1.4) + 1) * 14.5) / 6) for x in range(30))) + X,
+            C + "".join("▁▂▃▄▅▆▇█"[max(0, min(7, int(4 + 3.5 * sin(x * 0.45 - t * 7) * (0.35 + min(1, load)))))] for x in range(30)) + X,
+            "\033[38;5;31m" + " ".join(f"{(int(t * 10) * 7919 + i * 104729) % 65536:04X}" for i in range(6)) + X]
+    return [f" {r}  {s}" for r, s in zip(ring, side)]
+
+
 def live():
-    """Redraw the narrow screen every 10 seconds."""
+    """The narrow screen: numbers refresh every 10 seconds, the HUD on top moves 10 times a second."""
+    import threading
+
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl+C must not close the pinned column
-    print("\033[2J", end="")
+    print("\033[2J\033[?25l", end="")
+    frame = [compact()]
+
+    def refresh():  # in the background: checking docker and the CPU takes a second or two and must not freeze the HUD
+        while True:
+            time.sleep(10)
+            frame[0] = compact()
+
+    threading.Thread(target=refresh, daemon=True).start()
+    shown, start = None, time.monotonic()
     while True:
-        print("\033[H" + "\n".join(line + "\033[K" for line in compact()) + "\033[J", end="", flush=True)
-        time.sleep(10)
+        lines = frame[0]
+        top = [fit(line, PANE) for line in hud(time.monotonic() - start, os.getloadavg()[0] / (os.cpu_count() or 1))]
+        if lines is not shown:  # new numbers: draw the whole column once
+            print("\033[H" + "\n".join(line + "\033[K" for line in top + lines[len(ROBOT):]) + "\033[J", end="", flush=True)
+            shown = lines
+        else:  # otherwise only the five HUD rows
+            print("\033[H" + "\n".join(line + "\033[K" for line in top), end="", flush=True)
+        time.sleep(0.1)
 
 
 def dashboard():

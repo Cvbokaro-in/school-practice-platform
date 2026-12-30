@@ -225,5 +225,9 @@ fi
 if [[ -f "$HOME/.local/bin/friday" ]]; then
   install -m 755 "$ROOT/scripts/friday.py" "$HOME/.local/bin/friday" && echo "Friday updated." || echo "Could not update Friday." >&2
 fi
+# The `server` scene alias runs ~/fun/server.py: refresh it the same way.
+if [[ -f "$HOME/fun/server.py" ]]; then
+  install -m 644 "$ROOT/scripts/server.py" "$HOME/fun/server.py" && echo "Server scene updated." || echo "Could not update the server scene." >&2
+fi
 
 echo "Deploy finished. The new version is live on port ${LIVE_PORT}."
