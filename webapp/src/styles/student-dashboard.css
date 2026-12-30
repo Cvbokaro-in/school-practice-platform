@@ -221,3 +221,53 @@
     position: static; transform: none; animation: none; width: 2.4rem; height: 2.4rem;
   }
 }
+
+/* ---------- dashboard only (light theme): ticket decoration ----------
+   The line drawing becomes a ringed stamp beside a round arrow, the tear line gets punched notches, and a few sparkles
+   sit in the open part of the card. All of it is still until the card is hovered.
+   Screens of 1100px and up: narrower cards have no room for it beside the words. */
+@media (min-width: 1100px) {
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted {
+    padding-right: 8.6rem;
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='96' fill='%23fff'%3E%3Cpath d='M26 6l2.5 7.5L36 16l-7.5 2.5L26 26l-2.5-7.5L16 16l7.5-2.5zM14 68l1.8 5.2L21 75l-5.2 1.8L14 82l-1.8-5.2L7 75l5.2-1.8z'/%3E%3Ccircle cx='10' cy='34' r='2'/%3E%3Ccircle cx='32' cy='86' r='2.5'/%3E%3C/svg%3E") right 6.6rem center / 48px 96px no-repeat,
+      linear-gradient(160deg, var(--c1), var(--c2)) padding-box,
+      linear-gradient(135deg, rgba(255, 140, 80, 0.7), rgba(255, 214, 190, 0.3) 45%, rgba(232, 110, 50, 0.55)) border-box;
+    -webkit-mask: radial-gradient(circle 9px at 4.4rem 0, transparent 95%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle 9px at 4.4rem 100%, transparent 95%, #000) bottom / 100% 51% no-repeat;
+    mask: radial-gradient(circle 9px at 4.4rem 0, transparent 95%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle 9px at 4.4rem 100%, transparent 95%, #000) bottom / 100% 51% no-repeat;
+  }
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted .doodle {
+    position: absolute; z-index: 2; right: 3.6rem; bottom: auto; top: 50%; width: 58px; height: 58px; margin-top: -29px;
+    box-sizing: border-box; padding: 12px; border-radius: 50%; overflow: visible; opacity: 1; color: #b4440c; stroke-width: 4.5;
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.24), 0 0 0 16px rgba(255, 255, 255, 0.12), 0 0 0 27px rgba(255, 255, 255, 0.07);
+    transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s;
+  }
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted:hover .doodle { transform: rotate(-10deg) scale(1.1); background: #fff; }
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted .chev {
+    position: absolute; right: 0.75rem; top: 50%; margin-top: -0.95rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem;
+    border-radius: 50%; background: #fff; color: #c2410c;
+  }
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted:hover .chev { color: #c2410c; transform: translateX(4px); }
+  /* three across: less room, so a smaller stamp and no sparkles */
+  :root[data-theme="light"] .sd-home .sd-offers.three .offer.tinted {
+    padding-right: 5.6rem;
+    background: linear-gradient(160deg, var(--c1), var(--c2)) padding-box,
+      linear-gradient(135deg, rgba(255, 140, 80, 0.7), rgba(255, 214, 190, 0.3) 45%, rgba(232, 110, 50, 0.55)) border-box;
+  }
+  :root[data-theme="light"] .sd-home .sd-offers.three .offer.tinted .doodle { right: 2.7rem; width: 36px; height: 36px; margin-top: -18px; padding: 8px; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.22), 0 0 0 14px rgba(255, 255, 255, 0.1); }
+  :root[data-theme="light"] .sd-home .sd-offers.three .offer.tinted .chev { right: 0.45rem; width: 1.6rem; height: 1.6rem; margin-top: -0.8rem; }
+  @media (prefers-reduced-motion: reduce) {
+    :root[data-theme="light"] .sd-home .sd-offers .offer.tinted:hover .doodle { transform: none; }
+  }
+}
+/* phones: the tiles stack their contents, so only a small stamp in the top corner */
+@media (max-width: 519px) {
+  :root:root[data-theme="light"] .sd-home .sd-offers .offer.tinted .doodle {
+    position: absolute; z-index: 2; top: 0.8rem; bottom: auto; right: 0.8rem; width: 38px; height: 38px; margin: 0;
+    box-sizing: border-box; padding: 8px; border-radius: 50%; overflow: visible; opacity: 1; color: #b4440c; stroke-width: 4.5;
+    background: rgba(255, 255, 255, 0.55); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.2);
+  }
+}

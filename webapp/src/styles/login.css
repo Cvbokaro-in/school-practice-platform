@@ -552,3 +552,25 @@
 .auth-bare .dmn__brand .logo-mark { height: 26px; width: auto; }
 .auth-bare .error { margin: 0.8rem 0 0; color: var(--auth-error); font-weight: 600; text-align: center; }
 .auth-bare a { color: var(--a-ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- desk lamp: what only the light shows ---------- */
+.desk-on { opacity: 0; transition: opacity 0.8s ease; pointer-events: none; }
+.auth-page[data-lit="true"] .desk-on { opacity: 0.8; }
+.auth-page[data-lit="true"] circle.desk-on { opacity: 0.35; }
+/* the doodles sketch themselves one group after another, then stay; only the sparkles keep twinkling */
+.desk-doodles { color: var(--accent); pointer-events: none; opacity: 0; transition: opacity 0.4s ease; }
+:root[data-theme="light"] .desk-doodles { color: #a4560a; }
+.desk-doodles :is(path, circle) { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 1.2s ease; }
+.desk-doodles :is(.desk-eye, .desk-spark) { fill: currentColor; stroke: none; stroke-dasharray: none; }
+.desk-doodles > g:nth-child(2) * { transition-delay: 0.25s; }
+.desk-doodles > g:nth-child(3) * { transition-delay: 0.5s; }
+.desk-doodles > g:nth-child(4) * { transition-delay: 0.75s; }
+.auth-page[data-lit="true"] .desk-doodles { opacity: 0.8; }
+.auth-page[data-lit="true"] .desk-doodles :is(path, circle) { stroke-dashoffset: 0; }
+@keyframes desk-twinkle { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+.auth-page[data-lit="true"] .desk-spark { animation: desk-twinkle 2.6s ease-in-out infinite; }
+.desk-spark:nth-of-type(even) { animation-delay: 1.1s !important; }
+@media (prefers-reduced-motion: reduce) {
+  .desk-on, .desk-doodles, .desk-doodles :is(path, circle) { transition: none; }
+  .auth-page[data-lit="true"] .desk-spark { animation: none; }
+}
