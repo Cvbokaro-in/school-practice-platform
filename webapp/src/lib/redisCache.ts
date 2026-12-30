@@ -7,7 +7,8 @@ import { createClient } from "redis";
  * Shared cache for questions, PYQs and mock tests, so a second user (or a second server, or a restart)
  * loads from Redis instead of the database. Without REDIS_URL, or with Redis down, reads go to the database.
  */
-const TTL_SECONDS = 150; // 2.5 minutes
+// Longer than serverCache's 3-minute fresh window, or Redis has already dropped the key when it is asked again.
+const TTL_SECONDS = 15 * 60;
 const PREFIXES = ["mocks:", "pyqs:list", "practicepyq:"];
 const TAGS = ["mocks", "pyqs", "storage", "curriculum", "practice-pyqs"];
 const VERSION_KEY = "bp:version";
