@@ -11,15 +11,18 @@ const throwable = (speed: number) => Math.max(-2, Math.min(2, speed));
 
 /**
  * Moves the lamp on by dt seconds. Whatever is held stays where the finger put it; `lastA` is the lamp's angle one
- * frame ago, which gives a held lamp the speed it is thrown with. Returns false once everything is still.
+ * frame ago, which gives a held lamp the speed it is thrown with. `sway` is a swing (radians) the lamp never settles
+ * below, as in a draught. Returns false once everything is still.
  */
-export function stepLamp(l: LampState, dt: number, held: Held, lastA: number): boolean {
+export function stepLamp(l: LampState, dt: number, held: Held, lastA: number, sway = 0): boolean {
   const before = l.va;
   if (held === "shade") {
     l.va = throwable(l.va * 0.7 + ((l.a - lastA) / dt) * 0.3);
   } else {
     l.va = throwable(l.va); // hard flicks and repeated taps must not send it off the screen
-    l.va += (-20 * Math.sin(l.a) - 0.7 * l.va) * dt; // gravity and air
+    const swing = Math.hypot(l.a, l.va / Math.sqrt(20)); // how wide it is swinging now
+    if (swing < sway / 10) l.va = sway * 2; // hanging still: start it off
+    l.va += (-20 * Math.sin(l.a) - (swing < sway ? -0.5 : 0.7) * l.va) * dt; // gravity, and air or draught
     l.a += l.va * dt;
     l.vs += (-220 * l.s - 7 * l.vs) * dt;
     l.s += l.vs * dt;
@@ -33,7 +36,7 @@ export function stepLamp(l: LampState, dt: number, held: Held, lastA: number): b
   }
 
   const moving =
-    held !== null ||
+    sway > 0 || held !== null ||
     Math.abs(l.a) > 0.004 || Math.abs(l.va) > 0.02 || Math.abs(l.s) > 0.2 || Math.abs(l.vs) > 2 ||
     Math.abs(l.c) > 0.01 || Math.abs(l.vc) > 0.05 || Math.abs(l.cs) > 0.2 || Math.abs(l.vcs) > 2;
   if (!moving) Object.assign(l, atRest());

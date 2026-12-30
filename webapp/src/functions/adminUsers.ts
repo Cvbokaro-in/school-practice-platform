@@ -1,4 +1,5 @@
 import "server-only";
+import { escapeLike } from "../lib/escapeLike";
 import { cleanReason, MIN_REASON_LENGTH } from "../config/suspension";
 import { applySuspension } from "./suspension";
 import type { User } from "@supabase/supabase-js";
@@ -593,7 +594,7 @@ export async function updateAdminUser(input: {
       db
         .from("profiles")
         .select("id")
-        .ilike("email", nextEmail)
+        .ilike("email", escapeLike(nextEmail))
         .neq("id", userId)
         .maybeSingle()
     );
@@ -931,7 +932,7 @@ export async function createAdminUser(
 
   // Check if profile with email already exists
   const { data: existingProf, error: checkErr } = await withTimeout(
-    db.from("profiles").select("id, email").ilike("email", rawEmail).maybeSingle()
+    db.from("profiles").select("id, email").ilike("email", escapeLike(rawEmail)).maybeSingle()
   );
   if (checkErr) {
     throw new HttpError(500, `Failed to check existing users: ${checkErr.message}`);

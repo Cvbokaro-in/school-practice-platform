@@ -23,6 +23,7 @@ import type {
   Test,
   TopicResult,
 } from "../lib/types";
+import { breakerFetch } from "../lib/breaker";
 
 export const MIN_MOCK_QUESTIONS = 1;
 export const MAX_MOCK_QUESTIONS = 15;
@@ -330,7 +331,7 @@ export async function evaluateSubjectiveAnswerWithAI(params: {
       )}:generateContent`;
 
       try {
-        const res = await fetch(url, {
+        const res = await breakerFetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
           body: JSON.stringify({

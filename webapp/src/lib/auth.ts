@@ -1,3 +1,4 @@
+import { escapeLike } from "./escapeLike";
 import type { SuspensionInfo } from "@/config/suspension";
 import type { AppRole, AppSession } from "./types";
 import { adoptSession, endAuthSession, getAuthSession, keepSession } from "./authSession";
@@ -30,7 +31,7 @@ const ADMIN_KEY_MIN = 16;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const regNoPattern = /^[A-Za-z0-9][A-Za-z0-9\-/ ]{2,19}$/;
 
-type Result = { ok: true } | { ok: false; error: string; suspended?: SuspensionInfo };
+type Result = { ok: true } | { ok: false; error: string; suspended?: SuspensionInfo; wrongCode?: boolean };
 export type SignInResult =
   | { ok: true; direct?: boolean }
   | { ok: false; error: string; field?: "email" | "regNo"; suspended?: SuspensionInfo };
@@ -403,6 +404,7 @@ async function verifyLive(code: string, getProof: GetProof): Promise<Result> {
     return {
       ok: false,
       error: "That code is not right, or it has expired. Check it, or request a new one.",
+      wrongCode: true,
     };
   }
   adoptSession(data.session);
@@ -509,7 +511,7 @@ async function loadSession(
     const byEmail = await sb
       .from("profiles")
       .select("full_name, role, class_level, reg_no, section, subject")
-      .ilike("email", email.trim())
+      .ilike("email", escapeLike(email.trim()))
       .maybeSingle();
     if (byEmail.data) {
       data = byEmail.data;

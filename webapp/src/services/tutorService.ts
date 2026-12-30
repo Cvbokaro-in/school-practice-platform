@@ -21,6 +21,7 @@ import {
   type TutorCommand,
   type TutorUserRole,
 } from "./syllabusMatcher";
+import { breakerFetch } from "../lib/breaker";
 
 export const RATE_LIMIT_MAX = 15;
 export const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
@@ -461,7 +462,7 @@ export async function askGemini(
       )}:generateContent`;
 
       try {
-        const res = await fetch(url, {
+        const res = await breakerFetch(url, {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
           body: JSON.stringify({

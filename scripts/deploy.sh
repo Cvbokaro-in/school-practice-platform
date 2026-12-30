@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LIVE_PROJECT="${BOARDPREP_LIVE_PROJECT:-boardprep}"
 IMAGE="${BOARDPREP_IMAGE_NAME:-boardprep}"
-LIVE_PORT=3000
+LIVE_PORT=3000 
 WAIT_SECONDS="${BOARDPREP_WAIT_SECONDS:-120}"
 ENV_FILE="${BOARDPREP_ENV_FILE:-/opt/boardprep/.env}"
 DRY_RUN=0

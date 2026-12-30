@@ -544,3 +544,11 @@
 .auth-page[data-kind="pendant"][data-lit="false"] .auth-card:hover { filter: brightness(0.85) saturate(0.8); }
 .auth-page[data-kind="pendant"][data-lit="false"] .auth-card:focus-within { transform: none; filter: none; }
 :root[data-theme="light"] .auth-page[data-kind="pendant"][data-lit="false"] { background: #cbbba2; }
+
+/* ---------- the code page: the domino field brings its own card, so ours steps aside but still dims and lights ---------- */
+.auth-page .auth-lit .auth-card.auth-bare { max-width: 380px; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.auth-page .auth-lit .auth-card.auth-bare::before { display: none; }
+.auth-page[data-lit="true"] .auth-bare .dmn { box-shadow: 0 -22px 70px -24px rgb(var(--beam) / 0.6), 0 0 120px -30px rgb(var(--beam) / 0.45); }
+.auth-bare .dmn__brand .logo-mark { height: 26px; width: auto; }
+.auth-bare .error { margin: 0.8rem 0 0; color: var(--auth-error); font-weight: 600; text-align: center; }
+.auth-bare a { color: var(--a-ink); text-decoration: underline; text-underline-offset: 3px; }

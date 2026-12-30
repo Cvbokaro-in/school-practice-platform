@@ -21,6 +21,7 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
   const [list, setList] = useState<Test[]>(() => getInitialMocks({ classLevel, type }));
   /** The class whose full list has arrived. Until then `list` may hold only a sample, so its counts are not shown. */
   const [readyFor, setReadyFor] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     setAttempts(loadAttempts(session.userId));
@@ -28,6 +29,7 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
 
   useEffect(() => {
     let active = true;
+    setFailed(false);
     setList(getInitialMocks({ classLevel, type }));
     fetchMocks({ classLevel, type }, (synced) => {
       if (active && synced.tests && synced.tests.length > 0) {
@@ -41,7 +43,8 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
         }
       })
       .catch(() => {
-        // Initial mocks are already shown
+        // Initial mocks are already shown; with none to show, say the load failed.
+        if (active) setFailed(true);
       })
       .finally(() => {
         if (active) setReadyFor(classLevel);
@@ -69,6 +72,11 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
 
       {list.length === 0 && readyFor !== classLevel ? (
         <SkeletonList label={`Loading ${noun.toLowerCase()}`} height={96} />
+      ) : list.length === 0 && failed ? (
+        <div className="card" role="alert">
+          <h3>Could not load {noun.toLowerCase()}</h3>
+          <p className="muted">Check your connection, then reload the page.</p>
+        </div>
       ) : list.length === 0 ? (
         <div className="card">
           <h3>No {noun.toLowerCase()} for Class {classLevel} yet</h3>

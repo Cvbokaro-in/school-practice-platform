@@ -3,6 +3,7 @@ import { fenceStudentAnswer, UNTRUSTED_ANSWER_RULE } from "./aiSafety";
 import { getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
 import { isRealDay } from "../lib/format";
 import { serverCache } from "../lib/serverCache";
+import { breakerFetch } from "../lib/breaker";
 
 export type QotdRecord = {
   id: string;
@@ -385,7 +386,7 @@ async function evaluateWithGemini(
     )}:generateContent`;
 
     try {
-      const res = await fetch(url, {
+      const res = await breakerFetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
