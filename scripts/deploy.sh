@@ -56,7 +56,7 @@ if (( DRY_RUN )); then
   exit 0
 fi
 
-for command in docker curl flock; do
+for command in git docker curl flock; do
   if ! command -v "$command" >/dev/null 2>&1; then
     echo "Required command not found: $command" >&2
     exit 1
@@ -77,6 +77,8 @@ if ! docker compose version >/dev/null 2>&1; then
   echo "Docker Compose v2 is required." >&2
   exit 1
 fi
+
+git pull
 
 copied_env=0
 if [[ -f "$ENV_FILE" ]]; then
