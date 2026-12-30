@@ -27,6 +27,7 @@
   --cord: #4a443b;
   --beam: 255 214 152;
   --doodle-tone: none;
+  --dim: brightness(0.6) saturate(0.6); /* the card with the lamp off */
 
   background: radial-gradient(120% 90% at 50% 0%, #1d1915, var(--a-bg) 68%);
   color: var(--a-ink);
@@ -61,6 +62,7 @@
   --cord: #6d5b48;
   --beam: 255 168 46;
   --doodle-tone: brightness(0.45) sepia(0.7) saturate(2);
+  --dim: brightness(0.84) saturate(0.6);
   background: radial-gradient(120% 90% at 50% 0%, #fffaf2, var(--a-bg) 78%);
 }
 
@@ -441,9 +443,9 @@
 
 
 /* ---------- the lamp scene ---------- */
-.auth-lit { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 400px; }
+.auth-lit { --lamp-w: clamp(180px, 58vw, 250px); position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 400px; }
 .lamp { position: relative; z-index: 2; width: var(--lamp-w, 230px); }
-.lamp-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.lamp-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .lamp-grab, .lamp-switch { cursor: grab; touch-action: none; }
 .lamp-grab:active, .lamp-switch:active { cursor: grabbing; }
 .lamp-switch:focus, .lamp-switch:focus-visible { outline: none; }
@@ -452,14 +454,18 @@
 
 /* the cone swings with the lamp: its origin is the same point on the ceiling */
 .lamp-beam {
-  position: absolute; z-index: 0; top: calc(var(--lamp-w, 230px) * 0.577); left: calc(50% - 390px); width: 780px; height: 560px; transform-origin: 50% calc(var(--lamp-w, 230px) * -1.731); pointer-events: none;
-  background: radial-gradient(ellipse 72% 100% at 50% 0, rgb(var(--beam) / 0.46), rgb(var(--beam) / 0.2) 55%, rgb(var(--beam) / 0.05) 100%);
+  position: absolute; z-index: 0; top: calc(var(--lamp-w, 230px) * 0.577); left: calc(50% - var(--lamp-w, 230px) * 1.7); width: calc(var(--lamp-w, 230px) * 3.4); height: 560px; transform-origin: 50% calc(var(--lamp-w, 230px) * -1.731); pointer-events: none;
+  filter: blur(9px); will-change: transform; /* the blur softens the cone's edges */
+}
+.lamp-beam::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 30% 45% at 50% 0, rgb(var(--beam) / 0.5), transparent 100%), radial-gradient(ellipse 72% 100% at 50% 0, rgb(var(--beam) / 0.46), rgb(var(--beam) / 0.2) 55%, rgb(var(--beam) / 0.05) 100%);
   clip-path: polygon(37.5% 0, 62.5% 0, 100% 100%, 0 100%);
   -webkit-mask-image: linear-gradient(#000 55%, transparent);
   mask-image: linear-gradient(#000 55%, transparent);
 }
-.auth-lit .auth-card { position: relative; z-index: 1; margin-top: 18px; }
-.auth-lit .auth-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 55% at 50% 0, rgb(var(--beam) / 0.2), transparent 100%); }
+.auth-lit .auth-card { position: relative; z-index: 1; margin-top: 18px; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.5s ease, box-shadow 0.5s ease; }
+.auth-lit .auth-card::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(90% 55% at calc(50% + var(--light-x, 0px)) 0, rgb(var(--beam) / 0.34), transparent 100%); }
 .auth-lit .auth-head { padding-top: 1.25rem; }
 .auth-page .auth-lit button.auth-btn { background: var(--auth-btn-bg); color: var(--auth-btn-ink); }
 
@@ -492,13 +498,12 @@
 .lamp-glow, .lamp-beam, .lamp-wall, .auth-page::after, .auth-lit .auth-card::before { transition: opacity 0.35s ease; }
 .auth-page[data-lit="true"] :is(.lamp-glow, .lamp-beam) { animation: lamp-on 0.6s linear; }
 @keyframes lamp-on { 0% { opacity: 0; } 22% { opacity: 0.85; } 34% { opacity: 0.2; } 52% { opacity: 0.95; } 64% { opacity: 0.6; } 100% { opacity: 1; } }
-.auth-page[data-lit="false"] :is(.lamp-glow, .lamp-beam, .auth-card::before), .auth-page[data-lit="false"]::after { opacity: 0; }
+.auth-page[data-lit="false"] :is(.lamp-glow, .lamp-beam), .auth-page[data-lit="false"] .auth-card::before, .auth-page[data-lit="false"]::after { opacity: 0; }
 .auth-page[data-lit="false"] .lamp-wall { opacity: 0.2; }
 @media (prefers-reduced-motion: reduce) {
   .auth-page[data-lit="true"] :is(.lamp-glow, .lamp-beam), .lamp-ring, .auth-page[data-lit="false"] .lamp-tug { animation: none; }
-  .lamp-glow, .lamp-beam, .lamp-wall, .auth-page::after, .auth-lit .auth-card::before { transition: none; }
+  .lamp-glow, .lamp-beam, .lamp-wall, .auth-page::after, .auth-lit .auth-card, .auth-lit .auth-card::before { transition: none; }
 }
-@media (max-width: 480px) { .auth-lit { --lamp-w: 200px; } }
 
 /* short phones: a smaller lamp and a tighter card, so "Send code" is on the first screen */
 @media (max-width: 899px) and (max-height: 760px) {
@@ -516,10 +521,11 @@
 /* ---------- laptop and PC: desk lamp on the left, form on the right ---------- */
 .auth-page[data-kind="desk"] .auth-lit { display: grid; grid-template-columns: minmax(0, 320px) 400px; align-items: center; gap: 72px; max-width: 792px; }
 .auth-page[data-kind="desk"]::after { display: none; }
-.auth-page[data-kind="desk"] { background: radial-gradient(ellipse 55% 60% at 30% 46%, rgb(var(--beam) / 0.16), transparent 70%), var(--a-bg); }
+.auth-page[data-kind="desk"] { background: radial-gradient(ellipse 360px 70% at calc(50% + 196px) 0, rgb(var(--beam) / 0.24), transparent 100%), radial-gradient(ellipse 55% 60% at 30% 46%, rgb(var(--beam) / 0.16), transparent 70%), var(--a-bg); }
 .auth-page[data-kind="desk"][data-lit="false"] { background: var(--a-bg); }
-.auth-page[data-kind="desk"] .lamp-wall { -webkit-mask-image: radial-gradient(520px 560px at 30% 45%, transparent 30%, #000 48%, transparent 100%); mask-image: radial-gradient(520px 560px at 30% 45%, transparent 30%, #000 48%, transparent 100%); }
-.desk-svg { display: block; width: 100%; max-height: min(440px, 80vh); height: auto; overflow: visible; }
+.auth-page[data-kind="desk"] .lamp-wall { -webkit-mask-image: radial-gradient(900px 640px at 50% 45%, transparent 28%, #000 55%, transparent 100%); mask-image: radial-gradient(900px 640px at 50% 45%, transparent 28%, #000 55%, transparent 100%); }
+.desk-svg { display: block; width: 100%; max-height: min(440px, 80vh); height: auto; overflow: visible; touch-action: none; -webkit-user-select: none; user-select: none; }
+.desk .lamp-grab:active { cursor: grabbing; }
 .desk-hint { margin: 0.5rem 0 0; text-align: center; font-size: 0.8rem; color: var(--a-ink); opacity: 0.75; text-shadow: 0 0 6px var(--a-bg), 0 0 10px var(--a-bg); }
 .desk [role="button"] { cursor: pointer; outline: none; }
 .desk [role="button"].lamp-grab { cursor: grab; }
@@ -527,8 +533,14 @@
 /* the form is only there while the lamp is on, and slides in from the side */
 .auth-page[data-kind="desk"] .auth-card { margin-top: 0; transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.5s; }
 .auth-page[data-kind="desk"][data-lit="false"] .auth-card { opacity: 0; visibility: hidden; transform: translateX(24px); }
+@media (prefers-reduced-motion: reduce) { .auth-page[data-kind="desk"] .auth-card { transition: none; } }
 /* one colour runs the light and the button; clicking the shade cycles it */
 :root .auth-page[data-kind="desk"] { --accent: #f0a832; --beam: 240 168 50; --auth-btn-bg: var(--accent); --auth-btn-ink: #1c1c1c; }
 :root .auth-page[data-kind="desk"][data-colour="1"] { --accent: #f43f7d; --beam: 244 63 125; }
 :root .auth-page[data-kind="desk"][data-colour="2"] { --accent: #dcebfb; --beam: 220 235 251; }
-@media (prefers-reduced-motion: reduce) { .auth-page[data-kind="desk"] .auth-card { transition: none; } }
+/* lamp on: the light catches the card. Off, on a phone: the card steps back into the dark, still works, and comes forward in use. */
+.auth-page[data-lit="true"] .auth-card { border-top-color: rgb(var(--beam) / 0.7); box-shadow: 0 -22px 70px -24px rgb(var(--beam) / 0.6), 0 0 120px -30px rgb(var(--beam) / 0.45), var(--a-card-shadow); }
+.auth-page[data-kind="pendant"][data-lit="false"] .auth-card { transform: translateY(10px) scale(0.93); filter: var(--dim); box-shadow: none; }
+.auth-page[data-kind="pendant"][data-lit="false"] .auth-card:hover { filter: brightness(0.85) saturate(0.8); }
+.auth-page[data-kind="pendant"][data-lit="false"] .auth-card:focus-within { transform: none; filter: none; }
+:root[data-theme="light"] .auth-page[data-kind="pendant"][data-lit="false"] { background: #cbbba2; }
