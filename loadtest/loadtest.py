@@ -16,6 +16,8 @@ Every bot pings /api/presence like a browser on the home page, so Friday counts 
 Signed-in bots also report study time once a minute, so they count as "signed in".
 """
 import argparse
+import gzip
+import http.client
 import json
 import os
 import random
@@ -32,27 +34,37 @@ import uuid
 SITE = "https://boardprep.dpdns.org"
 PUBLIC = ["/", "/login", "/privacy"]
 STUDENT = ["/student/dashboard", "/api/announcements", "/api/mocks", "/api/pyqs", "/api/qotd", "/api/leaderboard", "/api/profile"]
-MAX_USERS, MAX_SECS = 1000, 600  # cap so a typo can't take the site down for students
+MAX_USERS, MAX_SECS = 5000, 600  # cap so a typo can't take the site down for students
 BOT_EMAIL = "loadbot{}@example.com"  # example.com never receives mail
 BOTS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "loadbots.json")
 
 
+_local = threading.local()
+
+
 def request(url, method="GET", body=None, headers=None, timeout=15):
-    """Returns (status or error name, seconds, parsed JSON or None)."""
+    """Returns (status or error name, seconds, parsed JSON or None). Each bot thread keeps its connection open, like a browser."""
     data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method, headers={
-        "User-Agent": "boardprep-loadtest", "Accept-Encoding": "gzip", **({"Content-Type": "application/json"} if data else {}), **(headers or {})})
+    u = urllib.parse.urlsplit(url)
+    conns = _local.__dict__.setdefault("conns", {})
+    conn = conns.pop(u.netloc, None) or (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.netloc, timeout=timeout)
     start = time.perf_counter()
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            raw, code = r.read(), r.status
-    except urllib.error.HTTPError as e:
-        raw, code = e.read(), e.code
-    except Exception as e:  # timeouts, refused, DNS: count as failures
+        conn.request(method, (u.path or "/") + (f"?{u.query}" if u.query else ""), body=data, headers={
+            "User-Agent": "boardprep-loadtest", "Accept-Encoding": "gzip",
+            **({"Content-Type": "application/json"} if data else {}), **(headers or {})})
+        r = conn.getresponse()
+        raw, code = r.read(), r.status
+    except Exception as e:  # timeouts, refused, dropped: count as failures and open a fresh connection next time
+        conn.close()
         return type(e).__name__, time.perf_counter() - start, None
     took = time.perf_counter() - start
+    if r.will_close:
+        conn.close()
+    else:
+        conns[u.netloc] = conn
     if raw[:2] == b"\x1f\x8b":  # gzip, as browsers ask for; JSON replies are read, pages only timed
-        raw = __import__("gzip").decompress(raw)
+        raw = gzip.decompress(raw)
     try:
         return code, took, json.loads(raw) if raw else None
     except ValueError:
@@ -157,6 +169,7 @@ def run(a):
         users, secs = min(users if a.login else MAX_USERS, a.max), 4 * 3600  # runs until stopped (4 h at most)
 
     results, lock = [], threading.Lock()
+    failed = threading.Event()  # set by the safety stop
     signed_in = [0]
     end = time.time() + secs
 
@@ -183,7 +196,7 @@ def run(a):
         pages = STUDENT if token else PUBLIC
         last_ping = 0.0
         i = n
-        while time.time() < (stop or end):
+        while time.time() < (stop or end) and not failed.is_set():
             if time.time() - last_ping >= 60:  # like a browser: once a minute
                 last_ping = time.time()
                 record(*request(base + "/api/presence", "POST", {"id": visitor})[:2], "ping")
@@ -209,7 +222,8 @@ def run(a):
             time.sleep(0.05)
 
     def report():
-        while time.time() < end:
+        bad = 0
+        while time.time() < end and not failed.is_set():
             time.sleep(5)
             cut = time.time() - 5
             with lock:
@@ -228,6 +242,10 @@ def run(a):
             print(f"  {time.strftime('%H:%M:%S')}  bots {len(threads) + spiking[0]:>4}{extra}  {len(last) / 5:>5.1f} req/s  "
                   f"pages ok {len(ok)}/{len(pages)}  p50 {percentile(times, .5):.2f}s  p95 {percentile(times, .95):.2f}s  "
                   f"errors {err}  pings {len(pings) - limited}/{len(pings)}", flush=True)
+            bad = bad + 1 if pages and len(ok) < len(pages) / 2 else 0
+            if a.safety and bad >= 6:
+                print(f"  !!! SAFETY STOP: over half of pages failed for 30 s at {len(threads)} bots", flush=True)
+                failed.set()
 
     threading.Thread(target=report, daemon=True).start()
     spiking = [0]
@@ -251,13 +269,13 @@ def run(a):
     if a.spike:
         threading.Thread(target=spikes, daemon=True).start()
     for n in range(len(threads), users):
-        if time.time() >= end:
+        if time.time() >= end or failed.is_set():
             break
         t = threading.Thread(target=user, args=(n,), daemon=True)
         t.start()
         threads.append(t)
         time.sleep(ramp)
-    while time.time() < end:
+    while time.time() < end and not failed.is_set():
         time.sleep(1)
     for t in threads:
         t.join(timeout=20)
@@ -284,6 +302,7 @@ def main():
     ap.add_argument("--max", type=int, default=MAX_USERS, help="ramp: stop adding bots here and hold")
     ap.add_argument("--spike", type=int, default=0, help="every 2-5 min add up to this many extra bots for 60 s")
     ap.add_argument("--start", type=int, default=1, help="ramp: begin with this many bots")
+    ap.add_argument("--safety", action="store_true", help="stop everything if over half of pages fail for 30 s")
     ap.add_argument("--login", action="store_true", help="bots sign in as demo students (run setup first)")
     ap.add_argument("--bots", type=int, default=200, help="setup: how many demo students to create")
     a = ap.parse_args()
