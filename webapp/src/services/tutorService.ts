@@ -2,6 +2,7 @@ import "server-only";
 import { recordFlag } from "./activityService";
 import { geminiInlinePart, type AiAttachment } from "./aiFiles";
 import { backendSupabaseConfigured, getSupabaseAdmin, HttpError } from "../config/supabaseAdmin";
+import { throughAiCache } from "../lib/redisCache";
 import { serverCache } from "../lib/serverCache";
 import {
   STUDENT_STUDY_ONLY_REPLY,
@@ -447,55 +448,69 @@ export async function askGemini(
     .filter(Boolean)
     .join("\n\n");
 
-  // Stop trying more models after this much total time, so a student is never left waiting a minute.
-  const deadline = Date.now() + 28_000;
-  for (const model of modelsToTry) {
-    if (Date.now() > deadline) break;
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const askModels = async (): Promise<{
+    value: { text: string; matched: boolean; flag?: TutorFlag } | null;
+    keep: boolean;
+  }> => {
+    // Stop trying more models after this much total time, so a student is never left waiting a minute.
+    const deadline = Date.now() + 28_000;
+    for (const model of modelsToTry) {
+      if (Date.now() > deadline) break;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent`;
 
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: promptParts }, ...(attachment ? [geminiInlinePart(attachment)] : [])] }],
-          generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 1200,
-          },
-        }),
-        signal: AbortSignal.timeout(Math.max(3_000, Math.min(14_000, deadline - Date.now()))),
-      });
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: promptParts }, ...(attachment ? [geminiInlinePart(attachment)] : [])] }],
+            generationConfig: {
+              temperature: 0.4,
+              maxOutputTokens: 1200,
+            },
+          }),
+          signal: AbortSignal.timeout(Math.max(3_000, Math.min(14_000, deadline - Date.now()))),
+        });
 
-      if (!res.ok) {
-        console.warn(`Gemini model ${model} returned status ${res.status}`);
-        continue;
+        if (!res.ok) {
+          console.warn(`Gemini model ${model} returned status ${res.status}`);
+          continue;
+        }
+
+        const data: any = await res.json();
+        const rawText: string =
+          data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
+
+        if (!rawText) continue;
+
+        // A cut-off answer must not be repeated to the next person.
+        const complete = data?.candidates?.[0]?.finishReason === "STOP";
+        const sanitized = rawText.replace(/[\u2014\u2013]/g, "-");
+
+        if (role === "student") {
+          const { text, flag } = parseTutorTag(sanitized);
+          if (!text) continue;
+          return { value: { text, matched: true, flag }, keep: complete && !flag };
+        }
+
+        return { value: { text: sanitized, matched: true }, keep: complete };
+      } catch (err: any) {
+        console.warn(`Model ${model} fetch failed:`, err?.message);
       }
-
-      const data: any = await res.json();
-      const rawText: string =
-        data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
-
-      if (!rawText) continue;
-
-      const sanitized = rawText.replace(/[\u2014\u2013]/g, "-");
-
-      if (role === "student") {
-        const { text, flag } = parseTutorTag(sanitized);
-        if (!text) continue;
-        return { text, matched: true, flag };
-      }
-
-      return { text: sanitized, matched: true };
-    } catch (err: any) {
-      console.warn(`Model ${model} fetch failed:`, err?.message);
     }
-  }
 
-  return null;
+    return { value: null, keep: false };
+  };
+
+  // A file is personal to the student who sent it, so those answers are never shared.
+  if (attachment) return (await askModels()).value;
+  return throughAiCache(
+    JSON.stringify([preferredModel, systemPrompt, promptParts.replace(/[ \t]+/g, " ")]),
+    askModels
+  );
 }
 
 /**

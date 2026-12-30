@@ -270,13 +270,21 @@ export async function handleTeacherOverview(req: BackendRequest): Promise<Backen
           .order("id")
           .range(from, to)
       ),
-      fetchAll<DailyRow>((from, to) =>
+      // One xp_log "qotd" row per question a student answered; detail holds their best try.
+      fetchAll<{ student_id: string; created_at: string; detail: { correct?: boolean } | null }>((from, to) =>
         db
-          .from("daily_attempts")
-          .select("student_id, is_correct, submitted_date")
-          .gte("submitted_date", since7)
+          .from("xp_log")
+          .select("student_id, created_at, detail")
+          .eq("kind", "qotd")
+          .gte("created_at", `${since7}T00:00:00+05:30`)
           .order("id")
           .range(from, to)
+      ).then((rows) =>
+        rows.map((r): DailyRow => ({
+          student_id: r.student_id,
+          is_correct: Boolean(r.detail?.correct),
+          submitted_date: new Date(Date.parse(r.created_at) + 5.5 * 3600_000).toISOString().slice(0, 10),
+        }))
       ),
       db
         .from("tests")

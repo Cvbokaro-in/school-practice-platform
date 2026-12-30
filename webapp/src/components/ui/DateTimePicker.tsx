@@ -52,11 +52,20 @@ export default function DateTimePicker({
 
   useEffect(() => {
     if (!open) return;
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
+    // Scroll fires many times a frame; measure once per frame.
+    let frame = 0;
+    const schedule = () => {
+      frame ||= requestAnimationFrame(() => {
+        frame = 0;
+        place();
+      });
+    };
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
     return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
     };
   }, [open]);
 

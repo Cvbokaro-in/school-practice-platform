@@ -38,7 +38,7 @@ BoardPrep stores emails of students, who may be under 18. Before real students s
 
 - **Turn off public sign-ups in Supabase Auth** (Authentication → Providers → Email → disable "Allow new users to sign up"). `can_sign_in` is checked by the sign-in screen, but it cannot stop someone creating an account directly through Supabase Auth. Accounts must come from the school list only.
 - **Never set `BOARDPREP_DEMO_LOGIN=1` on a public server.** It is a local demo flag; `start.sh` / `start.bat` set it for local runs and print a warning. Without it, the build rejects `009` and `Bearer admin`.
-- **Temporary: remove the `@boardprep.local` login before real use.** Any such email signs in as a student without a code, on every build. Steps are in `webapp/src/config/testLogin.ts`.
+- **`@boardprep.local` accounts are ranking data only.** They cannot sign in.
 - **Run `npm run migrate` after pulling.** It applies the column grants that hide QOTD answer keys and `daily_questions.sample_answer` from browser roles.
 
 ## Tool tips for the team

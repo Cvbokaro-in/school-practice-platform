@@ -16,6 +16,7 @@ import {
 } from "@/lib/revisionClient";
 import Select from "@/components/ui/Select";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import SkeletonList from "@/components/SkeletonList";
 
 export default function RevisionUploadPage() {
   const session = useSession();
@@ -61,6 +62,7 @@ export default function RevisionUploadPage() {
   const [revSuccess, setRevSuccess] = useState<string | null>(null);
   const [lastUploadedSheet, setLastUploadedSheet] = useState<RevisionSheetItem | null>(null);
   const [uploadedSheets, setUploadedSheets] = useState<RevisionSheetItem[]>([]);
+  const [loadingSheets, setLoadingSheets] = useState(true);
   const [deleteCandidate, setDeleteCandidate] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -94,6 +96,8 @@ export default function RevisionUploadPage() {
       setUploadedSheets(customSheets);
     } catch {
       // Local custom sheets are already displayed
+    } finally {
+      setLoadingSheets(false);
     }
   };
 
@@ -350,11 +354,17 @@ export default function RevisionUploadPage() {
         </form>
 
         {/* List of Uploaded Revision Sheets for Selected Class */}
-        {classRevisionSheets.length > 0 && (
-          <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px solid var(--line)" }}>
-            <h3 style={{ margin: "0 0 0.65rem", fontSize: "1.05rem" }}>
-              Uploaded Revision Sheets for Class {classLevel}
-            </h3>
+        <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px solid var(--line)" }}>
+          <h3 style={{ margin: "0 0 0.65rem", fontSize: "1.05rem" }}>
+            Uploaded Revision Sheets for Class {classLevel}
+          </h3>
+          {classRevisionSheets.length === 0 ? (
+            loadingSheets ? (
+              <SkeletonList label="Loading revision sheets" />
+            ) : (
+              <p className="muted">No revision sheets uploaded for Class {classLevel} yet.</p>
+            )
+          ) : (
             <ul className="tch-list">
               {classRevisionSheets.map((s) => (
                 <li key={s.id} className="tch-item">
@@ -378,8 +388,8 @@ export default function RevisionUploadPage() {
                 </li>
               ))}
             </ul>
-          </div>
-        )}
+          )}
+        </div>
       </section>
 
       {/* Confirmation Warning Modal */}

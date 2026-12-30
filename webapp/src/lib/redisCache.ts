@@ -1,5 +1,6 @@
 import "server-only";
 import "../config/rootEnv";
+import { createHash } from "node:crypto";
 import { createClient } from "redis";
 
 /**
@@ -58,6 +59,31 @@ export async function throughRedis<T>(
   if (sharedKey && value !== undefined) {
     void redis.set(sharedKey, JSON.stringify(value), { EX: TTL_SECONDS }).catch(() => {});
   }
+  return value;
+}
+
+const AI_TTL_SECONDS = 24 * 60 * 60;
+
+/**
+ * Reuses the AI's answer to an identical question. `input` is everything sent to the model, so a prompt edit
+ * starts fresh. `ask` returns `keep: false` for answers that must not be repeated. Failures are never stored.
+ */
+export async function throughAiCache<T>(
+  input: string,
+  ask: () => Promise<{ value: T; keep: boolean }>,
+  redis = getClient()
+): Promise<T> {
+  if (!redis) return (await ask()).value;
+  const key = `bp:ai:${createHash("sha256").update(input).digest("hex")}`;
+  await connected;
+  try {
+    const hit = await redis.get(key);
+    if (hit !== null) return JSON.parse(hit) as T;
+  } catch {
+    // fall through to the AI
+  }
+  const { value, keep } = await ask();
+  if (keep) void redis.set(key, JSON.stringify(value), { EX: AI_TTL_SECONDS }).catch(() => {});
   return value;
 }
 

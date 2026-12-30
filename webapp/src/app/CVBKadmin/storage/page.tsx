@@ -7,6 +7,7 @@ import { useAdminClass } from "@/components/admin/AdminShell";
 import Icon from "@/components/Icon";
 import StatValue from "@/components/StatValue";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import SkeletonList from "@/components/SkeletonList";
 import { count } from "@/lib/format";
 import Select from "@/components/ui/Select";
 import { SUBJECTS_BY_CLASS } from "@/lib/subjects";
@@ -130,6 +131,7 @@ export default function AdminStoragePage() {
   const [orphanedFiles, setOrphanedFiles] = useState<OrphanFileItem[]>([]);
   const [brokenLinks, setBrokenLinks] = useState<BrokenLinkItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [checked, setChecked] = useState(false); // an audit actually came back
   const [busyId, setBusyId] = useState("");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
@@ -326,6 +328,7 @@ export default function AdminStoragePage() {
       orphanedFiles?: OrphanFileItem[];
       brokenLinks?: BrokenLinkItem[];
     }) => {
+      setChecked(true);
       if (json.summary) setSummary(json.summary);
       setRevisionSheets(json.revisionSheets ?? []);
       setPyqs(json.pyqs ?? []);
@@ -725,6 +728,17 @@ export default function AdminStoragePage() {
     setError("");
     setNotice("");
 
+    // Show the new state at once; publishing moves no files, so there is nothing to re-audit.
+    const show = (published: boolean) => {
+      if (itemType === "revision") {
+        setRevisionSheets((list) => list.map((r) => (r.id === id ? { ...r, isPublished: published } : r)));
+        return;
+      }
+      setMockTests((list) => list.map((m) => (m.id === id ? { ...m, isPublished: published } : m)));
+      setSummary((s) => ({ ...s, publishedMockTests: s.publishedMockTests + (published ? 1 : -1) }));
+    };
+    show(!currentPublished);
+
     try {
       const token = await getAccessToken();
       const res = await fetch("/api/admin/storage", {
@@ -749,11 +763,13 @@ export default function AdminStoragePage() {
           ? `Published "${title}".`
           : `Archived / unpublished "${title}".`
       );
-      await loadStorageData(true);
+      invalidateClientCache("admin:storage:");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to toggle publish status.");
+      show(currentPublished);
+      setNotice("");
+      setError(`"${title}" was not ${currentPublished ? "archived" : "published"}. ${e instanceof Error ? e.message : ""}`.trim());
     } finally {
-      setBusyId("");
+      setBusyId((current) => (current === id ? "" : current));
     }
   }
 
@@ -1503,7 +1519,9 @@ export default function AdminStoragePage() {
         {/* TAB 1: Revision Sheets */}
         {activeTab === "revision" && (
           <ul className="tch-list">
-            {filteredRevisions.length === 0 ? (
+            {loading && filteredRevisions.length === 0 ? (
+              <li><SkeletonList label="Loading revision sheets" /></li>
+            ) : filteredRevisions.length === 0 ? (
               <li className="tch-item" style={{ justifyContent: "center", padding: "2rem" }}>
                 <span className="muted">No revision sheets found for the selected class filter.</span>
               </li>
@@ -1689,6 +1707,7 @@ export default function AdminStoragePage() {
                           <button
                             type="button"
                             className="btn btn-ghost small"
+                            disabled={busyId === item.id}
                             onClick={() =>
                               void handleTogglePublish(
                                 item.id,
@@ -1728,7 +1747,9 @@ export default function AdminStoragePage() {
         {/* TAB 2: PYQ Papers */}
         {activeTab === "pyq" && (
           <ul className="tch-list">
-            {filteredPyqs.length === 0 ? (
+            {loading && filteredPyqs.length === 0 ? (
+              <li><SkeletonList label="Loading PYQ papers" /></li>
+            ) : filteredPyqs.length === 0 ? (
               <li className="tch-item" style={{ justifyContent: "center", padding: "2rem" }}>
                 <span className="muted">
                   No PYQ papers found for the selected class filter. Click &ldquo;+ Add PYQ Paper&rdquo; above to upload one.
@@ -1957,7 +1978,9 @@ export default function AdminStoragePage() {
         {/* TAB 3: Mock Tests */}
         {activeTab === "mock" && (
           <ul className="tch-list">
-            {filteredMocks.length === 0 ? (
+            {loading && filteredMocks.length === 0 ? (
+              <li><SkeletonList label="Loading mock tests" /></li>
+            ) : filteredMocks.length === 0 ? (
               <li className="tch-item" style={{ justifyContent: "center", padding: "2rem" }}>
                 <span className="muted">No mock tests found for the selected class filter.</span>
               </li>
@@ -2300,13 +2323,15 @@ export default function AdminStoragePage() {
               </form>
             )}
 
-            {orphanedFiles.length === 0 && brokenLinks.length === 0 ? (
+            {loading && orphanedFiles.length === 0 && brokenLinks.length === 0 ? (
+              <SkeletonList label="Checking files" />
+            ) : orphanedFiles.length === 0 && brokenLinks.length === 0 ? (
               <div
                 className="tch-item"
                 style={{ justifyContent: "center", padding: "2rem" }}
               >
                 <span className="muted">
-                  Every file matches its record. No leftover files or broken links found.
+                  {checked ? "Every file matches its record. No leftover files or broken links found." : "The files could not be checked."}
                 </span>
               </div>
             ) : (

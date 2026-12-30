@@ -776,14 +776,16 @@ export async function resetUserProgress(userId: string): Promise<{
 
   const db = getSupabaseAdmin();
 
-  // Clear test_attempts (which cascades to attempt_answers), test_progress, and daily_attempts
-  const [attemptsDel, progressDel, dailyDel] = await Promise.all([
+  // Clear test_attempts (which cascades to attempt_answers), test_progress, and Question of the Day tries
+  const [attemptsDel, progressDel, dailyDel, qotdDel] = await Promise.all([
     withTimeout(
       db.from("test_attempts").delete({ count: "exact" }).eq("student_id", id)
     ),
     withTimeout(db.from("test_progress").delete().eq("student_id", id)),
     withTimeout(db.from("daily_attempts").delete().eq("student_id", id)),
+    withTimeout(db.from("xp_log").delete().eq("student_id", id).in("kind", ["qotd", "qotd_try"])),
   ]);
+  if (qotdDel.error) console.warn("Question of the Day reset warning:", qotdDel.error.message);
 
   if (attemptsDel.error) {
     throw new HttpError(

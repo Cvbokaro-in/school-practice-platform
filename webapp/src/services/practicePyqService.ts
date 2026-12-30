@@ -209,6 +209,8 @@ export async function evaluatePracticePyq(id: string, userId: string, answers: R
   const score = results.reduce((s, r) => s + r.awarded, 0);
   const total = results.reduce((s, r) => s + r.marks, 0);
 
-  await getSupabaseAdmin().from("practice_pyq_attempts").insert({ pyq_id: id, user_id: userId, answers: Object.fromEntries(given), results, score, total });
+  const { error: saveError } = await getSupabaseAdmin().from("practice_pyq_attempts").insert({ pyq_id: id, user_id: userId, answers: Object.fromEntries(given), results, score, total });
+  // The student still gets the marking they waited for.
+  if (saveError) console.error("Could not save the practice paper attempt:", saveError.message);
   return { score, total, results };
 }

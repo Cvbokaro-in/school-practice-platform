@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "@/components/Icon";
 import CardDoodle from "@/components/CardDoodle";
+import SkeletonList from "@/components/SkeletonList";
 import {
   ANNOUNCEMENTS_SYNC_EVENT,
   loadLocalAnnouncements,
@@ -133,7 +134,7 @@ export default function StudentAnnouncements({
       )}
 
       {loading && announcements.length === 0 ? (
-        <p className="muted" role="status">Loading announcements...</p>
+        <SkeletonList rows={2} height={110} label="Loading announcements" />
       ) : announcements.length === 0 ? (
         <p className="muted">There are no current announcements for your class.</p>
       ) : (

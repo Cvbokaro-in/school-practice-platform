@@ -1,6 +1,5 @@
 import "server-only";
 import { getSupabaseAdmin, HttpError, backendSupabaseConfigured } from "../config/supabaseAdmin";
-import { isTestEmail } from "../config/testLogin";
 import { serverCache } from "../lib/serverCache";
 
 export const DOUBT_MIN = 10;
@@ -132,8 +131,6 @@ export async function createDoubt(
   input: DoubtInput,
   role: string = "student"
 ): Promise<DoubtRecord[]> {
-  // Below, an id without a profile is filed under some real student.
-  if (isTestEmail(studentId)) throw new HttpError(403, "Test logins cannot post doubts.");
   if (!backendSupabaseConfigured) {
     throw new HttpError(500, "Backend database is not configured.");
   }

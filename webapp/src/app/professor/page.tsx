@@ -8,6 +8,7 @@ import StatValue from "@/components/StatValue";
 import { count } from "@/lib/format";
 import type { DoodleName } from "@/components/CardDoodle";
 import OfferFrame from "@/components/OfferFrame";
+import SkeletonList from "@/components/SkeletonList";
 import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
 import { inSel, useClassChoice, useOverview } from "@/components/teacher/teacher";
 import { loadAllAnnouncements } from "@/lib/announcements";
@@ -33,6 +34,8 @@ export default function TeacherHomePage() {
 
   const [doubts, setDoubts] = useState<Doubt[] | null>(() => loadCachedAllDoubts() ?? null);
 
+  const [doubtsFailed, setDoubtsFailed] = useState(false);
+
   const refreshDoubts = useCallback(async (forceNetwork = false) => {
     try {
       const list = await loadAllDoubts({
@@ -40,8 +43,9 @@ export default function TeacherHomePage() {
         onUpdate: (synced) => setDoubts(synced),
       });
       setDoubts(list);
+      setDoubtsFailed(false);
     } catch {
-      setDoubts((now) => now ?? []);
+      setDoubtsFailed(true); // unknown, so never shown as "All caught up"
     }
   }, []);
 
@@ -258,9 +262,9 @@ export default function TeacherHomePage() {
             <span className="tch-stat-ico">
               <Icon name="doubt" size={20} />
             </span>
-            <span className="tch-stat-num"><StatValue loading={doubts === null}>{openDoubts.length}</StatValue></span>
+            <span className="tch-stat-num"><StatValue loading={doubts === null && !doubtsFailed}>{doubts === null ? dash : openDoubts.length}</StatValue></span>
             <span className="tch-stat-label">Open Doubts</span>
-            <span className="tch-stat-sub">{doubts !== null && openDoubts.length === 0 ? "All caught up" : "Waiting for an answer"}</span>
+            <span className="tch-stat-sub">{doubts === null ? (doubtsFailed ? "Could not load" : "Waiting for an answer") : openDoubts.length === 0 ? "All caught up" : "Waiting for an answer"}</span>
           </div>
         </div>
         {noResults && (
@@ -337,6 +341,12 @@ export default function TeacherHomePage() {
               Full report
             </Link>
           </div>
+          {ACTIVITIES.length === 0 &&
+            (loadingStats ? (
+              <SkeletonList height={32} label="Loading activity" />
+            ) : (
+              <p className="tch-empty">{live ? "No activity to show yet." : "Could not load this right now."}</p>
+            ))}
           <ul className="sd-topics">
             {ACTIVITIES.map((a) => {
               const pct = Math.round(

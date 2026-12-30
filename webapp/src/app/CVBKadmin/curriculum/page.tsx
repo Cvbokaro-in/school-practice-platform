@@ -7,6 +7,7 @@ import { useAdminClass } from "@/components/admin/AdminShell";
 import Icon from "@/components/Icon";
 import Select from "@/components/ui/Select";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import SkeletonList from "@/components/SkeletonList";
 
 type ChapterRecord = {
   id: string;
@@ -463,9 +464,7 @@ export default function AdminCurriculumPage() {
 
         {/* Ordered Chapters List */}
         {loading ? (
-          <div style={{ textAlign: "center", padding: "2rem" }}>
-            <p className="muted">Loading syllabus chapters...</p>
-          </div>
+          <SkeletonList rows={4} label="Loading syllabus chapters" />
         ) : activeChapters.length === 0 ? (
           <div
             className="card"

@@ -99,7 +99,7 @@ function RevisionViewerContent() {
                 textOverflow: "ellipsis",
               }}
             >
-              {title || "Loading revision sheet..."}
+              {title || (loading ? "Loading revision sheet..." : "Revision sheet")}
             </h2>
             {summary && (
               <small
@@ -133,17 +133,7 @@ function RevisionViewerContent() {
       {/* Main Document Viewer */}
       <div style={{ flex: 1, position: "relative", backgroundColor: "#1e1e1e" }}>
         {loading && (
-          <div
-            style={{
-              display: "flex",
-              height: "100%",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "var(--ink-muted)",
-            }}
-          >
-            Loading revision sheet PDF...
-          </div>
+          <div className="skeleton" style={{ height: "100%" }} role="status" aria-label="Loading revision sheet PDF" />
         )}
 
         {errorMsg && (

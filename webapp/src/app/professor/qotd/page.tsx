@@ -20,12 +20,16 @@ import {
 import { ApiError } from "@/lib/apiAuth";
 import DateTimePicker from "@/components/ui/DateTimePicker";
 import Select from "@/components/ui/Select";
+import SkeletonList from "@/components/SkeletonList";
 
 export default function QotdPage() {
   const { sel } = useClassChoice();
   const classLevelInit = sel === "all" ? undefined : sel.startsWith("12") ? "12" : "10";
-  const [questions, setQuestions] = useState<QotdQuestion[]>([]);
+  const [allQuestions, setQuestions] = useState<QotdQuestion[]>([]);
+  const [removing, setRemoving] = useState<string[]>([]); // hidden while the delete is on its way
+  const questions = allQuestions.filter((q) => !removing.includes(q.id));
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
 
@@ -71,18 +75,25 @@ export default function QotdPage() {
   async function fetchQuestions() {
     const classLevelParam = sel === "all" ? undefined : sel.startsWith("12") ? "12" : "10";
     const cached = getCachedTeacherQotd({ classLevel: classLevelParam });
+    setLoadFailed(false);
     if (cached) {
       setQuestions(cached);
       setLoading(false);
     } else {
+      setQuestions([]);
       setLoading(true);
     }
-    const data = await loadTeacherQotd({ classLevel: classLevelParam }, (synced) => {
-      setQuestions(synced);
+    try {
+      const data = await loadTeacherQotd({ classLevel: classLevelParam }, (synced) => {
+        setQuestions(synced);
+        setLoading(false);
+      });
+      setQuestions(data);
+    } catch {
+      setLoadFailed(true);
+    } finally {
       setLoading(false);
-    });
-    setQuestions(data);
-    setLoading(false);
+    }
   }
 
   const allSubjects = Array.from(new Set([...BUILTIN_SUBJECTS, ...customSubjects]));
@@ -217,14 +228,15 @@ export default function QotdPage() {
 
   async function handleDelete(id: string) {
     if (!confirm("Are you sure you want to delete this Question of the Day?")) return;
-    const ok = await deleteQotdQuestion(id);
+    setRemoving((ids) => [...ids, id]);
+    const ok = await deleteQotdQuestion(id).catch(() => false);
     if (ok) {
+      setQuestions((list) => list.filter((q) => q.id !== id));
       setStatusMessage("Question deleted.");
-      fetchQuestions();
       setTimeout(() => setStatusMessage(""), 3000);
-    } else {
-      alert("Failed to delete question. Please try again.");
     }
+    setRemoving((ids) => ids.filter((x) => x !== id));
+    if (!ok) alert("Failed to delete question. It is back in the list. Please try again.");
   }
 
   // Filtered questions
@@ -356,8 +368,13 @@ export default function QotdPage() {
       {/* Question List Cards */}
       <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
         {loading ? (
-          <div className="notice" style={{ textAlign: "center", padding: "2rem" }}>
-            Loading questions...
+          <SkeletonList rows={3} height={160} label="Loading questions" />
+        ) : loadFailed && questions.length === 0 ? (
+          <div className="notice" role="alert">
+            Could not load the questions. Check your connection.{" "}
+            <button type="button" className="btn btn-ghost small" onClick={() => void fetchQuestions()}>
+              Try again
+            </button>
           </div>
         ) : filteredQuestions.length === 0 ? (
           <div className="card" style={{ textAlign: "center", padding: "2.5rem 1rem", border: "1.5px dashed var(--line)" }}>

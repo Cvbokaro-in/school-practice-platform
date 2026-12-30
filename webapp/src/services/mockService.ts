@@ -4,9 +4,9 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getSupabaseAdmin, HttpError, supabaseIsConfigured } from "../config/supabaseAdmin";
-import { isTestEmail } from "../config/testLogin";
 import { comparableMath } from "../lib/mathText";
 import { serverCache } from "../lib/serverCache";
+import { fetchAll } from "../lib/fetchAll";
 import {
   chapterName as sampleChapterName,
   questionById as sampleQuestionById,
@@ -327,12 +327,12 @@ export async function evaluateSubjectiveAnswerWithAI(params: {
       if (Date.now() >= giveUpAt) break;
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      )}:generateContent`;
 
       try {
         const res = await fetch(url, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemPrompt }] },
             contents: [{ role: "user", parts: [{ text: userPrompt }] }],
@@ -936,33 +936,46 @@ async function listTestsUncached(filters?: {
   if (rows.length === 0) return [];
 
   const testIds = rows.map((t) => String(t.id));
-  const { data: tqRows, error: tqErr } = await db
-    .from("test_questions")
-    .select("test_id, question_id, question_order")
-    .in("test_id", testIds)
-    .order("question_order", { ascending: true });
-  if (tqErr) throw tqErr;
+  const tqRows = await fetchAll<{ test_id: string; question_id: string; question_order: number }>((from, to) =>
+    db
+      .from("test_questions")
+      .select("test_id, question_id, question_order")
+      .in("test_id", testIds)
+      .order("test_id")
+      .order("question_order", { ascending: true })
+      .range(from, to)
+  );
 
   const questionIds = [
-    ...new Set((tqRows ?? []).map((r) => String(r.question_id))),
+    ...new Set(tqRows.map((r) => String(r.question_id))),
   ];
   const qById = new Map<string, Question>();
 
   if (questionIds.length > 0) {
-    const { data: qRows, error: qErr } = await db
-      .from("questions")
-      .select(
-        "id, class_level, subject_id, chapter_id, type, text, marks, options, source_year, source_label"
+    // Ids go in the URL, so ask in batches that also stay under the row limit.
+    const batches: string[][] = [];
+    for (let i = 0; i < questionIds.length; i += 200) batches.push(questionIds.slice(i, i + 200));
+    const qRows = (
+      await Promise.all(
+        batches.map(async (ids) => {
+          const { data, error } = await db
+            .from("questions")
+            .select(
+              "id, class_level, subject_id, chapter_id, type, text, marks, options, source_year, source_label"
+            )
+            .in("id", ids);
+          if (error) throw error;
+          return data ?? [];
+        })
       )
-      .in("id", questionIds);
-    if (qErr) throw qErr;
+    ).flat();
 
     const { data: chapRows } = await db.from("chapters").select("id, name");
     const chapMap = new Map<string, string>(
       (chapRows ?? []).map((c) => [String(c.id), String(c.name)])
     );
 
-    for (const r of qRows ?? []) {
+    for (const r of qRows) {
       const id = String(r.id);
       const chapterId = String(r.chapter_id);
       qById.set(id, {
@@ -1488,7 +1501,11 @@ export async function submitTestAttempt(
           earned_marks: item.earned,
         }))
       );
-      if (answersErr) console.error("Attempt saved without its answers:", answersErr.message);
+      if (answersErr) {
+        console.error("Could not save the answers:", answersErr.message);
+        await db.from("test_attempts").delete().eq("id", attemptId); // no half-saved attempts
+        throw new HttpError(503, "Your test could not be saved. Please try again.");
+      }
     }
     await db
       .from("test_progress")
@@ -1735,10 +1752,6 @@ export async function saveTestProgress(
     updated_at: nowIso,
   };
 
-  // Test logins have no database row, and anyone can make up any number of them: nothing is kept for them on the server
-  // (the browser has its own copy of the answers).
-  if (isTestEmail(userId)) return { success: true };
-
   // Update server memory immediately so GET /api/mocks/progress is instant
   serverCache.set(
     `progress:${userId}:${testId}`,
@@ -1754,7 +1767,8 @@ export async function saveTestProgress(
   if (supabaseIsConfigured) {
     serverCache.enqueueWriteBehind(`progress:${userId}:${testId}`, async () => {
       const supabase = getSupabaseAdmin();
-      await supabase.from("test_progress").upsert(rowPayload);
+      const { error } = await supabase.from("test_progress").upsert(rowPayload);
+      if (error) throw error;
     });
   }
   return { success: true };

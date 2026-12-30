@@ -88,6 +88,7 @@ const diskPersistenceDisabled = () => process.env.SERVER_CACHE_DISK === "0";
 class ServerCacheManager {
   private store = new Map<string, CacheEntry>();
   private inFlight = new Map<string, Promise<unknown>>();
+  private inFlightTags = new Map<string, string[]>();
   private writeBehindQueue = new Map<string, () => Promise<void>>();
   private writeBehindTimer: ReturnType<typeof setTimeout> | null = null;
   private diskSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -347,17 +348,21 @@ class ServerCacheManager {
       return existingPromise;
     }
 
-    const promise = (async () => {
+    let promise!: Promise<T>;
+    // eslint-disable-next-line prefer-const -- TypeScript rejects a const that its own closure reads
+    promise = (async () => {
       try {
         const freshValue = await throughRedis(key, fetcher, options?.forceRefresh);
-        this.set(key, freshValue, options);
+        // Dropped by an invalidation meanwhile: the value may predate the write, so hand it back without keeping it.
+        if (this.inFlight.get(key) === promise) this.set(key, freshValue, options);
         return freshValue;
       } finally {
-        this.inFlight.delete(key);
+        if (this.inFlight.get(key) === promise) this.inFlight.delete(key);
       }
     })();
 
     this.inFlight.set(key, promise);
+    this.inFlightTags.set(key, options?.tags ?? []);
     return promise;
   }
 
@@ -403,12 +408,20 @@ class ServerCacheManager {
     }
   }
 
+  private dropInFlight(matches: (key: string, tags: string[]) => boolean) {
+    for (const key of this.inFlight.keys()) {
+      if (matches(key, this.inFlightTags.get(key) ?? [])) this.inFlight.delete(key);
+    }
+  }
+
   invalidateKey(key: string) {
+    this.dropInFlight((k) => k === key);
     this.store.delete(key);
     this.scheduleDiskSave();
   }
 
   invalidateByPrefix(...prefixes: string[]) {
+    this.dropInFlight((k) => prefixes.some((p) => k.startsWith(p)));
     for (const key of this.store.keys()) {
       if (prefixes.some((p) => key.startsWith(p))) {
         this.store.delete(key);
@@ -425,6 +438,7 @@ class ServerCacheManager {
   /** This server's memory only; the shared Redis copy stays. */
   invalidateLocalByTags(...tags: string[]) {
     const tagSet = new Set(tags);
+    this.dropInFlight((_, keyTags) => keyTags.some((t) => tagSet.has(t)));
     for (const [key, entry] of this.store.entries()) {
       for (const t of entry.tags) {
         if (tagSet.has(t)) {

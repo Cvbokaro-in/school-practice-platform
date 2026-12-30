@@ -10,13 +10,11 @@ export default function PracticePyqList() {
   const [classLevel] = useClassLevel();
   const [papers, setPapers] = useState<PracticePaper[] | null>(null);
   const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    fetchPracticePapers().then(setPapers, (e: unknown) => {
-      setError(e instanceof Error ? e.message : "Could not load the papers.");
-      setPapers([]);
-    });
-  }, []);
+    fetchPracticePapers().then(setPapers, (e: unknown) => setError(e instanceof Error ? e.message : "Could not load the papers."));
+  }, [reload]);
 
   const mine = (papers ?? []).filter((p) => p.classLevel === classLevel);
   return (
@@ -27,9 +25,14 @@ export default function PracticePyqList() {
         <p style={{ margin: 0 }}>Papers added by your teachers. Answer the whole paper, hand it in once and the AI marks every question.</p>
         <ClassNote classLevel={classLevel} />
       </div>
-      {error && <p className="notice" role="alert">{error}</p>}
+      {error && (
+        <p className="notice" role="alert">
+          {error}{" "}
+          <button type="button" className="btn btn-ghost small" onClick={() => { setError(""); setReload((n) => n + 1); }}>Try again</button>
+        </p>
+      )}
       {papers === null ? (
-        <div className="skeleton" style={{ height: 160 }} aria-busy="true" />
+        !error && <div className="skeleton" style={{ height: 160 }} aria-busy="true" />
       ) : mine.length === 0 ? (
         <div className="card"><h3>No practice papers yet</h3><p className="muted">Your teachers have not added any for Class {classLevel}. Check back soon.</p></div>
       ) : (

@@ -9,6 +9,8 @@ import { getCached, invalidateClientCache, swrFetch } from "@/lib/clientCache";
 import { subjectById } from "@/data/contentMeta";
 import Icon from "@/components/Icon";
 import StatValue from "@/components/StatValue";
+import SkeletonList from "@/components/SkeletonList";
+import ConfirmDialog from "@/components/ui/ConfirmDialog";
 
 type DoubtStatus =
   | "open"
@@ -116,7 +118,9 @@ export default function AdminDoubts() {
   const [modTextDraft, setModTextDraft] = useState<string>("");
   const [discardReason, setDiscardReason] = useState<Record<string, string>>({});
   const [discardingId, setDiscardingId] = useState<string | null>(null);
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [toDelete, setToDelete] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const waiting = rows === null && !error;
 
   const call = useCallback(
@@ -150,7 +154,6 @@ export default function AdminDoubts() {
       if (json.tutorTelemetry) {
         setTelemetry(json.tutorTelemetry);
       }
-      setError("");
     };
     try {
       if (forceNetwork) {
@@ -168,9 +171,8 @@ export default function AdminDoubts() {
       );
       applyData(data);
     } catch (e) {
-      const cached = getCached<{ doubts?: DoubtRow[]; tutorTelemetry?: TutorTelemetry }>("admin:doubts");
-      if (!cached) {
-        setRows([]);
+      if (forceNetwork || !getCached("admin:doubts")) {
+        setRows((prev) => prev ?? []);
         setError(e instanceof Error ? e.message : "Could not load doubts.");
       }
     }
@@ -180,102 +182,125 @@ export default function AdminDoubts() {
     if (session.admin || session.role === "admin") void load();
   }, [session.admin, session.role, load]);
 
-  async function sendResolution(id: string) {
-    const answer = (draft[id] ?? "").trim();
-    if (!answer) return;
-    setBusy(id);
+  async function refresh() {
+    setRefreshing(true);
+    setError("");
+    setNotice("");
+    await load(true);
+    setRefreshing(false);
+  }
+
+  // Shows the change at once, and puts the row back if the server refuses it. A null patch removes the row.
+  async function change(
+    id: string,
+    patch: Partial<DoubtRow> | null,
+    request: { method: string; body: unknown; query?: string },
+    done: string,
+    failed: string
+  ): Promise<boolean> {
+    const index = rows?.findIndex((r) => r.id === id) ?? -1;
+    const before = rows?.[index];
+    if (!before) return false;
+    setRows((prev) =>
+      prev && (patch ? prev.map((r) => (r.id === id ? { ...r, ...patch } : r)) : prev.filter((r) => r.id !== id))
+    );
+    setBusy((b) => new Set(b).add(id));
+    setError("");
     setNotice("");
     try {
-      await call({
-        method: "PATCH",
-        body: { id, answer, action: "resolve", status: "resolved" },
-      });
-      setDraft((d) => ({ ...d, [id]: "" }));
-      setNotice("Posted official resolution and marked doubt as Resolved.");
-      await load(true);
+      await call(request);
+      setNotice(done);
+      void load(true);
+      return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save the answer.");
+      setRows((prev) => {
+        if (!prev) return prev;
+        if (patch) return prev.map((r) => (r.id === id ? before : r));
+        const restored = prev.filter((r) => r.id !== id);
+        restored.splice(index, 0, before);
+        return restored;
+      });
+      setError(`${failed} ${e instanceof Error ? e.message : ""}`.trim());
+      return false;
     } finally {
-      setBusy("");
+      setBusy((b) => {
+        const next = new Set(b);
+        next.delete(id);
+        return next;
+      });
     }
   }
 
+  async function sendResolution(id: string) {
+    const answer = (draft[id] ?? "").trim();
+    if (!answer) return;
+    const ok = await change(
+      id,
+      { status: "resolved", answer, is_overdue: false, isOverdue: false },
+      { method: "PATCH", body: { id, answer, action: "resolve", status: "resolved" } },
+      "Posted official resolution and marked doubt as Resolved.",
+      "The answer was not saved."
+    );
+    if (ok) setDraft((d) => ({ ...d, [id]: "" }));
+  }
+
   async function handleSaveModeration(id: string) {
-    if (modTextDraft.trim().length < 5) {
+    const text = modTextDraft.trim();
+    if (text.length < 5) {
       setError("Doubt text must be at least 5 characters.");
       return;
     }
-    setBusy(id);
-    setNotice("");
-    try {
-      await call({
-        method: "PATCH",
-        body: { id, action: "moderate", text: modTextDraft.trim() },
-      });
-      setModeratingId(null);
-      setNotice("Moderated student doubt text.");
-      await load(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not update doubt text.");
-    } finally {
-      setBusy("");
+    setModeratingId(null);
+    const ok = await change(
+      id,
+      { text },
+      { method: "PATCH", body: { id, action: "moderate", text } },
+      "Moderated student doubt text.",
+      "The doubt text was not updated."
+    );
+    if (!ok) {
+      setModeratingId(id);
+      setModTextDraft(text);
     }
   }
 
   async function handleToggleStatus(id: string, nextStatus: DoubtStatus) {
-    setBusy(id);
-    setNotice("");
-    try {
-      await call({
-        method: "PATCH",
-        body: { id, action: "status", status: nextStatus },
-      });
-      setNotice(`Updated doubt status to ${nextStatus.toUpperCase()}.`);
-      await load(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not update status.");
-    } finally {
-      setBusy("");
-    }
+    await change(
+      id,
+      { status: nextStatus, is_overdue: undefined, isOverdue: undefined },
+      { method: "PATCH", body: { id, action: "status", status: nextStatus } },
+      `Updated doubt status to ${nextStatus.toUpperCase()}.`,
+      "The doubt status was not changed."
+    );
   }
 
   async function handleDiscard(id: string) {
-    setBusy(id);
-    setNotice("");
-    try {
-      const reason =
-        (discardReason[id] ?? "").trim() ||
-        "Discarded as spam or invalid question";
-      await call({
-        method: "PATCH",
-        body: { id, action: "discard", status: "discarded", reason },
-      });
-      setDiscardingId(null);
-      setNotice("Marked doubt as Discarded.");
-      await load(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not discard the doubt.");
-    } finally {
-      setBusy("");
-    }
+    const reason =
+      (discardReason[id] ?? "").trim() ||
+      "Discarded as spam or invalid question";
+    setDiscardingId(null);
+    const ok = await change(
+      id,
+      { status: "discarded", answer: reason, is_overdue: false, isOverdue: false },
+      { method: "PATCH", body: { id, action: "discard", status: "discarded", reason } },
+      "Marked doubt as Discarded.",
+      "The doubt was not discarded."
+    );
+    if (!ok) setDiscardingId(id);
   }
 
   async function handleDeletePermanent(id: string) {
-    setBusy(id);
-    setNotice("");
-    try {
-      await call({
+    await change(
+      id,
+      null,
+      {
         method: "DELETE",
         query: `id=${encodeURIComponent(id)}&action=delete&permanent=true`,
         body: { id, action: "delete", permanent: true },
-      });
-      setNotice("Permanently deleted inappropriate doubt post.");
-      await load(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not delete the doubt.");
-    } finally {
-      setBusy("");
-    }
+      },
+      "Permanently deleted inappropriate doubt post.",
+      "The doubt was not deleted."
+    );
   }
 
   const allDoubts = useMemo(() => rows ?? [], [rows]);
@@ -435,9 +460,10 @@ export default function AdminDoubts() {
           <button
             type="button"
             className="btn btn-secondary small"
-            onClick={() => void load()}
+            disabled={refreshing}
+            onClick={() => void refresh()}
           >
-            Refresh
+            {refreshing ? "Refreshing..." : "Refresh"}
           </button>
         </div>
 
@@ -489,9 +515,7 @@ export default function AdminDoubts() {
             </div>
 
             {rows === null ? (
-              <p className="muted" style={{ textAlign: "center", padding: "2rem" }}>
-                Loading student doubts...
-              </p>
+              <SkeletonList rows={3} height={140} label="Loading student doubts" />
             ) : filteredDoubts.length === 0 ? (
               <div
                 className="card"
@@ -585,7 +609,7 @@ export default function AdminDoubts() {
                             <button
                               type="button"
                               className="btn btn-secondary small"
-                              disabled={busy === r.id}
+                              disabled={busy.has(r.id)}
                               onClick={() =>
                                 void handleToggleStatus(r.id, "pending")
                               }
@@ -597,7 +621,7 @@ export default function AdminDoubts() {
                             <button
                               type="button"
                               className="btn btn-secondary small"
-                              disabled={busy === r.id}
+                              disabled={busy.has(r.id)}
                               onClick={() => {
                                 setModeratingId(
                                   moderatingId === r.id ? null : r.id
@@ -615,8 +639,8 @@ export default function AdminDoubts() {
                           <button
                             type="button"
                             className="btn btn-ghost small"
-                            disabled={busy === r.id}
-                            onClick={() => void handleDeletePermanent(r.id)}
+                            disabled={busy.has(r.id)}
+                            onClick={() => setToDelete(r.id)}
                             style={{
                               minHeight: "32px",
                               fontSize: "0.78rem",
@@ -658,7 +682,7 @@ export default function AdminDoubts() {
                             <button
                               type="button"
                               className="btn btn-primary small"
-                              disabled={busy === r.id}
+                              disabled={busy.has(r.id)}
                               onClick={() => void handleSaveModeration(r.id)}
                             >
                               Save Moderated Text
@@ -744,11 +768,11 @@ export default function AdminDoubts() {
                                 <button
                                   type="button"
                                   className="btn btn-primary small"
-                                  disabled={busy === r.id}
+                                  disabled={busy.has(r.id)}
                                   onClick={() => void handleDiscard(r.id)}
                                   style={{ background: "var(--orange)" }}
                                 >
-                                  {busy === r.id
+                                  {busy.has(r.id)
                                     ? "Discarding..."
                                     : "Confirm Discard"}
                                 </button>
@@ -760,11 +784,11 @@ export default function AdminDoubts() {
                                 type="button"
                                 className="btn btn-primary small"
                                 disabled={
-                                  busy === r.id || !(draft[r.id] ?? "").trim()
+                                  busy.has(r.id) || !(draft[r.id] ?? "").trim()
                                 }
                                 onClick={() => void sendResolution(r.id)}
                               >
-                                {busy === r.id
+                                {busy.has(r.id)
                                   ? "Saving..."
                                   : r.answer
                                   ? "Update Official Resolution"
@@ -775,7 +799,7 @@ export default function AdminDoubts() {
                                 type="button"
                                 className="btn btn-ghost small"
                                 style={{ color: "var(--orange)" }}
-                                disabled={busy === r.id}
+                                disabled={busy.has(r.id)}
                                 onClick={() => setDiscardingId(r.id)}
                               >
                                 Discard / Dismiss
@@ -1036,6 +1060,21 @@ export default function AdminDoubts() {
           </div>
         )}
       </section>
+
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete this post?"
+          confirmLabel="Delete permanently"
+          tone="danger"
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => {
+            setToDelete(null);
+            void handleDeletePermanent(toDelete);
+          }}
+        >
+          The student&apos;s doubt and any answer to it are removed for good. This cannot be undone.
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

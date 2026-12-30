@@ -6,6 +6,7 @@ import { useSession } from "@/components/session";
 import CardDoodle from "@/components/CardDoodle";
 import ClassNote from "@/components/ClassNote";
 import MockFolders from "@/components/MockFolders";
+import SkeletonList from "@/components/SkeletonList";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { subjectById, testMarks } from "@/data/contentMeta";
@@ -66,7 +67,9 @@ export default function TestList({ type }: { type: "mock" | "revision" }) {
         </div>
       </div>
 
-      {list.length === 0 ? (
+      {list.length === 0 && readyFor !== classLevel ? (
+        <SkeletonList label={`Loading ${noun.toLowerCase()}`} height={96} />
+      ) : list.length === 0 ? (
         <div className="card">
           <h3>No {noun.toLowerCase()} for Class {classLevel} yet</h3>
           <p className="muted">New tests will appear here once they are added.</p>

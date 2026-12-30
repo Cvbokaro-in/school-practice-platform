@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getAccessToken } from "@/lib/apiAuth";
+import SkeletonList from "@/components/SkeletonList";
 
 type Student = { id: string; name: string; email: string; classLevel: number; section: string; seconds: Record<string, number>; totalXp: number };
 type Evt = { id: number; student_id: string; name: string; kind: string; item_key: string; xp: number; seconds: number; detail: Record<string, unknown>; created_at: string };
@@ -101,7 +102,7 @@ export default function AdminActivityLogPage() {
           </thead>
           <tbody>
             {shown.length === 0 ? (
-              <tr><td colSpan={AREAS.length + 3}>{loading ? "Loading..." : "No activity recorded yet."}</td></tr>
+              <tr><td colSpan={AREAS.length + 3}>{loading ? <SkeletonList height={32} label="Loading activity" /> : "No activity recorded yet."}</td></tr>
             ) : shown.map((s) => (
               <tr key={s.id}>
                 <td>
@@ -128,7 +129,7 @@ export default function AdminActivityLogPage() {
           </thead>
           <tbody>
             {events.length === 0 ? (
-              <tr><td colSpan={5}>{loading ? "Loading..." : "No XP events yet."}</td></tr>
+              <tr><td colSpan={5}>{loading ? <SkeletonList height={32} label="Loading XP events" /> : "No XP events yet."}</td></tr>
             ) : events.slice(0, 300).map((e) => (
               <tr key={e.id}>
                 <td><time dateTime={e.created_at}>{dateTime.format(new Date(e.created_at))}</time></td>

@@ -7,6 +7,7 @@ import { apiCall } from "@/lib/apiAuth";
 import type { LeaderEntry, LeaderboardData } from "@/functions/leaderboard";
 import "@/styles/leaderboard.css";
 import Select from "@/components/ui/Select";
+import SkeletonList from "@/components/SkeletonList";
 
 /* Section and whole-class rankings. Flame = days in a row (15 minutes a day), bolt = points. Each board shows a few rows around you; the arrows reveal people above and below. */
 
@@ -38,7 +39,8 @@ function useLeaderboard(classLevel?: 10 | 12, section?: string) {
     };
   }, [path, tick]);
 
-  return { data, error, loading, reload: () => setTick((n) => n + 1) };
+  // Clearing the error brings the skeleton back, so "Try again" cannot be clicked over and over.
+  return { data, error, loading, reload: () => { setError(null); setTick((n) => n + 1); } };
 }
 
 function Row({ e }: { e: LeaderEntry }) {
@@ -128,7 +130,7 @@ export default function Leaderboard({ staff = false }: { staff?: boolean }) {
       </p>
     );
   }
-  if (!data) return <p className="muted">{loading ? "Loading rankings…" : ""}</p>;
+  if (!data) return loading ? <SkeletonList rows={6} height={56} label="Loading rankings" /> : null;
 
   const { me } = data;
   return (

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiCall } from "@/lib/apiAuth";
+import SkeletonList from "@/components/SkeletonList";
 import type { Visit } from "@/functions/adminActivity";
 
 export const duration = (s: number) => (s < 60 ? `${s} sec` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min`);
@@ -38,7 +39,7 @@ export default function ActivityDialog({ studentId, name, onClose }: { studentId
         <h2 id="activity-title" className="cdlg-title">Activity: {name}</h2>
         <div className="cdlg-body">
           {error && <p className="cdlg-error" role="alert">{error}</p>}
-          {!visits && !error && <p>Loading...</p>}
+          {!visits && !error && <SkeletonList height={48} label="Loading activity" />}
           {visits?.length === 0 && <p>No activity recorded yet.</p>}
           {visits?.map((v) => (
             <section key={v.start} style={{ marginTop: "0.9rem" }}>
