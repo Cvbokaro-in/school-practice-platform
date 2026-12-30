@@ -8,6 +8,7 @@ friday 7        run menu item 7 straight away
 friday install  put it in ~/.local/bin and show it in every new SSH terminal
 --check         also assert that the boxes line up
 """
+import glob
 import json
 import os
 import platform
@@ -127,6 +128,33 @@ def disk(path):
     usage = shutil.disk_usage(path)
     percent = round(100 * usage.used / usage.total)
     return [bar(path, percent, Y), f"      {usage.used // 2**30}G of {usage.total // 2**30}G used"]
+
+
+def temperature():
+    """Hottest CPU sensor in degrees C, or None where the PC has none."""
+    paths = glob.glob("/sys/class/thermal/thermal_zone*/temp") + glob.glob("/sys/class/hwmon/hwmon*/temp*_input")
+    values = [int(v) / 1000 for v in (read(p).strip() for p in paths) if v.isdigit()]
+    return round(max(values)) if values else None
+
+
+def temp_text(temp):
+    if temp is None:
+        return "Temp  ?"
+    color = R if temp >= 85 else Y if temp >= 70 else G
+    return f"Temp  {color}{temp}°C{X}"
+
+
+_history = {"CPU": [], "RAM": [], "Temp": []}
+
+
+def graph(name, value, low=0, high=100, width=30):
+    """One line of blocks, newest on the right (kept for the last `width` redraws)."""
+    values = _history[name]
+    if value is not None:
+        values.append(value)
+        del values[:-width]
+    blocks = "▁▂▃▄▅▆▇█"
+    return "".join(blocks[max(0, min(7, int(8 * (v - low) / (high - low))))] for v in values)
 
 
 def local_ip():
@@ -284,7 +312,7 @@ def render():
                              f"Kernel   {platform.release()}",
                              f"Uptime   {seconds // 86400}d {seconds % 86400 // 3600}h {seconds % 3600 // 60}m",
                              f"Load     {load}"]),
-        ("CPU & MEMORY", [bar("CPU", cpu), bar("RAM", ram, G), bar("Swap", swap)]))
+        ("CPU & MEMORY", [bar("CPU", cpu), bar("RAM", ram, G), bar("Swap", swap), temp_text(temperature())]))
     lines += pair(
         ("DISK USAGE", disk("/") + (disk("/data") if os.path.ismount("/data") else [])
          + [f"{G}↓{X} Read      {disk_read:.1f} MB/s", f"{C}↑{X} Write     {disk_write:.1f} MB/s"]),
@@ -431,6 +459,13 @@ def container_usage():
     show("docker", "stats", "--no-stream", "--format", "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}")
 
 
+def busiest_programs():
+    print(f"{B}CPU temperature: {temperature() if temperature() is not None else '?'} °C{X}\n")
+    show("sh", "-c", "ps -eo pid,user:12,pcpu,pmem,comm --sort=-pcpu | head -16")
+    print(f"\n{B}Biggest memory users:{X}")
+    show("sh", "-c", "ps -eo pid,user:12,pcpu,pmem,comm --sort=-pmem | head -8")
+
+
 def start_stopped():
     names = [n for n in sh("docker", "ps", "-a", "--filter", "status=exited", "--format", "{{.Names}}").split()
              if n.startswith(("supabase_", "boardprep-"))]
@@ -462,6 +497,7 @@ MENU = [
     ("Requests, speed and errors", requests_info),
     ("Network and public addresses", network_info),
     ("CPU and memory of each container", container_usage),
+    ("Busiest programs and temperature", busiest_programs),
     ("Start stopped containers", start_stopped),
     ("Restart the school PC", restart_pc),
     ("Shut down the school PC", shut_down_pc),
@@ -476,6 +512,7 @@ def compact():
     """The narrow screen pinned at the left of the split view. Fits 46 columns by 35 rows."""
     cpu, down, up, disk_read, disk_write = cpu_and_network()
     ram, _ = memory()
+    temp = temperature()
     if time.monotonic() - _database[0] > 60 or not _database[0]:  # it leaves the PC, so ask once a minute
         _database[:] = time.monotonic(), database_ok()
     speed = response_ms()
@@ -490,6 +527,8 @@ def compact():
     lines += [dot(name, ok, "OK" if ok else "PROBLEM", 14) for name, ok in services]
     lines += [""] + [dot(*g, 14) for g in groups]
     lines += ["", bar("CPU", cpu), bar("RAM", ram, G), disk("/")[0].replace("/    ", "Disk "), ""]
+    lines += [f"{C}{graph('CPU', cpu)}{X} CPU", f"{G}{graph('RAM', ram)}{X} RAM",
+              f"{Y}{graph('Temp', temp, 30, 100)}{X} {temp_text(temp)}", ""]
     lines += [f"Reply time   {'no reply' if speed is None else f'{speed} ms'}",
               f"Visitors     {online()} signed in, {on_site()} on home page",
               f"Redis cache  {info.get('keyspace_hits', '?')} hits, {info.get('keyspace_misses', '?')} misses",
