@@ -6,7 +6,7 @@ RUN apt-get update \
 
 WORKDIR /app
 
-ARG REPO_URL=https://github.com/YOUR_USER/YOUR_REPO.git
+ARG REPO_URL=https://github.com/Cvbokaro-in/school-practice-platform.git
 ARG BRANCH=main
 ARG CACHEBUST=1
 
