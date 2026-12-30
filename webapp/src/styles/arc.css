@@ -272,7 +272,7 @@ body:has(.arc) .bg-doodles { display: none; }
   background-image:
     linear-gradient(rgba(246, 231, 214, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(246, 231, 214, 0.04) 1px, transparent 1px);
-  background-size: 56px 56px;
+  background-size: 30px 30px;
   z-index: 0;
   mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 85%);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 85%);

@@ -9,8 +9,8 @@ import { shouldSkipMotion } from "@/lib/lite";
  * property `--arc-block-rgb` so dark and light themes stay token-driven.
  * Idle pages paint nothing; touch, lite mode, and prefers-reduced-motion stay static.
  */
-const CELL = 56;
-const REACH = 240; // compact px radius of lit tiles around the pointer
+const CELL = 30;
+const REACH = 110; // compact px radius of lit tiles around the pointer
 const MAX_DPR = 1.5;
 
 type Cell = { c: number; r: number; v: number; seed: number };
@@ -103,11 +103,11 @@ export default function ArcBlocks() {
           if (d >= REACH) continue;
           // random whole tiles light up, denser near the pointer: separate pixels, never a smooth glow
           const f = 1 - d / REACH;
-          if (Math.random() > 0.04 + 0.5 * f * f) continue;
-          const v = 1;
+          if (Math.random() > 0.15 + 0.75 * f) continue;
+          const v = (0.35 + 0.65 * f) * (0.6 + 0.4 * Math.random()); // uneven strength, like the reference
           const key = `${c},${r}`;
           const old = cells.get(key);
-          if (old) old.v = v;
+          if (old) old.v = Math.max(old.v, v);
           else cells.set(key, { c, r, v, seed: hash(c, r) });
         }
       }
@@ -144,7 +144,7 @@ export default function ArcBlocks() {
       let x1 = -Infinity;
       let y1 = -Infinity;
 
-      const peakAlpha = isLight ? 0.55 : 0.6;
+      const peakAlpha = isLight ? 0.85 : 0.8;
 
       for (const [key, cell] of cells) {
         cell.v *= decay;
