@@ -179,6 +179,12 @@ def redis_info():
     return dict(line.split(":", 1) for line in out.splitlines() if ":" in line)
 
 
+def redis_speed(info):
+    """Data in and out of Redis right now (Redis's own average over the last few seconds)."""
+    return (f"in {info.get('instantaneous_input_kbps', '?')}  out {info.get('instantaneous_output_kbps', '?')} KB/s, "
+            f"{info.get('instantaneous_ops_per_sec', '?')} ops/s")
+
+
 def redis_rows():
     info = redis_info()
     if not info:
@@ -186,7 +192,8 @@ def redis_rows():
     return [f"Saved items          {sh('docker', 'exec', REDIS, 'redis-cli', 'dbsize')}",
             f"Answered from cache  {info.get('keyspace_hits', '?')}",
             f"Not in cache         {info.get('keyspace_misses', '?')}",
-            f"Memory used          {info.get('used_memory_human', '?')}"]
+            f"Memory used          {info.get('used_memory_human', '?')}",
+            f"Data speed           {redis_speed(info)}"]
 
 
 def connections():
@@ -480,6 +487,7 @@ def compact():
     lines += [f"Reply time   {'no reply' if speed is None else f'{speed} ms'}",
               f"Visitors     {online()} signed in, {on_site()} on home page",
               f"Redis cache  {info.get('keyspace_hits', '?')} hits, {info.get('keyspace_misses', '?')} misses",
+              f"Redis speed  {redis_speed(info)}",
               f"Network      down {down:.1f}  up {up:.1f} Mbps",
               f"Disk I/O     read {disk_read:.1f}  write {disk_write:.1f} MB/s",
               f"IP           {local_ip()}", ""]
