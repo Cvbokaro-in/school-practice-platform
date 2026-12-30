@@ -1,6 +1,7 @@
 /*!
  * The laptop and desktop sign-in lamp: the drawing, pull cord, animations and hum from "Lamp Login"
  * by Muhammad Ahmad, https://github.com/MuhammadAhmad67889/lamp-login (commit f026f8e), moved to React.
+ * Changed for BoardPrep: the cord stretches and swings from a fixed anchor.
  * Copyright (c) 2026 Muhammad Ahmad. MIT License, full text in public/licenses/lamp-login-MIT.txt.
  */
 import { useEffect, useRef } from "react";
@@ -38,7 +39,10 @@ function playHum() {
 
 export default function DeskLamp({ lit, onToggle, onColour }: { lit: boolean; onToggle: () => void; onColour: () => void }) {
   const svg = useRef<SVGSVGElement>(null);
-  const drag = useRef<{ from: number; by: number } | null>(null);
+  const cord = useRef<SVGLineElement>(null);
+  const knob = useRef<SVGGElement>(null);
+  const tip = useRef({ x: 0, y: 0 }); // how far the knob is from where it hangs, in the drawing's units
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
   const press = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -63,9 +67,18 @@ export default function DeskLamp({ lit, onToggle, onColour }: { lit: boolean; on
       { rotation: rest, svgOrigin: "205 165", duration: seconds(0.5), ease: "elastic.out(1, 0.5)" }
     );
   };
-  const letGo = (cord: SVGGElement) => {
+  const drawCord = () => {
+    const { x, y } = tip.current;
+    cord.current?.setAttribute("x2", String(238 + x));
+    cord.current?.setAttribute("y2", String(292 + y));
+    knob.current?.setAttribute("transform", `translate(${x} ${y})`);
+  };
+  const letGo = () => {
     drag.current = null;
-    gsap.to(cord, { y: 0, duration: seconds(0.9), ease: "elastic.out(1.2, 0.35)" });
+    // sideways and down spring back at different speeds, so a let-go knob loops and swings like a real one
+    gsap.to(tip.current, { x: 0, duration: seconds(1.8), ease: "elastic.out(1.3, 0.22)", onUpdate: drawCord });
+    gsap.to(tip.current, { y: 0, duration: seconds(1), ease: "elastic.out(1.2, 0.3)", onUpdate: drawCord });
+    if (stillness()) drawCord();
   };
 
   return (
@@ -152,28 +165,43 @@ export default function DeskLamp({ lit, onToggle, onColour }: { lit: boolean; on
           aria-pressed={lit}
           onKeyDown={(e) => pressed(e) && flip()}
           onPointerDown={(e) => {
+            e.preventDefault(); // no text selection or image drag while pulling
             e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { from: e.clientY, by: 0 };
+            gsap.killTweensOf(tip.current);
+            drag.current = { x: e.clientX - tip.current.x, y: e.clientY - tip.current.y, moved: false };
           }}
           onPointerMove={(e) => {
-            if (!drag.current) return;
-            drag.current.by = Math.max(0, Math.min(30, e.clientY - drag.current.from));
-            gsap.set(e.currentTarget, { y: drag.current.by });
+            const d = drag.current;
+            if (!d) return;
+            const box = svg.current!.getBoundingClientRect();
+            const unit = 1 / Math.min(box.width / 360, box.height / 460); // screen pixels to drawing units
+            const dx = (e.clientX - d.x) * unit;
+            const dy = (e.clientY - d.y) * unit;
+            if (Math.hypot(dx, dy) > 4) d.moved = true;
+            // rubber band: follows the pointer at first, resists more the further it goes
+            const limit = dy > 0 ? 110 : 16;
+            tip.current.x = 70 * Math.tanh(dx / 70);
+            tip.current.y = limit * Math.tanh(dy / limit);
+            drawCord();
           }}
-          onPointerUp={(e) => {
-            if (!drag.current) return;
-            const { by } = drag.current;
-            letGo(e.currentTarget);
-            if (by >= 14 || by < 4) flip(); // a real pull, or a plain click
+          onPointerUp={() => {
+            const d = drag.current;
+            if (!d) return;
+            const pulled = tip.current.y;
+            letGo();
+            if (!d.moved || pulled >= 24) flip(); // a real pull, or a plain click
           }}
-          onPointerCancel={(e) => letGo(e.currentTarget)}
+          onPointerCancel={letGo}
         >
           <circle cx="238" cy="180" r="4" fill="url(#desk-brass)" />
-          <line x1="238" y1="182" x2="238" y2="284" stroke="#d8c08a" strokeWidth="2" />
-          <circle className="lamp-ring" cx="238" cy="292" r="12" fill="none" />
-          <circle cx="238" cy="292" r="9" fill="url(#desk-brass)" />
-          <circle cx="238" cy="292" r="3.5" fill="#2a2113" />
-          <circle cx="238" cy="292" r="22" fill="transparent" />
+          <line ref={cord} x1="238" y1="182" x2="238" y2="292" stroke="#d8c08a" strokeWidth="2.5" strokeLinecap="round" />
+          <line x1="238" y1="186" x2="238" y2="280" stroke="transparent" strokeWidth="22" />
+          <g ref={knob}>
+            <circle className="lamp-ring" cx="238" cy="292" r="12" fill="none" />
+            <circle cx="238" cy="292" r="9" fill="url(#desk-brass)" />
+            <circle cx="238" cy="292" r="3.5" fill="#2a2113" />
+            <circle cx="238" cy="292" r="24" fill="transparent" />
+          </g>
         </g>
 
         {!lit && (
