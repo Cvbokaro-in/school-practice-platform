@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { invalidateRedis, throughRedis } from "../src/lib/redisCache.ts";
+import { invalidateRedis, throughAiCache, throughRedis } from "../src/lib/redisCache.ts";
 
 const fakeRedis = () => {
   const data = new Map<string, string>();
@@ -33,4 +33,20 @@ test("private keys and a broken Redis go to the database", async () => {
     throw new Error("down");
   };
   assert.equal(await throughRedis("pyqs:list", load, false, { get: down, set: down, incr: down }), 3);
+});
+
+test("an identical AI question is answered once; rejected answers are not stored", async () => {
+  const redis = fakeRedis();
+  let calls = 0;
+  const ask = (keep: boolean) => async () => ({ value: ++calls, keep });
+  assert.equal(await throughAiCache("q1", ask(true), redis), 1);
+  assert.equal(await throughAiCache("q1", ask(true), redis), 1);
+  assert.equal(await throughAiCache("q2", ask(false), redis), 2);
+  assert.equal(await throughAiCache("q2", ask(false), redis), 3);
+  invalidateRedis(["mocks"], redis);
+  assert.equal(await throughAiCache("q1", ask(true), redis), 1);
+  const down = async (): Promise<never> => {
+    throw new Error("down");
+  };
+  assert.equal(await throughAiCache("q1", ask(true), { get: down, set: down, incr: down }), 4);
 });
