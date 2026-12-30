@@ -221,4 +221,9 @@ if (( ! live_started )) || ! site_is_up "$LIVE_PORT"; then
   exit 1
 fi
 
+# Friday runs from a copy in ~/.local/bin, so refresh it with each deploy (only where it was installed).
+if [[ -f "$HOME/.local/bin/friday" ]]; then
+  install -m 755 "$ROOT/scripts/friday.py" "$HOME/.local/bin/friday" && echo "Friday updated." || echo "Could not update Friday." >&2
+fi
+
 echo "Deploy finished. The new version is live on port ${LIVE_PORT}."
