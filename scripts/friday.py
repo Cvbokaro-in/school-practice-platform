@@ -6,6 +6,7 @@ friday board    status screen only
 friday 7        run menu item 7 straight away
 --for N         show the screen for N seconds, then clear
 friday install  put it in ~/.local/bin and show it in every new SSH terminal
+sudo python3 friday.py lock  ask a password before any shutdown/reboot, from anywhere
 --check         also assert that the boxes line up
 """
 import glob
@@ -475,9 +476,79 @@ def start_stopped():
         show("docker", "start", *names)
 
 
+PASS_FILE = "/etc/friday_pass"  # salt + scrypt hash, root-only; checked by `friday power`, which runs as root
+POWER_TOOLS = ("shutdown", "reboot", "poweroff", "halt")
+POWER_LIB = "/usr/local/lib/friday-power.py"
+
+
+def password_ok():
+    """Ask for the power password; the first time ever, ask the user to create one."""
+    import getpass
+    import hashlib
+    import hmac
+
+    def digest(pw, salt):
+        return hashlib.scrypt(pw.encode(), salt=salt, n=2**14, r=8, p=1)
+
+    try:
+        if not os.path.exists(PASS_FILE):
+            pw = getpass.getpass("No power password yet. Create one: ")
+            if len(pw) < 6 or pw != getpass.getpass("Type it again: "):
+                print("Not saved: use at least 6 characters, typed the same twice.")
+                return False
+            salt = os.urandom(16)
+            fd = os.open(PASS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(salt + digest(pw, salt))
+            print("Power password saved.")
+            return True
+        raw = open(PASS_FILE, "rb").read()
+        if hmac.compare_digest(raw[16:], digest(getpass.getpass("Power password: "), raw[:16])):
+            return True
+    except (EOFError, KeyboardInterrupt, OSError):
+        return False
+    time.sleep(2)  # shortcut: only slows guessing, no lockout; add one if the screen is public
+    print(f"{R}Wrong password.{X}")
+    return False
+
+
+def power(name, args):
+    """Run as root by the wrappers `friday lock` installs: ask the password, then run the real command."""
+    if os.geteuid() != 0:
+        sys.exit("Run it with sudo.")
+    if not password_ok():
+        sys.exit(1)
+    real = "/usr/bin/systemctl" if name == "systemctl" else next(
+        (p for p in (f"/usr/sbin/{name}", f"/sbin/{name}") if os.path.exists(p)), None)
+    if not real:
+        sys.exit(f"Cannot find the real {name}.")
+    os.execv(real, [name] + args)  # argv[0] matters: shutdown and reboot are symlinks to systemctl
+
+
+def lock():
+    """sudo friday lock: put password-asking wrappers in front of shutdown, reboot, poweroff, halt and systemctl."""
+    if os.geteuid() != 0:
+        sys.exit("Run it with sudo: sudo python3 friday.py lock")
+    os.makedirs(os.path.dirname(POWER_LIB), exist_ok=True)
+    shutil.copyfile(__file__, POWER_LIB)
+    os.chmod(POWER_LIB, 0o755)
+    run = f'exec /usr/bin/python3 {POWER_LIB} power'
+    for name in POWER_TOOLS:
+        with open(f"/usr/local/bin/{name}", "w", newline="\n") as f:
+            f.write(f'#!/bin/sh\n{run} {name} "$@"\n')
+        os.chmod(f"/usr/local/bin/{name}", 0o755)
+    with open("/usr/local/bin/systemctl", "w", newline="\n") as f:
+        f.write(f'#!/bin/sh\nfor a; do case "$a" in poweroff|reboot|halt|kexec) {run} systemctl "$@";; esac; done\n'
+                'exec /usr/bin/systemctl "$@"\n')
+    os.chmod("/usr/local/bin/systemctl", 0o755)
+    print("Locked: shutdown, reboot, poweroff, halt and systemctl power commands now ask for the power password.")
+    if not os.path.exists(PASS_FILE):
+        password_ok()  # creates the password
+
+
 def restart_pc():
     if confirm("RESTART the school PC? The website is down until it is back, and the tunnel addresses change."):
-        show("sudo", "shutdown", "-r", "now")
+        show("sudo", "shutdown", "-r", "now")  # asks the power password once `friday lock` has been run
 
 
 def shut_down_pc():
@@ -684,6 +755,11 @@ if __name__ == "__main__":
     if args == ["install"]:
         install()
         sys.exit()
+    if args == ["lock"]:
+        lock()
+        sys.exit()
+    if args[:1] == ["power"] and len(args) > 1:
+        power(args[1], args[2:])
     if args == ["live"]:
         live()
     if args == ["menu"]:
