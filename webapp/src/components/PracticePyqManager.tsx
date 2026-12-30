@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Icon from "@/components/Icon";
 import Select from "@/components/ui/Select";
+import SkeletonList from "@/components/SkeletonList";
+import { SAVE_UNCONFIRMED } from "@/lib/apiAuth";
 import { SUBJECTS_BY_CLASS } from "@/lib/subjects";
 import { deletePractice, fetchPracticePapers, uploadPractice, type PracticePaper } from "@/lib/practicePyq";
 import "@/styles/practice-upload.css";
@@ -62,8 +64,14 @@ export default function PracticePyqManager() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const [listError, setListError] = useState("");
+  const [removing, setRemoving] = useState<string[]>([]); // hidden while the delete is on its way
 
-  const reload = () => fetchPracticePapers().then(setPapers, () => setPapers([]));
+  const reload = () =>
+    fetchPracticePapers().then(
+      (list) => { setPapers(list); setListError(""); },
+      (err) => setListError(err instanceof Error ? err.message : "Could not load the papers."),
+    );
   useEffect(() => { reload(); }, []);
 
   const subject = SUBJECTS_BY_CLASS[classLevel].find((s) => s.slug === subjectId)?.name ?? "";
@@ -87,8 +95,19 @@ export default function PracticePyqManager() {
 
   async function remove(p: PracticePaper) {
     if (!confirm(`Delete "${p.title}"? Students will no longer see it.`)) return;
-    try { await deletePractice(p.id); reload(); } catch (err) { setError(err instanceof Error ? err.message : "Could not delete."); }
+    setListError("");
+    setRemoving((ids) => [...ids, p.id]);
+    try {
+      if (!(await deletePractice(p.id))) throw new Error(SAVE_UNCONFIRMED);
+      setPapers((list) => list?.filter((x) => x.id !== p.id) ?? null);
+    } catch (err) {
+      setListError(`"${p.title}" was not deleted. ${err instanceof Error ? err.message : "Please try again."}`);
+    } finally {
+      setRemoving((ids) => ids.filter((x) => x !== p.id));
+    }
   }
+
+  const shown = papers?.filter((p) => !removing.includes(p.id)) ?? null;
 
   return (
     <div className="stack" style={{ gap: "1.5rem" }}>
@@ -133,9 +152,14 @@ export default function PracticePyqManager() {
 
       <section className="stack" style={{ gap: "0.6rem" }}>
         <h2 style={{ margin: 0 }}>Added papers</h2>
-        {papers === null ? <div className="skeleton" style={{ height: 80 }} /> : papers.length === 0 ? <p className="muted">None yet.</p> : (
+        {listError && (
+          <p className="notice" role="alert">
+            {listError} <button type="button" className="btn btn-ghost small" onClick={() => { setListError(""); reload(); }}>Reload list</button>
+          </p>
+        )}
+        {shown === null ? (!listError && <SkeletonList height={80} label="Loading papers" />) : shown.length === 0 ? <p className="muted">None yet.</p> : (
           <ul className="stack" style={{ gap: "0.6rem", listStyle: "none", padding: 0 }}>
-            {papers.map((p) => (
+            {shown.map((p) => (
               <li key={p.id} className="card row-between" style={{ alignItems: "center" }}>
                 <div>
                   <strong>{p.title}</strong>

@@ -24,6 +24,7 @@ export default function SheetShelf({
   kind,
   selectedChapter,
   onSelectChapter,
+  loading,
 }: {
   items: RevisionItem[];
   revisionSheets?: RevisionSheetItem[];
@@ -31,6 +32,7 @@ export default function SheetShelf({
   kind: "sheets" | "videos";
   selectedChapter?: string;
   onSelectChapter?: (chapterSlug: string) => void;
+  loading?: boolean;
 }) {
   const allSheets = revisionSheets ?? getInitialRevisionSheets({ classLevel });
   const classSheets = allSheets.filter((s) => s.classLevel === classLevel);
@@ -168,6 +170,7 @@ export default function SheetShelf({
     if (!currentSheet) return;
 
     e.preventDefault();
+    if (openingPdf) return;
     setOpeningPdf(true);
 
     const staticFallback = `/revision/cheat-sheets/${currentSheet.classLevel}/${currentSheet.subjectSlug}/${currentSheet.chapterSlug}.pdf`;
@@ -265,7 +268,11 @@ export default function SheetShelf({
       {/* Horizontal Chapter Note Cards Rail */}
       {kind === "sheets" ? (
         <ul className="shelf-rail" ref={rail}>
-          {subjectSheets.length === 0 ? (
+          {subjectSheets.length === 0 && loading ? (
+            <li>
+              <div className="note-card skeleton" role="status" aria-label="Loading revision sheets" />
+            </li>
+          ) : subjectSheets.length === 0 ? (
             <li>
               <div className="note-card empty">
                 <strong>Nothing added yet</strong>
@@ -396,17 +403,7 @@ export default function SheetShelf({
             }}
           >
             {loadingPdf ? (
-              <div
-                style={{
-                  display: "flex",
-                  height: "100%",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  color: "var(--ink-muted)",
-                }}
-              >
-                Loading revision sheet PDF...
-              </div>
+              <div className="skeleton" style={{ height: "100%" }} role="status" aria-label="Loading revision sheet PDF" />
             ) : pdfSignedUrl ? (
               <iframe
                 loading="lazy"

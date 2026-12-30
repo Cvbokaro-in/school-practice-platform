@@ -31,6 +31,7 @@ import { count } from "@/lib/format";
 import { readSymbolCodes } from "@/lib/mathText";
 import Select from "@/components/ui/Select";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import SkeletonList from "@/components/SkeletonList";
 import type { AnswerAskItem, GivenAnswer } from "@/components/teacher/ScanAnswerDialog";
 
 /* Opened rarely, so its code is fetched the first time it is needed. */
@@ -218,6 +219,7 @@ export default function MockUploadPage() {
   const [uploadedMocks, setUploadedMocks] = useState<Test[]>(() =>
     getInitialMocks({ type: "mock" })
   );
+  const [loadingMocks, setLoadingMocks] = useState(true);
   const [deleteCandidate, setDeleteCandidate] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
@@ -235,6 +237,8 @@ export default function MockUploadPage() {
       }
     } catch {
       // Initial mocks are already displayed
+    } finally {
+      setLoadingMocks(false);
     }
   };
 
@@ -1333,7 +1337,9 @@ export default function MockUploadPage() {
           </div>
         </div>
 
-        {classMocks.length === 0 ? (
+        {classMocks.length === 0 && loadingMocks ? (
+          <SkeletonList label="Loading mock tests" />
+        ) : classMocks.length === 0 ? (
           <p className="muted">No mock tests published for Class {classLevel} yet.</p>
         ) : (
           <ul className="tch-list">
@@ -1396,7 +1402,7 @@ export default function MockUploadPage() {
           }}
         >
           <p>
-            <strong>{deleteCandidate.name}</strong> will be removed for all students. This cannot be undone.
+            <strong>{deleteCandidate.name}</strong> will be removed for all students, <strong>together with every student&apos;s result for it</strong>. This cannot be undone.
           </p>
           {deleteError && <p className="error" role="alert">{deleteError}</p>}
         </ConfirmDialog>

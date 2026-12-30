@@ -24,6 +24,13 @@ type ServerList = { doubts: Doubt[] };
 const studentDoubtsKey = (userId?: string) => `doubts:student:${userId || "default"}`;
 const ALL_DOUBTS_KEY = "doubts:all";
 
+// A failed request is not an empty list: with nothing saved to show, say it failed.
+function cachedOrThrow(key: string): Doubt[] {
+  const cached = getCached<Doubt[]>(key);
+  if (cached) return cached;
+  throw new Error("Could not load doubts. Check your connection and try again.");
+}
+
 /**
  * Synchronously returns cached doubts for the student so revisiting `/student/doubts`
  * after 2-3 minutes displays the page immediately while syncing in the background.
@@ -54,7 +61,8 @@ export async function loadDoubts(
       async () => {
         const token = await getAccessToken();
         const res = await apiCall<ServerList>("/api/doubts", token, { forceNetwork: true });
-        return res && Array.isArray(res.doubts) ? res.doubts : getCached<Doubt[]>(key) ?? [];
+        if (res && Array.isArray(res.doubts)) return res.doubts;
+        return cachedOrThrow(key);
       },
       {
         ttlMs: 120 * 1000,
@@ -64,7 +72,7 @@ export async function loadDoubts(
       }
     );
   } catch {
-    return getCached<Doubt[]>(key) ?? [];
+    return cachedOrThrow(key);
   }
 }
 
@@ -125,7 +133,7 @@ export async function loadAllDoubts(options?: {
         } catch (err) {
           console.error("loadAllDoubts /api/doubts?all=true error:", err);
         }
-        return getCached<Doubt[]>(ALL_DOUBTS_KEY) ?? [];
+        return cachedOrThrow(ALL_DOUBTS_KEY);
       },
       {
         ttlMs: 120 * 1000,
@@ -135,7 +143,7 @@ export async function loadAllDoubts(options?: {
       }
     );
   } catch {
-    return getCached<Doubt[]>(ALL_DOUBTS_KEY) ?? [];
+    return cachedOrThrow(ALL_DOUBTS_KEY);
   }
 }
 

@@ -38,5 +38,8 @@ await runSqlFiles({
     'live_monitor.sql',
     'realtime_publication.sql',
     'query_indexes.sql',
+    'study_time_by_area.sql',
+    'require_signin_reads.sql',
+    'harden_submit_and_profile.sql',
   ],
 });

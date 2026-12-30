@@ -2,7 +2,6 @@ import "server-only";
 import "./rootEnv";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { hashCacheToken, serverCache } from "../lib/serverCache";
-import { isTestEmail } from "./testLogin";
 
 let admin: SupabaseClient | null = null;
 
@@ -72,7 +71,6 @@ function looksLive(jwt: string): boolean {
  */
 export async function verifyStudentToken(jwt: string | null): Promise<VerifiedUser> {
   if (!jwt) throw new HttpError(401, "Sign in to use this feature.");
-  if (isTestEmail(jwt)) return { userId: jwt.toLowerCase(), role: "student" };
   if (!looksLive(jwt)) throw new HttpError(401, EXPIRED);
 
   const cacheKey = `auth:token:${hashCacheToken(jwt)}`;

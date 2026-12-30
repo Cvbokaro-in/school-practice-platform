@@ -1,6 +1,6 @@
 import { ALL_SUBJECT_NAMES } from "./subjects";
 import { dailyQuestions, type DailyQuestion } from "@/data/daily";
-import { apiCall, getAccessToken } from "./apiAuth";
+import { apiCall, ApiError, getAccessToken } from "./apiAuth";
 import { getCached, invalidateClientCache, swrFetch } from "./clientCache";
 
 const DAY_MS = 86_400_000;
@@ -100,6 +100,13 @@ export function getCachedTeacherQotd(filter: {
   );
 }
 
+// A failed request is not "no questions": with nothing saved to show, say it failed.
+function cachedOrThrow(key: string): QotdQuestion[] {
+  const cached = getCached<QotdQuestion[]>(key);
+  if (cached) return cached;
+  throw new Error("Could not load the questions. Check your connection and try again.");
+}
+
 /**
  * Load active questions for students for a specific class and date with Stale-While-Revalidate caching:
  * returns cached questions immediately when revisited within 2-3 minutes and syncs in background.
@@ -120,7 +127,7 @@ export async function loadStudentQotd(
         if (res && Array.isArray(res.questions)) {
           return res.questions;
         }
-        return getCached<QotdQuestion[]>(cacheKey) ?? [];
+        return cachedOrThrow(cacheKey);
       },
       {
         ttlMs: 180 * 1000,
@@ -128,8 +135,10 @@ export async function loadStudentQotd(
       }
     );
   } catch (err) {
-    console.error("loadStudentQotd error:", err);
-    return getCached<QotdQuestion[]>(cacheKey) ?? [];
+    // A 401 is just an ended sign-in (the app shell sends them to sign in), so it is not an app error.
+    if (err instanceof ApiError && err.status === 401) console.warn("Question of the day: sign in again.");
+    else console.error("loadStudentQotd error:", err);
+    return cachedOrThrow(cacheKey);
   }
 }
 
@@ -160,7 +169,7 @@ export async function loadTeacherQotd(
         );
         return res && Array.isArray(res.questions)
           ? res.questions
-          : getCached<QotdQuestion[]>(cacheKey) ?? [];
+          : cachedOrThrow(cacheKey);
       },
       {
         ttlMs: 180 * 1000,
@@ -169,7 +178,7 @@ export async function loadTeacherQotd(
     );
   } catch (err) {
     console.error("loadTeacherQotd error:", err);
-    return getCached<QotdQuestion[]>(cacheKey) ?? [];
+    return cachedOrThrow(cacheKey);
   }
 }
 

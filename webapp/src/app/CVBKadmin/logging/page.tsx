@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { apiCall } from "@/lib/apiAuth";
 import ActivityDialog, { duration } from "@/components/admin/ActivityDialog";
 import FlagsCard from "@/components/admin/FlagsCard";
+import SkeletonList from "@/components/SkeletonList";
 import { useLive } from "@/components/admin/useLive";
 import type { RecentVisit } from "@/functions/adminActivity";
 
@@ -15,6 +16,7 @@ export default function AdminLoggingPage() {
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<RecentVisit | null>(null);
   const closeDialog = useCallback(() => setPicked(null), []);
+  const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(
     () =>
@@ -30,6 +32,12 @@ export default function AdminLoggingPage() {
 
   useLive(load);
 
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
+
   const shown = visits?.filter((v) => v.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
@@ -42,7 +50,7 @@ export default function AdminLoggingPage() {
             <h2 id="logging-visits" style={{ margin: 0 }}>Logins and activity</h2>
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
               <input type="search" className="tch-input adm-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name" aria-label="Search by name" style={{ width: 220 }} />
-              <button type="button" className="btn btn-ghost" onClick={() => void load()}>Refresh</button>
+              <button type="button" className="btn btn-ghost" disabled={refreshing} onClick={() => void refresh()}>{refreshing ? "Refreshing..." : "Refresh"}</button>
             </div>
           </div>
           {error && <p className="notice" role="alert">{error}</p>}
@@ -61,7 +69,7 @@ export default function AdminLoggingPage() {
               </thead>
               <tbody>
                 {!shown?.length ? (
-                  <tr><td colSpan={6}>{error ? "Activity is unavailable." : !shown ? "Loading..." : "No activity found."}</td></tr>
+                  <tr><td colSpan={6}>{error ? "Activity is unavailable." : !shown ? <SkeletonList height={32} label="Loading activity" /> : "No activity found."}</td></tr>
                 ) : shown.map((v) => (
                   <tr key={`${v.studentId} ${v.start}`}>
                     <td>

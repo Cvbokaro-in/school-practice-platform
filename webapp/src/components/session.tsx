@@ -14,6 +14,7 @@ import ThemeButton from "@/components/ThemeButton";
 import TopStats from "@/components/TopStats";
 import AnnouncementPopup from "@/components/AnnouncementPopup";
 import Logo from "@/components/Logo";
+import SkeletonList from "@/components/SkeletonList";
 import PanelLoadingScreen, { hasPostLoginFlag } from "@/components/PanelLoadingScreen";
 import { useRealtimeProvider } from "@/components/RealtimeSync";
 
@@ -184,7 +185,11 @@ export default function AppShell({
         onBlockingChange={setPreloaderBlocking}
       />
       {!isSessionReady || !session || preloaderBlocking ? (
-        <div className="panel-hydration-shell" aria-busy="true" />
+        <div className="panel-hydration-shell" aria-busy="true">
+          <div style={{ maxWidth: 760, margin: "0 auto", padding: "5rem 1rem" }}>
+            <SkeletonList rows={4} />
+          </div>
+        </div>
       ) : (
         <SessionContext.Provider value={session}>
           <div className="app">

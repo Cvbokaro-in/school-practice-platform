@@ -7,6 +7,8 @@ import {
   verifyStudentToken,
 } from "../config/supabaseAdmin";
 import { serverCache } from "../lib/serverCache";
+import { fetchAll } from "../lib/fetchAll";
+export { fetchAll };
 import { ok, fail, toResponse, type BackendRequest, type BackendResponse } from "./http";
 import { STREAK_GOAL_SECONDS, istToday } from "./studyTime";
 
@@ -346,28 +348,6 @@ export function buildLeaderboard(
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
 
-/** The database sends at most 1000 rows per request, so read page after page until a page comes back short. */
-export async function fetchAll<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>
-): Promise<T[]> {
-  const size = 1000;
-  const read = async (n: number) => {
-    const { data, error } = await page(n * size, n * size + size - 1);
-    if (error) throw new HttpError(500, `Could not load class data: ${error.message}`);
-    return data ?? [];
-  };
-  const out = await read(0);
-  if (out.length < size) return out;
-  // Longer tables are read four pages at a time: one after another, a large school's rows take many seconds.
-  for (let n = 1; n < 1000; n += 4) {
-    for (const rows of await Promise.all([read(n), read(n + 1), read(n + 2), read(n + 3)])) {
-      out.push(...rows);
-      if (rows.length < size) return out;
-    }
-  }
-  return out;
-}
-
 /*
  * Both classes' rankings, worked out once a minute and shared by everyone. A large school has hundreds of thousands of rows
  * here, far too many to read or rank for each request. After the first time nobody waits: the old one is served while the new
@@ -407,14 +387,18 @@ function readRows(db: ReturnType<typeof getSupabaseAdmin>) {
         .order("id")
         .range(from, to)
     ),
-    fetchAll<DailyRow & { id: string }>((from, to) =>
+    // One xp_log "qotd" row per question a student answered.
+    fetchAll<{ id: number; student_id: string; created_at: string }>((from, to) =>
       db
-        .from("daily_attempts")
-        .select("id, student_id, submitted_date")
-        .gte("submitted_date", sinceDays.toISOString().slice(0, 10))
+        .from("xp_log")
+        .select("id, student_id, created_at")
+        .eq("kind", "qotd")
+        .gte("created_at", sinceDays.toISOString())
         .order("id")
         .range(from, to)
-    ),
+    )
+      .then((rows) => rows.map((r): DailyRow => ({ student_id: r.student_id, submitted_date: istDay(Date.parse(r.created_at)) })))
+      .catch(() => [] as DailyRow[]),
     // study_activity may not exist yet on an older database; ranking then simply ignores it.
     fetchAll<ActivityRow & { id: string }>((from, to) =>
       db

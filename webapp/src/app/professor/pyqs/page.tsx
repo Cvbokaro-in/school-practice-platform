@@ -15,6 +15,7 @@ import {
 } from "@/lib/papers";
 import Select from "@/components/ui/Select";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import SkeletonList from "@/components/SkeletonList";
 
 const CURRENT_YEAR = new Date().getFullYear();
 const YEAR_OPTIONS = Array.from({ length: 15 }, (_, idx) => CURRENT_YEAR - idx);
@@ -54,7 +55,8 @@ export default function TeacherPyqUploadPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [papers, setPapers] = useState<Paper[]>(() => getCachedPapers() ?? []);
-  const [loadingList, setLoadingList] = useState(false);
+  const [loadingList, setLoadingList] = useState(true);
+  const [listFailed, setListFailed] = useState(false);
   const [search, setSearch] = useState("");
   const [deleteCandidate, setDeleteCandidate] = useState<{ id: string; title: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -82,8 +84,9 @@ export default function TeacherPyqUploadPage() {
         { forceNetwork }
       );
       setPapers(list);
+      setListFailed(false);
     } catch {
-      // Keep cached papers visible if network fails
+      setListFailed(true); // cached papers stay visible
     } finally {
       setLoadingList(false);
     }
@@ -354,10 +357,12 @@ export default function TeacherPyqUploadPage() {
             style={{ marginBottom: "0.75rem" }}
           />
 
-          {classPapers.length === 0 ? (
-            <p className="muted" style={{ margin: "0.5rem 0" }}>
-              {loadingList
-                ? "Loading PYQ papers..."
+          {loadingList && classPapers.length === 0 ? (
+            <SkeletonList label="Loading PYQ papers" />
+          ) : classPapers.length === 0 ? (
+            <p className="muted" style={{ margin: "0.5rem 0" }} role={listFailed ? "alert" : undefined}>
+              {listFailed
+                ? "Could not load the papers. Press Refresh list to try again."
                 : `No PYQ papers found for Class ${classLevel}. Upload one above to get started.`}
             </p>
           ) : (

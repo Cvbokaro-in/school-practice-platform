@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { getAccessToken } from "@/lib/apiAuth";
+import SkeletonList from "@/components/SkeletonList";
 
 type LoginEntry = {
   id: number;
@@ -125,7 +126,7 @@ export default function AdminLoginLogPage() {
           </thead>
           <tbody>
             {loading && entries.length === 0 ? (
-              <tr><td colSpan={5}>Loading login history...</td></tr>
+              <tr><td colSpan={5}><SkeletonList height={32} label="Loading login history" /></td></tr>
             ) : entries.length === 0 ? (
               <tr><td colSpan={5}>{error ? "Login history is unavailable." : "No sign-ins have been recorded yet."}</td></tr>
             ) : entries.map((entry) => (

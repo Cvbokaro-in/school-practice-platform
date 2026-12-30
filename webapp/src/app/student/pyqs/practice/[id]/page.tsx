@@ -20,12 +20,13 @@ export default function PracticeAttempt() {
   const [busy, setBusy] = useState(false);
   const [draftFull, setDraftFull] = useState(false);
   const loaded = useRef(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     setAnswers(loadDraft(id));
     loaded.current = true;
     fetchPracticeDetail(id).then((p) => setPaper(p), (e: unknown) => setError(e instanceof Error ? e.message : "Could not open this paper."));
-  }, [id]);
+  }, [id, reload]);
 
   // Every change goes to the cookie, so a refresh or a closed tab keeps the unsaved answers.
   useEffect(() => {
@@ -53,7 +54,16 @@ export default function PracticeAttempt() {
     }
   }
 
-  if (!paper) return error ? <p className="notice" role="alert">{error}</p> : <div className="skeleton" style={{ height: 260 }} aria-busy="true" />;
+  if (!paper) {
+    return error ? (
+      <p className="notice" role="alert">
+        {error}{" "}
+        <button type="button" className="btn btn-ghost small" onClick={() => { setError(""); setReload((n) => n + 1); }}>Try again</button>
+      </p>
+    ) : (
+      <div className="skeleton" style={{ height: 260 }} aria-busy="true" />
+    );
+  }
 
   return (
     <div className="stack" style={{ gap: "1.25rem" }}>

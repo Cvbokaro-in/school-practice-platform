@@ -104,7 +104,7 @@ function ViewerContent() {
               textOverflow: "ellipsis",
             }}
           >
-            {title || "Loading paper..."}
+            {title || (loading ? "Loading paper..." : "Question paper")}
           </h2>
         </div>
 
@@ -124,17 +124,7 @@ function ViewerContent() {
       {/* Main Document Viewer */}
       <div style={{ flex: 1, position: "relative", backgroundColor: "#1e1e1e" }}>
         {loading && (
-          <div
-            style={{
-              display: "flex",
-              height: "100%",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "var(--ink-muted)",
-            }}
-          >
-            Verifying access and loading question paper...
-          </div>
+          <div className="skeleton" style={{ height: "100%" }} role="status" aria-label="Verifying access and loading question paper" />
         )}
 
         {errorMsg && (

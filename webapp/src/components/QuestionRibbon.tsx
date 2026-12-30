@@ -54,6 +54,9 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState<boolean>(() => getCachedStudentQotd(classLevel, todayStr) === null);
 
+  const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
+
   // Form input for the currently active question
   const [studentAnswer, setStudentAnswer] = useState("");
   const [evaluating, setEvaluating] = useState(false);
@@ -104,8 +107,10 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
       setQuestions(cached);
       setLoading(false);
     } else {
+      setQuestions([]);
       setLoading(true);
     }
+    setFailed(false);
     loadStudentQotd(classLevel, todayStr, (synced) => {
       if (active) {
         setQuestions(synced);
@@ -115,17 +120,24 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
       if (!active) return;
       setQuestions(list);
       setSelectedIdx(0);
+      setFailed(false);
+      setLoading(false);
+    }).catch(() => {
+      if (!active) return;
+      setFailed(true);
       setLoading(false);
     });
     // If the server is slow or unreachable, stop the spinner and show the notice instead of waiting forever.
     const giveUp = window.setTimeout(() => {
-      if (active) setLoading(false);
+      if (!active) return;
+      setLoading(false);
+      if (!cached) setFailed(true);
     }, 8000);
     return () => {
       active = false;
       window.clearTimeout(giveUp);
     };
-  }, [classLevel, todayStr]);
+  }, [classLevel, todayStr, reload]);
 
   // 3. Update input field when selected question changes
   const currentQ = questions[selectedIdx];
@@ -256,7 +268,16 @@ export default function QuestionRibbon({ userId, classLevel }: { userId: string;
           <Image className="ribbon-mascot bulb" src="/mascot-idea-clean.webp" width={263} height={520} sizes="(max-width: 560px) 72px, 112px" priority alt="" />
           <span className="ribbon-main">
             <Title />
-            <span className="ribbon-sub">No question of the day yet for Class {classLevel}. Your teacher has not posted one today, so check back later.</span>
+            {failed ? (
+              <span className="ribbon-sub" role="alert">
+                Could not load today&apos;s question. Check your connection.{" "}
+                <button type="button" className="btn btn-ghost small" onClick={() => setReload((n) => n + 1)}>
+                  Try again
+                </button>
+              </span>
+            ) : (
+              <span className="ribbon-sub">No question of the day yet for Class {classLevel}. Your teacher has not posted one today, so check back later.</span>
+            )}
           </span>
         </div>
       </div>
