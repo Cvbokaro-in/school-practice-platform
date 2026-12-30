@@ -34,6 +34,9 @@ services:
       REDIS_URL: redis://redis:6379
     ports:
       - "127.0.0.1:${BOARDPREP_PORT:-3000}:3000"
+    # Curriculum edits are saved here; without a volume every deploy threw them away.
+    volumes:
+      - appdata:/app/webapp/.data
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
@@ -81,3 +84,6 @@ services:
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "5" }
+
+volumes:
+  appdata:

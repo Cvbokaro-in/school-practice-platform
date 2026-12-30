@@ -1,4 +1,5 @@
 import "server-only";
+import { escapeLike } from "../lib/escapeLike";
 import { backendSupabaseConfigured, bearerToken, getSupabaseAdmin, HttpError, verifyStudentToken } from "../config/supabaseAdmin";
 import { cleanReason, MIN_REASON_LENGTH, type SuspensionInfo } from "../config/suspension";
 import { LEGAL } from "../config/legal";
@@ -88,7 +89,6 @@ async function statusByToken(jwt: string): Promise<SuspensionInfo> {
   return toInfo(await readProfile(data.user.id));
 }
 
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 async function profileByDetails(email: string, regNo: string): Promise<ProfileRow | null> {
   const db = getSupabaseAdmin();

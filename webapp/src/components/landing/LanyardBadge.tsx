@@ -152,7 +152,7 @@ function LanyardBadge({ person, index, highlighted, physics }: Props) {
   const face = (uid: string) =>
     photo ? (
       /* eslint-disable-next-line @next/next/no-img-element */
-      <img src={photo} alt="" style={person.zoom ? { transform: `scale(${person.zoom})`, transformOrigin: "48% 22%" } : undefined} draggable={false} decoding="async" onError={() => setPhotoFailed(true)} />
+      <img src={photo} alt="" style={person.zoom ? { transform: `scale(${person.zoom})`, transformOrigin: "48% 22%" } : undefined} draggable={false} loading="lazy" decoding="async" onError={() => setPhotoFailed(true)} />
     ) : (
       <TeamOwl n={person.n} uid={uid} />
     );

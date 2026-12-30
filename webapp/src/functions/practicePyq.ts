@@ -2,6 +2,7 @@ import "server-only";
 import { bearerToken, HttpError, verifyStudentToken } from "../config/supabaseAdmin";
 import { validateAttachment } from "../services/aiFiles";
 import { SUBJECTS_BY_CLASS } from "../lib/subjects";
+import { submitOnce } from "../lib/submitOnce";
 import {
   createPracticePyq,
   deletePracticePyq,
@@ -74,7 +75,7 @@ export async function handlePracticePyqSubmit(req: BackendRequest, id: string): 
     const a = answers && typeof answers === "object" ? (answers as Record<string, unknown>) : {};
     const text: Record<string, string> = {};
     for (const [k, v] of Object.entries(a)) if (typeof v === "string") text[k] = v;
-    return ok(await evaluatePracticePyq(id, user.userId, text));
+    return ok(await submitOnce(user.userId, id, text, () => evaluatePracticePyq(id, user.userId, text)));
   } catch (err) {
     return toResponse(err);
   }

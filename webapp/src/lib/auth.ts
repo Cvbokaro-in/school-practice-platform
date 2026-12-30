@@ -1,3 +1,4 @@
+import { escapeLike } from "./escapeLike";
 import type { SuspensionInfo } from "@/config/suspension";
 import type { AppRole, AppSession } from "./types";
 import { adoptSession, endAuthSession, getAuthSession, keepSession } from "./authSession";
@@ -510,7 +511,7 @@ async function loadSession(
     const byEmail = await sb
       .from("profiles")
       .select("full_name, role, class_level, reg_no, section, subject")
-      .ilike("email", email.trim())
+      .ilike("email", escapeLike(email.trim()))
       .maybeSingle();
     if (byEmail.data) {
       data = byEmail.data;

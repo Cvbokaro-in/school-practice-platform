@@ -1,5 +1,6 @@
 import "server-only";
 import { hasAdminSession } from "../config/adminKey";
+import { log } from "../lib/log";
 import { backendSupabaseConfigured, bearerToken, HttpError, verifyStudentToken, type VerifiedUser } from "../config/supabaseAdmin";
 
 /** Framework-free request/response shapes so handlers can be called from Next.js routes or tests. */
@@ -77,6 +78,6 @@ export function asObject(body: unknown): Record<string, unknown> {
 /** Turns anything thrown into a response; unexpected errors are logged, not leaked. */
 export function toResponse(err: unknown): BackendResponse {
   if (err instanceof HttpError) return fail(err.status, err.message);
-  console.error(err);
+  log("error", "unhandled error", { error: err instanceof Error ? err.stack : err });
   return fail(500, "Something went wrong. Please try again.");
 }
