@@ -9,6 +9,7 @@ python loadtest/loadtest.py --login --ramp 2      same, but each bot signs in as
 Demo students (section DEMO, hidden from the leaderboard):
 SUPABASE_SERVICE_ROLE_KEY=... python loadtest/loadtest.py setup --bots 200
 SUPABASE_SERVICE_ROLE_KEY=... python loadtest/loadtest.py cleanup
+Optional LOADBOT_PASSWORD=... on setup uses that password instead of a new random one.
 setup writes loadtest/loadbots.json (the bots' password, git-ignored); copy it to the machine that runs the test.
 
 Every bot pings /api/presence like a browser on the home page, so Friday counts it "on home page".
@@ -92,7 +93,8 @@ def setup(base, bots):
     db, _ = site_env(base)
     headers = service_headers()
     saved = json.load(open(BOTS_FILE)) if os.path.exists(BOTS_FILE) else {}
-    password = saved.get("password") or secrets.token_urlsafe(18)
+    # LOADBOT_PASSWORD lets setup run on the school PC with a password the test machine already holds.
+    password = os.environ.get("LOADBOT_PASSWORD") or saved.get("password") or secrets.token_urlsafe(18)
     existing = bot_ids(db, headers)
     made = 0
     for n in range(1, bots + 1):
@@ -150,24 +152,24 @@ def run(a):
         users = min(users, saved["bots"]) if not a.ramp else saved["bots"]
         login = (db, anon, saved["password"])
     if a.ramp:
-        users, secs = min(users if a.login else MAX_USERS, MAX_USERS), int(MAX_USERS * a.ramp) + 60
+        users, secs = min(users if a.login else MAX_USERS, a.max), 4 * 3600  # runs until stopped (4 h at most)
 
     results, lock = [], threading.Lock()
     signed_in = [0]
     end = time.time() + secs
 
-    def record(code, took):
+    def record(code, took, kind="page"):
         with lock:
-            results.append((code, took))
+            results.append((code, took, kind, time.time()))
 
     def sign_in(n):
         db, anon, password = login
         code, took, data = request(f"{db}/auth/v1/token?grant_type=password", "POST",
                                    {"email": BOT_EMAIL.format(n + 1), "password": password}, {"apikey": anon})
-        record(code, took)
+        record(code, took, "login")
         return data.get("access_token") if code == 200 and isinstance(data, dict) else None
 
-    def user(n):
+    def user(n, stop=None):
         visitor = str(uuid.uuid4())
         token = sign_in(n) if login else None
         if login and not token:
@@ -179,12 +181,12 @@ def run(a):
         pages = STUDENT if token else PUBLIC
         last_ping = 0.0
         i = n
-        while time.time() < end:
+        while time.time() < (stop or end):
             if time.time() - last_ping >= 60:  # like a browser: once a minute
                 last_ping = time.time()
-                record(*request(base + "/api/presence", "POST", {"id": visitor})[:2])
+                record(*request(base + "/api/presence", "POST", {"id": visitor})[:2], "ping")
                 if token:
-                    record(*request(base + "/api/activity/time", "POST", {"seconds": 60, "screen": "dashboard"}, auth)[:2])
+                    record(*request(base + "/api/activity/time", "POST", {"seconds": 60, "screen": "dashboard"}, auth)[:2], "time")
             code, took, _ = request(base + pages[i % len(pages)], headers=auth)
             if code == 401 and token:  # access token expired (1 h): sign in again
                 token = sign_in(n) or token
@@ -197,20 +199,56 @@ def run(a):
     print((f"ramp +1 every {a.ramp}s up to {users}" if a.ramp else f"{users} users, {secs} s") + f", {mode}, {base}", flush=True)
     ramp = a.ramp or secs / 4 / max(users, 1)
     threads = []
+    if a.ramp and a.start > 1:  # resume a ramp: open this many bots at once, then keep adding
+        for n in range(min(a.start, users) - 1):
+            t = threading.Thread(target=user, args=(n,), daemon=True)
+            t.start()
+            threads.append(t)
+            time.sleep(0.05)
 
     def report():
         while time.time() < end:
             time.sleep(5)
+            cut = time.time() - 5
             with lock:
-                recent = results[-200:]
-            ok = sum(1 for c, _ in recent if isinstance(c, int) and c < 400)
-            times = [t for _, t in recent]
+                last = [r for r in results[-5000:] if r[3] >= cut]
+            pages = [r for r in last if r[2] != "ping"]
+            pings = [r for r in last if r[2] == "ping"]
+            ok = [r for r in pages if isinstance(r[0], int) and r[0] < 400]
+            errs = {}
+            for r in pages:
+                if r not in ok:
+                    errs[r[0]] = errs.get(r[0], 0) + 1
+            limited = sum(1 for r in pings if r[0] == 429)
+            times = [r[1] for r in ok]
             extra = f"  signed in {signed_in[0]}" if login else ""
-            print(f"  users {len(threads):>4}{extra}  {len(results):>7} requests  ok {ok}/{len(recent)} recent  "
-                  f"p50 {percentile(times, .5):.2f}s  p95 {percentile(times, .95):.2f}s", flush=True)
+            err = " ".join(f"{c}x{n}" for c, n in errs.items()) or "none"
+            print(f"  {time.strftime('%H:%M:%S')}  bots {len(threads) + spiking[0]:>4}{extra}  {len(last) / 5:>5.1f} req/s  "
+                  f"pages ok {len(ok)}/{len(pages)}  p50 {percentile(times, .5):.2f}s  p95 {percentile(times, .95):.2f}s  "
+                  f"errors {err}  pings {len(pings) - limited}/{len(pings)}", flush=True)
 
     threading.Thread(target=report, daemon=True).start()
-    for n in range(users):
+    spiking = [0]
+
+    def spikes():
+        """Now and then a crowd arrives at once (a class told to open the site), stays a minute, then leaves."""
+        while time.time() < end:
+            time.sleep(random.uniform(120, 300))
+            size = random.randint(a.spike // 2, a.spike)
+            print(f"  >>> spike: {size} extra bots for 60 s", flush=True)
+            with lock:
+                spiking[0] += size
+            stop = time.time() + 60
+            for k in range(size):
+                threading.Thread(target=user, args=(len(threads) + k, stop), daemon=True).start()
+                time.sleep(0.02)
+            time.sleep(max(0, stop - time.time()))
+            with lock:
+                spiking[0] -= size
+
+    if a.spike:
+        threading.Thread(target=spikes, daemon=True).start()
+    for n in range(len(threads), users):
         if time.time() >= end:
             break
         t = threading.Thread(target=user, args=(n,), daemon=True)
@@ -223,9 +261,9 @@ def run(a):
         t.join(timeout=20)
 
     codes = {}
-    for c, _ in results:
-        codes[c] = codes.get(c, 0) + 1
-    times = [t for c, t in results if isinstance(c, int) and c < 400]
+    for c, _, kind, _ in results:
+        codes[f"{kind} {c}"] = codes.get(f"{kind} {c}", 0) + 1
+    times = [r[1] for r in results if r[2] == "page" and isinstance(r[0], int) and r[0] < 400]
     print(f"\nrequests {len(results)}  ({len(results) / secs:.1f}/s)")
     print("results  " + ", ".join(f"{c}: {n}" for c, n in sorted(codes.items(), key=lambda x: -x[1])))
     if times:
@@ -241,6 +279,9 @@ def main():
     ap.add_argument("--secs", type=int, default=60)
     ap.add_argument("--think", type=float, default=1.0, help="average seconds each user waits between pages")
     ap.add_argument("--ramp", type=float, metavar="SECS", help="start at 1 user, add one every SECS until stopped or the cap")
+    ap.add_argument("--max", type=int, default=MAX_USERS, help="ramp: stop adding bots here and hold")
+    ap.add_argument("--spike", type=int, default=0, help="every 2-5 min add up to this many extra bots for 60 s")
+    ap.add_argument("--start", type=int, default=1, help="ramp: begin with this many bots")
     ap.add_argument("--login", action="store_true", help="bots sign in as demo students (run setup first)")
     ap.add_argument("--bots", type=int, default=200, help="setup: how many demo students to create")
     a = ap.parse_args()
