@@ -1,78 +1,84 @@
 import { useEffect, useRef } from "react";
+import { atRest, stepLamp } from "@/lib/lampPhysics";
 
 /*
- * The sign-in screen's pendant lamp. Drag the knob to stretch the pull chain (a good tug switches the light), or drag
- * the shade to swing and stretch the whole lamp; it springs back. The beam below swings with it. Positions are in the
- * SVG's own units and written straight to the DOM, so dragging never re-renders the form.
+ * The sign-in screen's pendant lamp. Drag the shade to swing and throw it, tap it to give it a push, and tug the pull
+ * chain to switch the light. The beam and the light on the card swing with it. Positions are written straight to the
+ * DOM, so moving the lamp never re-renders the form.
  */
 type Grab = "chain" | "shade";
 
-const STIFFNESS = 170;
-const DAMPING = 8;
-const PIVOT = -300; // where the ceiling cord hangs from
+const PIVOT = -300; // where the ceiling cord hangs from, in the drawing's units
 /** Rubber band: follows the finger at first, resists more the further it is pulled. */
 const give = (value: number, limit: number) => limit * Math.tanh(value / limit);
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const degrees = (radians: number) => (radians * 180) / Math.PI;
 
 export default function PendantLamp({ lit, onToggle }: { lit: boolean; onToggle: () => void }) {
   const svg = useRef<SVGSVGElement>(null);
   const swing = useRef<SVGGElement>(null);
   const body = useRef<SVGGElement>(null);
   const cord = useRef<SVGLineElement>(null);
+  const pull = useRef<SVGGElement>(null);
   const chain = useRef<SVGLineElement>(null);
   const knob = useRef<SVGGElement>(null);
   const beam = useRef<HTMLSpanElement>(null);
-  // [chain x, chain y, lamp x, lamp y]
-  const pos = useRef([0, 0, 0, 0]);
-  const vel = useRef([0, 0, 0, 0]);
-  const drag = useRef<{ grab: Grab; x: number; y: number; moved: boolean } | null>(null);
+  const lamp = useRef(atRest());
+  const drag = useRef<{ grab: Grab; x: number; y: number; a: number; s: number; moved: boolean } | null>(null);
   const frame = useRef(0);
 
-  useEffect(() => () => cancelAnimationFrame(frame.current), []);
-
   function draw() {
-    const [cx, cy, x, y] = pos.current;
-    const angle = (-Math.atan((x + cx * 0.15) / (110 - PIVOT)) * 180) / Math.PI;
-    swing.current?.setAttribute("transform", `rotate(${angle} 130 ${PIVOT})`);
-    body.current?.setAttribute("transform", `translate(0 ${y})`);
-    cord.current?.setAttribute("y2", String(32 + y));
-    chain.current?.setAttribute("x2", String(130 + cx));
-    chain.current?.setAttribute("y2", String(196 + cy));
-    knob.current?.setAttribute("transform", `translate(${cx} ${cy})`);
+    const { a, s, c, cs } = lamp.current;
+    const turn = -degrees(a);
+    swing.current?.setAttribute("transform", `rotate(${turn} 130 ${PIVOT})`);
+    body.current?.setAttribute("transform", `translate(0 ${s})`);
+    cord.current?.setAttribute("y2", String(32 + s));
+    pull.current?.setAttribute("transform", `rotate(${-degrees(c - a)} 130 181)`);
+    chain.current?.setAttribute("y2", String(196 + cs));
+    knob.current?.setAttribute("transform", `translate(0 ${cs})`);
     const px = (svg.current?.clientWidth ?? 260) / 260;
-    if (beam.current) beam.current.style.transform = `translateY(${y * px}px) rotate(${angle}deg)`;
+    if (beam.current) beam.current.style.transform = `translateY(${s * px}px) rotate(${turn}deg)`;
+    svg.current?.closest<HTMLElement>(".auth-lit")?.style.setProperty("--light-x", `${Math.sin(a) * 500 * px}px`);
   }
 
-  function settle() {
-    cancelAnimationFrame(frame.current);
+  function run() {
     if (calm()) {
-      pos.current = [0, 0, 0, 0];
-      vel.current = [0, 0, 0, 0];
+      if (!drag.current) lamp.current = atRest();
       draw();
       return;
     }
+    if (frame.current) return;
     let last = 0;
+    let lastA = lamp.current.a;
     const step = (now: number) => {
-      const dt = last ? Math.min(0.032, (now - last) / 1000) : 0.016;
+      const dt = last ? Math.max(0.001, Math.min(0.032, (now - last) / 1000)) : 0.016;
       last = now;
-      let moving = false;
-      for (let i = 0; i < 4; i++) {
-        vel.current[i] += (-STIFFNESS * pos.current[i] - DAMPING * vel.current[i]) * dt;
-        pos.current[i] += vel.current[i] * dt;
-        if (Math.abs(pos.current[i]) > 0.1 || Math.abs(vel.current[i]) > 1) moving = true;
-      }
-      if (!moving) pos.current = [0, 0, 0, 0];
+      const moving = stepLamp(lamp.current, dt, drag.current?.grab ?? null, lastA);
+      lastA = lamp.current.a;
       draw();
-      if (moving) frame.current = requestAnimationFrame(step);
+      frame.current = moving ? requestAnimationFrame(step) : 0;
     };
     frame.current = requestAnimationFrame(step);
   }
 
+  useEffect(() => {
+    lamp.current.va = 0.5; // arrives gently swinging, so it is clear it can be moved
+    run();
+    const stage = svg.current?.closest<HTMLElement>(".auth-lit");
+    return () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      stage?.style.removeProperty("--light-x");
+    };
+    // run only reads refs, so starting it once is enough
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function onPointerDown(e: React.PointerEvent<SVGGElement>) {
     e.currentTarget.setPointerCapture(e.pointerId);
-    cancelAnimationFrame(frame.current);
-    vel.current = [0, 0, 0, 0];
-    drag.current = { grab: e.currentTarget.dataset.grab as Grab, x: e.clientX, y: e.clientY, moved: false };
+    const { a, s } = lamp.current;
+    drag.current = { grab: e.currentTarget.dataset.grab as Grab, x: e.clientX, y: e.clientY, a, s, moved: false };
+    run();
   }
 
   function onPointerMove(e: React.PointerEvent<SVGGElement>) {
@@ -82,34 +88,49 @@ export default function PendantLamp({ lit, onToggle }: { lit: boolean; onToggle:
     const dx = (e.clientX - d.x) * unit;
     const dy = (e.clientY - d.y) * unit;
     if (Math.hypot(dx, dy) > 4) d.moved = true;
+    const l = lamp.current;
     if (d.grab === "chain") {
-      pos.current[0] = give(dx, 70);
-      pos.current[1] = give(dy, dy > 0 ? 90 : 14);
+      const down = 27 + Math.max(-10, dy); // the knob hangs 27 units below where the chain starts
+      l.c = l.a + Math.max(-1, Math.min(1, Math.atan2(dx, down)));
+      l.cs = give(Math.hypot(dx, down) - 27, 80);
+      l.vc = l.vcs = 0;
     } else {
-      pos.current[2] = give(dx, 140);
-      pos.current[3] = give(dy, dy > 0 ? 70 : 20);
+      l.a = d.a + give(dx, 240) / (110 - PIVOT);
+      l.s = d.s + give(dy, dy > 0 ? 70 : 20);
+      l.vs = 0;
     }
-    draw();
+    if (calm()) draw();
   }
 
-  function onPointerUp() {
+  function onPointerUp(e: React.PointerEvent<SVGGElement>) {
     const d = drag.current;
     drag.current = null;
-    if (d?.grab === "chain" && (!d.moved || pos.current[1] > 24)) onToggle();
-    settle();
+    if (!d) return;
+    const l = lamp.current;
+    if (d.grab === "chain") {
+      if (!d.moved || l.cs > 24) {
+        onToggle();
+        l.vs += 170; // the tug bobs the lamp
+      }
+    } else if (!d.moved) {
+      // a tap is a push, away from the side that was tapped
+      const box = svg.current!.getBoundingClientRect();
+      l.va += e.clientX < box.left + box.width / 2 ? 1.6 : -1.6;
+    }
+    run();
   }
 
   function onPointerCancel() {
     drag.current = null;
-    settle();
+    run();
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     onToggle();
-    vel.current[1] = 320;
-    settle();
+    lamp.current.vs += 320;
+    run();
   }
 
   return (
@@ -141,6 +162,10 @@ export default function PendantLamp({ lit, onToggle }: { lit: boolean; onToggle:
               <stop offset="0.55" stopColor="#fff0c4" />
               <stop offset="1" stopColor="#ffbe55" />
             </radialGradient>
+            <radialGradient id="lamp-halo">
+              <stop offset="0" stopColor="#ffe6b0" stopOpacity="0.75" />
+              <stop offset="1" stopColor="#ffb84d" stopOpacity="0" />
+            </radialGradient>
           </defs>
           <g ref={swing}>
             <line ref={cord} x1="130" y1="-700" x2="130" y2="32" style={{ stroke: "var(--cord)" }} strokeWidth="3" />
@@ -159,6 +184,7 @@ export default function PendantLamp({ lit, onToggle }: { lit: boolean; onToggle:
                 <ellipse cx="130" cy="150" rx="108" ry="13" fill="#2a231a" />
                 <ellipse className="lamp-glow" cx="130" cy="150" rx="108" ry="13" fill="url(#lamp-inside)" />
               </g>
+              <circle className="lamp-glow" cx="130" cy="165" r="54" fill="url(#lamp-halo)" pointerEvents="none" />
               <circle cx="130" cy="165" r="15" fill="rgba(255,245,225,0.18)" stroke="rgba(255,240,215,0.35)" />
               <circle className="lamp-glow lamp-bulb" cx="130" cy="165" r="15" fill="url(#lamp-glass)" />
               <path d="M124 160v7l3 4 3-7 3 7 3-4v-7" fill="none" stroke="#c9822f" strokeWidth="1.2" strokeLinejoin="round" />
@@ -176,6 +202,7 @@ export default function PendantLamp({ lit, onToggle }: { lit: boolean; onToggle:
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerCancel}
               >
+                <g ref={pull}>
                 <line ref={chain} x1="130" y1="181" x2="130" y2="196" stroke="#c9a262" strokeWidth="3.6" strokeLinecap="round" strokeDasharray="0.1 5" />
                 <g ref={knob}>
                   {/* hints that this is the switch: a ring that ripples out, a tug, and words while the light is off */}
@@ -189,6 +216,7 @@ export default function PendantLamp({ lit, onToggle }: { lit: boolean; onToggle:
                     </text>
                   )}
                   <circle cx="130" cy="208" r="20" fill="transparent" />
+                </g>
                 </g>
               </g>
             </g>
