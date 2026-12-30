@@ -204,7 +204,8 @@ export function rankClass(
   now = Date.now()
 ): Ranking {
   const avgSince = now - AVG_WINDOW_DAYS * DAY;
-  const level = students.filter((s) => (s.class_level ?? 10) === opts.classLevel);
+  // Section DEMO holds the load-test bots (loadtest/loadtest.py setup); they never rank.
+  const level = students.filter((s) => (s.class_level ?? 10) === opts.classLevel && s.section?.trim().toUpperCase() !== "DEMO");
   const secOf = (s: StudentRow) => (s.section ?? "A").trim().toUpperCase() || "A";
 
   const attemptsBy = new Map<string, AttemptRow[]>();

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { invalidateRedis, throughAiCache, throughRedis } from "../src/lib/redisCache.ts";
+import { invalidateRedis, markPresent, throughAiCache, throughRedis } from "../src/lib/redisCache.ts";
 
 const fakeRedis = () => {
   const data = new Map<string, string>();
@@ -8,6 +8,8 @@ const fakeRedis = () => {
     get: async (k: string) => data.get(k) ?? null,
     set: async (k: string, v: string) => void data.set(k, v),
     incr: async (k: string) => void data.set(k, String(Number(data.get(k) ?? 0) + 1)),
+    zAdd: async () => undefined,
+    zRemRangeByScore: async () => undefined,
   };
 };
 
@@ -49,4 +51,21 @@ test("an identical AI question is answered once; rejected answers are not stored
     throw new Error("down");
   };
   assert.equal(await throughAiCache("q1", ask(true), { get: down, set: down, incr: down }), 4);
+});
+
+test("presence keeps one entry per visitor and drops anyone gone over 2 minutes", async () => {
+  const seen = new Map<string, number>();
+  const redis = {
+    ...fakeRedis(),
+    zAdd: async (_k: string, m: { score: number; value: string }) => void seen.set(m.value, m.score),
+    zRemRangeByScore: async (_k: string, min: number, max: number) => {
+      for (const [v, s] of seen) if (s >= min && s <= max) seen.delete(v);
+    },
+  };
+  await markPresent("visitor-a", redis, 0);
+  await markPresent("visitor-a", redis, 60_000);
+  await markPresent("visitor-b", redis, 60_000);
+  assert.equal(seen.size, 2);
+  await markPresent("visitor-b", redis, 200_000);
+  assert.deepEqual([...seen.keys()], ["visitor-b"]);
 });

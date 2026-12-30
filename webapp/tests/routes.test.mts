@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GET, PATCH } from "../src/app/api/profile/route.ts";
+import { POST as presence } from "../src/app/api/presence/route.ts";
 import { breakerFetch, COOL_MS } from "../src/lib/breaker.ts";
 import { escapeLike } from "../src/lib/escapeLike.ts";
 
@@ -47,4 +48,12 @@ test("the breaker stops asking a failing service, then tries again", async () =>
 
 test("like wildcards in an email are made ordinary", () => {
   assert.equal(escapeLike("a_b%c@x.in"), "a\\_b\\%c@x.in");
+});
+
+test("presence takes only a short random id", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const ping = (body: string) => presence(new Request("http://localhost/api/presence", { method: "POST", body }), undefined);
+  assert.equal((await ping(JSON.stringify({ id: "a1b2c3d4-e5f6" }))).status, 204);
+  assert.equal((await ping(JSON.stringify({ id: "<script>" }))).status, 400);
+  assert.equal((await ping(JSON.stringify({ id: "x".repeat(41) }))).status, 400);
 });

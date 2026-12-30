@@ -19,3 +19,6 @@ next-env.d.ts
 # deployer secrets and runtime data
 deployer/deployer.config.json
 deployer/run-deployer.cmd
+
+# load-test bot passwords (loadtest/loadtest.py setup)
+loadtest/loadbots.json

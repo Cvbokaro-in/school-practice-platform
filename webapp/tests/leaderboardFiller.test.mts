@@ -18,3 +18,15 @@ test("the board is padded with 30 filler students, and real students keep their 
   // Filler ids never collide with a real student's id.
   assert.ok(r.classBoard.every((e) => e.id === "real-1" || e.id.startsWith("filler-10-")));
 });
+
+test("load-test bots in section DEMO never appear on the board", async () => {
+  const students = [
+    { id: "real-1", full_name: "Test Student", class_level: 10, section: "A" },
+    { id: "bot-1", full_name: "Load Bot", class_level: 10, section: "DEMO" },
+  ];
+  const at = new Date().toISOString();
+  const attempts = ["real-1", "bot-1"].map((student_id) => ({ student_id, percentage: 80, submitted_at: at }));
+  const r = rankClass(students, attempts, [], [], { classLevel: 10 });
+  assert.ok(!r.classBoard.some((e) => e.id === "bot-1"));
+  assert.ok(r.classBoard.some((e) => e.id === "real-1"));
+});

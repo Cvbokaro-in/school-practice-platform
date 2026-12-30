@@ -185,6 +185,21 @@ def connections():
     return len(sh("ss", "-Htn", "state", "established", "( sport = :3000 )").splitlines())
 
 
+def online():
+    """Logged-in students seen in the last 2 minutes, same rule as the admin live monitor."""
+    db = next((n for n in sh("docker", "ps", "--format", "{{.Names}}").split() if n.startswith("supabase_db")), "")
+    sql = "select count(distinct student_id) from student_sessions where last_seen_at > now() - interval '2 minutes'"
+    out = sh("docker", "exec", db, "psql", "-U", "postgres", "-tAc", sql) if db else ""
+    return out if out.isdigit() else "?"
+
+
+def on_site():
+    """Landing-page visitors whose browser pinged /api/presence in the last 2 minutes."""
+    since = str(int(time.time() * 1000) - 120_000)
+    out = sh("docker", "exec", REDIS, "redis-cli", "zcount", "bp:presence", since, "+inf")
+    return out if out.isdigit() else "?"
+
+
 def containers():
     out = sh("docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}")
     found = [line.split("\t") for line in out.splitlines()]
@@ -453,7 +468,8 @@ def compact():
     lines += [dot(name, ok, "OK" if ok else "PROBLEM", 14) for name, ok in services]
     lines += [""] + [dot(*g, 14) for g in groups]
     lines += ["", bar("CPU", cpu), bar("RAM", ram, G), disk("/")[0].replace("/    ", "Disk "), ""]
-    lines += [f"Reply time   {'no reply' if speed is None else f'{speed} ms':<10} Visitors {connections()}",
+    lines += [f"Reply time   {'no reply' if speed is None else f'{speed} ms'}",
+              f"Visitors     {online()} signed in, {on_site()} on home page",
               f"Redis cache  {info.get('keyspace_hits', '?')} hits, {info.get('keyspace_misses', '?')} misses",
               f"Network      down {down:.1f}  up {up:.1f} Mbps",
               f"IP           {local_ip()}", ""]
