@@ -6,7 +6,7 @@
     2. Remembers the image that is live now, so it can go back to it.
     3. Builds a NEW image (the "candidate") from the code in this folder.
     4. Starts the candidate on a spare port (3100) and checks that it really answers.
-       If it does not, the script stops here. The live site is never touched.
+       If it does not, the script stops here. The live site is never touched. 
     5. Swaps: the candidate becomes the live image and the live container is recreated.
     6. Checks the live site answers. If not, it puts the previous image back automatically.
     7. Cleans up old unused images.
