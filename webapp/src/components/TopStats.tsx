@@ -54,7 +54,6 @@ export default function TopStats({ trackOnly = false }: { trackOnly?: boolean })
   const screenRef = useRef(""); // where the unsent seconds were spent
   const lastInput = useRef(Date.now());
   const countedAtLoad = useRef(false);
-  const tracking = useRef(true);
   const [pop, setPop] = useState<{ scope: Scope; dir: "up" | "down" | "top" } | null>(null);
   const stepRef = useRef<HTMLDivElement>(null);
 
@@ -87,7 +86,7 @@ export default function TopStats({ trackOnly = false }: { trackOnly?: boolean })
     };
     const flush = async () => {
       const seconds = unsent.current;
-      if (seconds <= 0 || !tracking.current) return;
+      if (seconds <= 0) return;
       unsent.current = 0;
       newScreen.current = false;
       try {
@@ -97,7 +96,7 @@ export default function TopStats({ trackOnly = false }: { trackOnly?: boolean })
           setToday(r.todaySeconds);
         }
       } catch {
-        tracking.current = false; // study time is not set up on the server yet, so the older streak rule stays in charge
+        // One failed report (an expired login mid-refresh, a busy moment) must not stop the rest: the next one goes out as usual.
       }
     };
     const tick = window.setInterval(() => {
@@ -146,7 +145,7 @@ export default function TopStats({ trackOnly = false }: { trackOnly?: boolean })
   const done = today >= goal;
   const base = data?.me?.streak ?? 0;
   // The server's streak already includes today if the goal was reached before this page opened; otherwise add today as soon as it is reached.
-  const streak = base + (!countedAtLoad.current && done && tracking.current ? 1 : 0);
+  const streak = base + (!countedAtLoad.current && done ? 1 : 0);
   const mins = Math.min(Math.floor(today / 60), Math.floor(goal / 60));
   const tip = done ? `${streak} day streak. Today counted.` : `${streak} day streak. ${mins} of ${Math.floor(goal / 60)} minutes today`;
   const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);

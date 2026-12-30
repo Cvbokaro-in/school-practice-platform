@@ -236,11 +236,17 @@ def connections():
     return len(sh("ss", "-Htn", "state", "established", "( sport = :3000 )").splitlines())
 
 
-def online():
-    """Everyone whose browser reported activity in the last 2 minutes, every role: '4 = 3 student 1 admin'."""
+SIGNED_IN = ("select coalesce(p.role, 'student'), count(distinct s.user_id) from auth.sessions s left join public.profiles p on p.id = s.user_id"
+             # logins refresh their token every hour, so a session touched in the last 65 minutes is someone still signed in
+             " where coalesce(s.refreshed_at, s.updated_at, s.created_at) > now() - interval '65 minutes'"
+             " and (s.not_after is null or s.not_after > now()) group by 1 order by 2 desc")
+ACTIVE = ("select coalesce(p.role, 'student'), count(distinct a.student_id) from activity_log a left join profiles p on p.id = a.student_id"
+          " where a.updated_at > now() - interval '2 minutes' group by 1 order by 2 desc")
+
+
+def by_role(sql):
+    """'3 = 2 student 1 admin' for a query that returns role and count, or '?' when the database cannot be asked."""
     db = next((n for n in sh("docker", "ps", "--format", "{{.Names}}").split() if n.startswith("supabase_db")), "")
-    sql = ("select coalesce(p.role, 'student'), count(distinct a.student_id) from activity_log a left join profiles p on p.id = a.student_id"
-           " where a.updated_at > now() - interval '2 minutes' group by 1 order by 2 desc")
     out = sh("docker", "exec", db, "psql", "-U", "postgres", "-tAF", " ", "-c", sql) if db else ""
     rows = [line.split() for line in out.splitlines() if len(line.split()) == 2 and line.split()[1].isdigit()]
     if not db or (out and not rows):
@@ -606,8 +612,8 @@ def compact():
     lines += [f"{C}{graph('CPU', cpu)}{X} CPU", f"{G}{graph('RAM', ram)}{X} RAM",
               f"{Y}{graph('Temp', temp, 30, 100)}{X} {temp_text(temp)}", ""]
     lines += [f"Reply time   {'no reply' if speed is None else f'{speed} ms'}",
-              f"Signed in    {online()}",
-              f"Home page    {on_site()} visitors",
+              f"Signed in    {by_role(SIGNED_IN)}",
+              f"Active now   {by_role(ACTIVE)}, {on_site()} on home",
               f"Redis cache  {info.get('keyspace_hits', '?')} hits, {info.get('keyspace_misses', '?')} misses",
               f"Redis speed  {redis_speed(info)}",
               f"Network      down {down:.1f}  up {up:.1f} Mbps",
