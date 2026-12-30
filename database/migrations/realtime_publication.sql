@@ -15,7 +15,6 @@ DECLARE
         'doubts',
         'login_audit',
         'mock_test_questions',
-        'mock_test_submissions',
         'mock_tests',
         'papers',
         'profiles',
