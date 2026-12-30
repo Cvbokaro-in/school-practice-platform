@@ -17,6 +17,8 @@ type RedisLike = {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, options: { EX: number }): Promise<unknown>;
   incr(key: string): Promise<unknown>;
+  zAdd(key: string, member: { score: number; value: string }): Promise<unknown>;
+  zRemRangeByScore(key: string, min: number, max: number): Promise<unknown>;
 };
 
 let client: RedisLike | null | undefined;
@@ -91,4 +93,19 @@ export async function throughAiCache<T>(
 /** After a teacher or admin write: move to a new version; the old keys expire by themselves. */
 export function invalidateRedis(tags: string[], redis = getClient()) {
   if (redis && tags.some((t) => TAGS.includes(t))) void redis.incr(VERSION_KEY).catch(() => {});
+}
+
+const PRESENCE_KEY = "bp:presence";
+const PRESENCE_MS = 2 * 60_000;
+
+/** A landing-page visitor said "still here". Friday counts members seen in the last 2 minutes. */
+export async function markPresent(id: string, redis = getClient(), now = Date.now()) {
+  if (!redis) return;
+  await connected;
+  try {
+    await redis.zAdd(PRESENCE_KEY, { score: now, value: id });
+    await redis.zRemRangeByScore(PRESENCE_KEY, 0, now - PRESENCE_MS);
+  } catch {
+    // a missed count is fine
+  }
 }

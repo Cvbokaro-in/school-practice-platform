@@ -11,6 +11,7 @@ import ArcBlocks from "@/components/landing/ArcBlocks";
 import LandingThemeToggle from "@/components/landing/LandingThemeToggle";
 import ShotViewer from "@/components/landing/ShotViewer";
 import HomeLink from "@/components/landing/HomeLink";
+import PresencePing from "@/components/landing/PresencePing";
 
 const SCHOOL = "Chinmaya Vidyalaya, Bokaro Steel City";
 
@@ -137,6 +138,7 @@ export default function HomePage() {
   return (
     <main className="arc">
       <ArcFx />
+      <PresencePing />
       <ArcHeader />
 
       {/* hero */}
