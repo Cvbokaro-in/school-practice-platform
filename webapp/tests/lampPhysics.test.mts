@@ -35,3 +35,13 @@ test("a hard flick is capped so the lamp stays on the screen", () => {
   while (stepLamp(lamp, FRAME, null, lamp.a)) widest = Math.max(widest, Math.abs(lamp.a));
   assert.ok(widest < 0.7, `swung ${widest} radians`);
 });
+
+test("with a draught the lamp keeps swaying, and stays gentle", () => {
+  const lamp = atRest();
+  let widest = 0;
+  for (let i = 0; i < 60 * 60; i++) {
+    assert.ok(stepLamp(lamp, FRAME, null, lamp.a, 0.055));
+    if (i > 60 * 50) widest = Math.max(widest, Math.abs(lamp.a));
+  }
+  assert.ok(widest > 0.04 && widest < 0.07, `swaying ${widest} radians`);
+});

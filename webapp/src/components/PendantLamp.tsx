@@ -9,6 +9,7 @@ import { atRest, stepLamp } from "@/lib/lampPhysics";
 type Grab = "chain" | "shade";
 
 const PIVOT = -300; // where the ceiling cord hangs from, in the drawing's units
+const SWAY = 0.055; // radians: the lamp keeps swinging this much on its own
 /** Rubber band: follows the finger at first, resists more the further it is pulled. */
 const give = (value: number, limit: number) => limit * Math.tanh(value / limit);
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -53,7 +54,7 @@ export default function PendantLamp({ lit, onToggle }: { lit: boolean; onToggle:
     const step = (now: number) => {
       const dt = last ? Math.max(0.001, Math.min(0.032, (now - last) / 1000)) : 0.016;
       last = now;
-      const moving = stepLamp(lamp.current, dt, drag.current?.grab ?? null, lastA);
+      const moving = stepLamp(lamp.current, dt, drag.current?.grab ?? null, lastA, SWAY);
       lastA = lamp.current.a;
       draw();
       frame.current = moving ? requestAnimationFrame(step) : 0;
