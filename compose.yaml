@@ -23,6 +23,9 @@ services:
         REVISION_STORAGE_BUCKET: ${REVISION_STORAGE_BUCKET:-}
         REVISION_BUCKET: ${REVISION_BUCKET:-}
     command: ["bash", "/app/start.sh", "--no-build"]
+    # deploy.sh starts only "server"; without this, Redis is never started.
+    depends_on:
+      - redis
     env_file:
       - path: .env
         required: false
