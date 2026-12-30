@@ -41,7 +41,7 @@ def request(url, method="GET", body=None, headers=None, timeout=15):
     """Returns (status or error name, seconds, parsed JSON or None)."""
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(url, data=data, method=method, headers={
-        "User-Agent": "boardprep-loadtest", **({"Content-Type": "application/json"} if data else {}), **(headers or {})})
+        "User-Agent": "boardprep-loadtest", "Accept-Encoding": "gzip", **({"Content-Type": "application/json"} if data else {}), **(headers or {})})
     start = time.perf_counter()
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -51,6 +51,8 @@ def request(url, method="GET", body=None, headers=None, timeout=15):
     except Exception as e:  # timeouts, refused, DNS: count as failures
         return type(e).__name__, time.perf_counter() - start, None
     took = time.perf_counter() - start
+    if raw[:2] == b"\x1f\x8b":  # gzip, as browsers ask for; JSON replies are read, pages only timed
+        raw = __import__("gzip").decompress(raw)
     try:
         return code, took, json.loads(raw) if raw else None
     except ValueError:

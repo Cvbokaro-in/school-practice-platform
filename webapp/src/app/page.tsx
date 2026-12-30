@@ -13,6 +13,9 @@ import ShotViewer from "@/components/landing/ShotViewer";
 import HomeLink from "@/components/landing/HomeLink";
 import PresencePing from "@/components/landing/PresencePing";
 
+// Cloudflare keeps this page for as long as this says (cache rule "use cache-control header"), so a deploy shows within 2 minutes.
+export const revalidate = 120;
+
 const SCHOOL = "Chinmaya Vidyalaya, Bokaro Steel City";
 
 export const metadata: Metadata = {
