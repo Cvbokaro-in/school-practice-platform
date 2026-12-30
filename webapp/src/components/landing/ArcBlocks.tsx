@@ -5,8 +5,7 @@ import { shouldSkipMotion } from "@/lib/lite";
 
 /*
  * Compact Arclight-style reactive light field for the landing hero and auth pages.
- * Moving a mouse sends a restrained warm halo after the pointer while nearby grid tiles
- * light up subtly and fade into a crisp trail. Reads its RGB tint from the CSS custom
+ * Moving a mouse lights random whole grid tiles near the pointer, which fade into a trail. Reads its RGB tint from the CSS custom
  * property `--arc-block-rgb` so dark and light themes stay token-driven.
  * Idle pages paint nothing; touch, lite mode, and prefers-reduced-motion stay static.
  */
@@ -86,7 +85,12 @@ export default function ArcBlocks() {
       measured = true;
     };
 
+    let lastStampCell = "";
     const stamp = (x: number, y: number) => {
+      // new tiles only when the pointer crosses into another tile, so the field never fills into a blob
+      const at = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+      if (at === lastStampCell) return;
+      lastStampCell = at;
       const c0 = Math.max(0, Math.floor((x - REACH) / CELL));
       const c1 = Math.min(Math.ceil(cssW / CELL), Math.floor((x + REACH) / CELL));
       const r0 = Math.max(0, Math.floor((y - REACH) / CELL));
@@ -97,12 +101,13 @@ export default function ArcBlocks() {
           const dy = r * CELL + CELL / 2 - y;
           const d = Math.hypot(dx, dy);
           if (d >= REACH) continue;
+          // random whole tiles light up, denser near the pointer: separate pixels, never a smooth glow
           const f = 1 - d / REACH;
-          const v = Math.pow(f * f * (3 - 2 * f), 1.45);
-          if (v < 0.03) continue;
+          if (Math.random() > 0.04 + 0.5 * f * f) continue;
+          const v = 1;
           const key = `${c},${r}`;
           const old = cells.get(key);
-          if (old) old.v = Math.max(old.v, v);
+          if (old) old.v = v;
           else cells.set(key, { c, r, v, seed: hash(c, r) });
         }
       }
@@ -113,7 +118,7 @@ export default function ArcBlocks() {
       if (!measured) return;
       const dt = Math.min(50, lastT ? t - lastT : 16.7);
       lastT = t;
-      const decay = Math.exp(-dt / 270);
+      const decay = Math.exp(-dt / 420);
 
       if (dirty) {
         ctx.clearRect(dirty.x0, dirty.y0, dirty.x1 - dirty.x0, dirty.y1 - dirty.y0);
@@ -139,8 +144,7 @@ export default function ArcBlocks() {
       let x1 = -Infinity;
       let y1 = -Infinity;
 
-      const peakAlpha = isLight ? 0.28 : 0.38;
-      const gain = isLight ? 0.24 : 0.34;
+      const peakAlpha = isLight ? 0.55 : 0.6;
 
       for (const [key, cell] of cells) {
         cell.v *= decay;
@@ -149,7 +153,7 @@ export default function ArcBlocks() {
           continue;
         }
         const shimmer = 0.86 + 0.14 * Math.sin(t * 0.011 + cell.seed * 43);
-        const alpha = Math.min(peakAlpha, cell.v * gain * shimmer);
+        const alpha = peakAlpha * cell.v * shimmer;
         const x = cell.c * CELL + 1;
         const y = cell.r * CELL + 1;
         ctx.fillStyle = `rgba(${blockRgb}, ${alpha.toFixed(3)})`;
