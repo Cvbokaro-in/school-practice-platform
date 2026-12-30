@@ -10,8 +10,8 @@ import { shouldSkipMotion } from "@/lib/lite";
  * property `--arc-block-rgb` so dark and light themes stay token-driven.
  * Idle pages paint nothing; touch, lite mode, and prefers-reduced-motion stay static.
  */
-const CELL = 28;
-const REACH = 165; // compact px radius of lit tiles around the pointer
+const CELL = 56;
+const REACH = 240; // compact px radius of lit tiles around the pointer
 const MAX_DPR = 1.5;
 
 type Cell = { c: number; r: number; v: number; seed: number };
@@ -242,8 +242,6 @@ export default function ArcBlocks() {
 
   return (
     <div ref={fieldRef} className="arc-field" aria-hidden="true">
-      <span className="arc-aura arc-aura-wide" />
-      <span className="arc-aura arc-aura-core" />
       <canvas ref={canvasRef} className="arc-blocks" />
     </div>
   );

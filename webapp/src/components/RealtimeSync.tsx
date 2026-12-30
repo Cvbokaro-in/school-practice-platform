@@ -31,6 +31,8 @@ export function useRealtimeProvider(enabled: boolean) {
     let channel: ReturnType<ReturnType<typeof supabase>["channel"]> | null = null;
     let flushTimer: ReturnType<typeof setTimeout> | null = null;
     let authRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let reconnectAttempt = 0;
     let pending: RealtimeChange[] = [];
 
     const flush = () => {
@@ -42,7 +44,7 @@ export function useRealtimeProvider(enabled: boolean) {
       router.refresh();
     };
 
-    void (async () => {
+    const connect = async () => {
       try {
         const auth = await getAuthSession();
         if (cancelled || !auth?.accessToken) return;
@@ -89,22 +91,38 @@ export function useRealtimeProvider(enabled: boolean) {
         }
 
         channel.subscribe((status, error) => {
-          if (status === "SUBSCRIBED" && process.env.NODE_ENV === "development") {
-            console.info(`[realtime] subscribed to ${REALTIME_TABLES.length} public tables`);
+          if (status === "SUBSCRIBED") {
+            reconnectAttempt = 0;
+            if (process.env.NODE_ENV === "development") {
+              console.info(`[realtime] subscribed to ${REALTIME_TABLES.length} public tables`);
+            }
           }
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          // A dropped websocket (CHANNEL_ERROR/TIMED_OUT) otherwise leaves live updates dead
+          // until the page is reloaded, so reconnect with backoff instead of just logging.
+          if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT") && !cancelled) {
             console.error("[realtime] subscription failed:", error ?? status);
+            const current = channel;
+            channel = null;
+            void supabase()
+              .removeChannel(current!)
+              .catch(() => {});
+            reconnectAttempt += 1;
+            const delay = Math.min(30_000, 2_000 * 2 ** (reconnectAttempt - 1));
+            reconnectTimer = setTimeout(() => void connect(), delay);
           }
         });
       } catch (error) {
         if (!cancelled) console.error("[realtime] could not start subscriptions:", error);
       }
-    })();
+    };
+
+    void connect();
 
     return () => {
       cancelled = true;
       if (flushTimer) clearTimeout(flushTimer);
       if (authRefreshTimer) clearTimeout(authRefreshTimer);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       pending = [];
       if (channel) {
         void supabase()
