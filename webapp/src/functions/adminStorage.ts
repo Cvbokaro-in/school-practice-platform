@@ -375,13 +375,18 @@ async function getStorageAuditDataUncached(filters?: {
 
       if (!error && Array.isArray(testRows) && testRows.length > 0) {
         const testIds = testRows.map((t) => String(t.id));
-        const { data: tqRows } = await db
-          .from("test_questions")
-          .select("test_id, question_id")
-          .in("test_id", testIds);
+        const tqRows = await fetchAll<{ test_id: string; question_id: string }>((from, to) =>
+          db
+            .from("test_questions")
+            .select("test_id, question_id")
+            .in("test_id", testIds)
+            .order("test_id")
+            .order("question_id")
+            .range(from, to)
+        );
 
         const qCountByTest = new Map<string, number>();
-        for (const r of tqRows ?? []) {
+        for (const r of tqRows) {
           const tId = String(r.test_id);
           qCountByTest.set(tId, (qCountByTest.get(tId) ?? 0) + 1);
         }

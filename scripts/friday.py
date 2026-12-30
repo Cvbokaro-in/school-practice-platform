@@ -355,6 +355,9 @@ def requests_info():
     print(f"Database link:     {'OK' if database_ok() else 'BROKEN'}")
     print(f"\n{B}Latest website errors (last hour):{X}")
     out = subprocess.run(["docker", "logs", "--since", "1h", SITE], capture_output=True, text=True, errors="replace")
+    times = sorted(int(ms) for ms in re.findall(r'"msg":"request".*?"ms":(\d+)', out.stdout + out.stderr))
+    if times:  # p95: 19 of every 20 requests were at least this fast
+        print(f"Requests (last hour): {len(times)}, p95 {times[(len(times) * 95 + 99) // 100 - 1]} ms")
     errors = [l for l in (out.stdout + out.stderr).splitlines() if re.search("error|warn|failed", l, re.I)]
     print("\n".join(l[:150] for l in errors[-10:]) or "  none")
 

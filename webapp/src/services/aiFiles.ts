@@ -1,6 +1,7 @@
 import "server-only";
 import { HttpError } from "../config/supabaseAdmin";
 import { repairJsonBackslashes } from "../lib/mathText";
+import { breakerFetch } from "../lib/breaker";
 
 /*
  * Files people attach for the AI (a photo of a question paper, a scanned page, a PDF).
@@ -81,7 +82,7 @@ export async function askGeminiJson(system: string, text: string, files: AiAttac
     const left = deadline - Date.now();
     if (left < 8_000) break;
     try {
-      const res = await fetch(
+      const res = await breakerFetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: "POST",

@@ -5,6 +5,11 @@ import { hashCacheToken, serverCache } from "../lib/serverCache";
 
 let admin: SupabaseClient | null = null;
 
+// A hung database call must not hold a request for ever. Long enough to upload a 50 MB paper.
+const DB_TIMEOUT_MS = 120_000;
+const timedFetch: typeof fetch = (input, init) =>
+  fetch(input, { ...init, signal: AbortSignal.any([AbortSignal.timeout(DB_TIMEOUT_MS), ...(init?.signal ? [init.signal] : [])]) });
+
 function resolveSupabaseUrl(): string | undefined {
   return process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
 }
@@ -20,7 +25,7 @@ export function getSupabaseAdmin(): SupabaseClient {
       "Backend database is not configured. Missing SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL) or SUPABASE_SERVICE_ROLE_KEY."
     );
   }
-  admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: timedFetch } });
   return admin;
 }
 

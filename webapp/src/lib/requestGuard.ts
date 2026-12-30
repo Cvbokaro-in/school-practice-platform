@@ -2,6 +2,7 @@ import "server-only";
 import { NextResponse } from "next/server";
 import { ADMIN_COOKIE } from "@/config/adminKey";
 import { clientIp } from "@/lib/clientIp";
+import { log } from "@/lib/log";
 import { hashKey, rateLimit, type LimitResult } from "@/lib/rateLimit";
 
 /*
@@ -103,7 +104,7 @@ export function guard<Context = unknown>(
   handler: (req: Request, context: Context) => Promise<Response> | Response,
   { maxBytes = DEFAULT_MAX_BYTES, tooBig = "That request is too large." }: Options = {}
 ) {
-  return async (req: Request, context: Context): Promise<Response> => {
+  const run = async (req: Request, context: Context): Promise<Response> => {
     // Another website must not be able to act with this visitor's cookies.
     if (!["GET", "HEAD"].includes(req.method) && req.headers.get("sec-fetch-site") === "cross-site") {
       return json(403, { error: "This request came from another website." });
@@ -132,5 +133,22 @@ export function guard<Context = unknown>(
       if (parsed === null || typeof parsed !== "object") return json(400, { error: "The request must be a JSON object." });
     }
     return handler(new Request(req.url, { method: req.method, headers: req.headers, body: text || undefined }), context);
+  };
+
+  // One line per request with how long it took; friday.py works out the p95 from these.
+  return async (req: Request, context: Context): Promise<Response> => {
+    const started = performance.now();
+    let status = 500;
+    try {
+      const response = await run(req, context);
+      status = response.status;
+      return response;
+    } finally {
+      // Ids are folded away; the health check is skipped because it is polled every few seconds.
+      const route = new URL(req.url).pathname.replace(/\/[^/]*\d[^/]*/g, "/:id");
+      if (route !== "/api/health") {
+        log(status >= 500 ? "error" : "info", "request", { method: req.method, route, status, ms: Math.round(performance.now() - started) });
+      }
+    }
   };
 }

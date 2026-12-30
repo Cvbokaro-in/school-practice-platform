@@ -113,6 +113,7 @@ export default function TeamGroupPhoto({ activeId, onActive }: Props) {
             className={`tm-photo-img${photoLoaded ? " is-loaded" : ""}`}
             src={photoSrc}
             alt="The BoardPrep team: the manager in front, four students behind"
+            loading="lazy"
             decoding="async"
             onLoad={() => setPhotoLoaded(true)}
             onError={() => setPhotoLoaded(false)}
