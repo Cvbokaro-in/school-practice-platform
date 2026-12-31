@@ -708,14 +708,9 @@ MEANINGS = [
         ("Uptime", "how long the PC has been on")]),
     ("TODAY AND GRAPHS", [
         ("Visits", "times someone came to the website today"),
-        ("Tests, Practice", "tests handed in and practice papers done today"),
-        ("Doubts", "student questions that have no answer yet, from any day"),
         ("Updates", "updates for the PC that wait to be installed. They need the admin password"),
         ("Web RAM", "memory the website program uses"),
         ("Internet", "time to reach the internet and back. Under 100 ms is good"),
-        ("Graphs", "the newest is on the right: about 2 seconds per bar, 5 for Requests"),
-        ("Sending", "data leaving the PC, everything together: pages, this screen, remote terminals"),
-        ("Requests", "how often the website was asked for something in the last minute"),
         ("Busy now", "the two programs using the most processor time, 100% = one whole core (only in a taller window)"),
         ("Slowest", "the slowest request of the last minute (only in a taller window)")]),
     ("RESTARTS OF THE PC", [
@@ -1127,43 +1122,23 @@ def note_internet():
 def note_today():
     """Slow questions, asked twice a minute."""
     day = "(now() at time zone 'Asia/Kolkata')::date"
-    counts = [f"(select count(distinct {what}) from {table} where ({column} at time zone 'Asia/Kolkata')::date = {day})" for what, table, column in
-              (("(student_id, visit_start)", "activity_log", "visit_start"), ("id", "test_attempts", "submitted_at"), ("id", "practice_pyq_attempts", "created_at"))]
-    out = sh("docker", "exec", database_name(), "psql", "-U", "postgres", "-tAc", f"select {', '.join(counts)}, (select count(*) from doubts where answered_at is null)").split("|")
-    _now["today"] = out if len(out) == 4 else None
+    visits = f"(select count(distinct (student_id, visit_start)) from activity_log where (visit_start at time zone 'Asia/Kolkata')::date = {day})"
+    out = sh("docker", "exec", database_name(), "psql", "-U", "postgres", "-tAc", f"select {visits}").strip()
+    _now["today"] = out or None
     _now["memory"] = sh("docker", "stats", "--no-stream", "--format", "{{.MemUsage}}", SITE).split(" /")[0]
     waiting = re.search(r"(\d+) updates? can be", read("/var/lib/update-notifier/updates-available"))
     _now["updates"] = waiting[1] if waiting else "0"
 
 
-def wave(values, columns, top, low, high):
-    """A graph of two rows, the newest value on the right; the colour runs from `low` to `high`."""
-    values = [0] * (columns - len(values)) + values[-columns:]
-    rows = ["", ""]
-    for i, v in enumerate(values):
-        steps = min(16, max(1 if v else 0, round(16 * v / max(top, 1e-9))))
-        ink = "\033[38;2;" + ";".join(str(int(a + (b - a) * steps / 16 * (0.45 + 0.55 * i / columns))) for a, b in zip(low, high)) + "m"
-        rows[0] += ink + " ▁▂▃▄▅▆▇█"[max(0, steps - 8)]
-        rows[1] += ink + " ▁▂▃▄▅▆▇█"[min(8, steps)]
-    return [row + X for row in rows]
-
-
 def trends(size, rows):
-    """The panel beside the log: today's numbers, each with what it means, and graphs of the last minutes."""
+    """The panel beside the log: today's numbers."""
     if size < 40:
         return [""] * rows
-    known, today = _now.get, _now.get("today") or ["?"] * 4
+    known, today = _now.get, _now.get("today") or "?"
     reply, slowest, waiting = known("reply"), known("slowest"), known("updates", "?")
-    facts = [("Visits", today[0], "visits to the website today"), ("Tests", today[1], "tests handed in today"), ("Practice", today[2], "practice papers done today"),
-             ("Doubts", today[3], "questions with no answer yet"), ("Updates", waiting, "PC updates to install"),
-             ("Web RAM", (known("memory") or "?").replace("iB", ""), "memory the website uses"), ("Internet", "?" if reply is None else f"{reply} ms", "time to reach the internet")]
-    lines = [f"{B}{C}{name:<9}{X}{Y if name == 'Updates' and value not in ('0', '?') else ''}{value:<8}{X}\033[38;5;245m{means}{X}" for name, value, means in facts]
-    graphs = [("CPU", "cpu", 100, "{:.0f}%", "how busy the PC is", (30, 90, 70), (90, 255, 150)), ("Sending", "sent", 1, "{:.1f} Mb/s", "data leaving the PC", (30, 60, 130), (110, 200, 255)),
-              ("Requests", "asks", 10, "{:.0f}", "asked in a minute", (110, 60, 20), (255, 205, 90)), ("Heat", "heat", 100, "{:.0f}°C", "processor heat", (110, 30, 50), (255, 110, 110))]
-    for name, key, least, form, means, low, high in graphs[:max(0, (rows - len(lines)) // 2)]:
-        values = _now[key]
-        upper, lower = wave(values, size - 21, max([least, *values[-(size - 21):]]), low, high)
-        lines += [f"{B}{C}{name:<9}{X}{form.format(values[-1]) if values else '?':<11}{upper}", f"\033[38;5;245m{means:<20}{X}{lower}"]
+    facts = [("Visits", today), ("Updates", waiting),
+             ("Web RAM", (known("memory") or "?").replace("iB", "")), ("Internet", "?" if reply is None else f"{reply} ms")]
+    lines = [f"{B}{C}{name:<9}{X}{Y if name == 'Updates' and value not in ('0', '?') else ''}{value:<8}{X}" for name, value in facts]
     if len(lines) < rows:
         lines.append(f"{B}{C}Busy now{X} " + (", ".join(f"{name[:12]} {share:.0f}%" for name, share in known("busiest", [])) or "?"))
     if len(lines) < rows:
