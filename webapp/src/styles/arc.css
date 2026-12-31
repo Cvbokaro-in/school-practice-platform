@@ -632,7 +632,8 @@ body:has(.arc) .bg-doodles { display: none; }
 .arc-heart { position: fixed; top: 1.3rem; right: 1rem; z-index: 59; display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem; }
 .arc-heart [role="status"]:not(:empty) { max-width: 16rem; padding: 0.35rem 0.6rem; border-radius: 10px; background: var(--card); color: var(--ink); font-size: 0.85rem; }
 @media (max-width: 1099px) { .arc-heart { top: 5.2rem; right: 0.75rem; } }
-@media (max-width: 600px) { .arc-heart { top: 4.6rem; } }
+/* phones: no free corner up there (it covered the "New" badge), so it sits in the page, just above the footer */
+@media (max-width: 767.98px) { .arc-heart { position: relative; inset: auto; z-index: 1; align-items: center; padding: 0 1rem 3rem; } .arc-end { padding-bottom: 2.5rem; } }
 /* not pressed yet: the grey heart beats twice, with a pink ring, to say "click me" */
 .arc-heart .pulse-heart:not([data-liked="true"]):not(:disabled) .pulse-heart__heart { animation: arc-heartbeat 1.4s ease-in-out infinite; }
 .arc-heart .pulse-heart:not([data-liked="true"]):not(:disabled) .pulse-heart__pill { animation: arc-heartring 1.4s ease-out infinite; }
