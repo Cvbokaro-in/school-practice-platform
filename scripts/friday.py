@@ -4,6 +4,7 @@
 friday          one panel: server picture, website log, buttons and a plain-language status card
 friday old      the earlier split view: status pinned left, website log and menu right
 friday board    status screen only
+friday restarts every past restart of this PC, when and why
 friday 7        run menu item 7 straight away
 --for N         show the screen for N seconds, then clear
 friday install  put it in ~/.local/bin and show it in every new SSH terminal
@@ -717,6 +718,9 @@ MEANINGS = [
         ("Requests", "how often the website was asked for something in the last minute"),
         ("Busy now", "the two programs using the most processor time, 100% = one whole core (only in a taller window)"),
         ("Slowest", "the slowest request of the last minute (only in a taller window)")]),
+    ("RESTARTS OF THE PC", [
+        ("A line", "when the PC came back on, how long it was off, and why. The newest is at the bottom; the mouse wheel shows older ones"),
+        ("suddenly", "the PC had no time to write down why: a power cut, a pulled plug or a held power button")]),
     ("WEBSITE LOG", [
         ("A line", "time, result, kind (GET = open, POST = send), page, time it took. Yellow time = over a second")]),
 ]
@@ -1245,6 +1249,33 @@ def logs():
         time.sleep(5)
 
 
+def stop_cause(end):
+    """Why the PC went off, from the last minutes it wrote down."""
+    if not re.search(r"systemd-shutdown|Journal stopped|The system will (reboot|power off|halt)", end):
+        return f"{R}suddenly{X}, maybe a power cut"  # no time to write anything: a cut, a pulled plug or a held power button
+    if "Power key pressed" in end:
+        return "power button pressed"
+    who = re.search(r"sudo\S*: +(\S+) : .*COMMAND=\S*(?:reboot|shutdown|poweroff|systemctl)", end)
+    again = "The system will reboot" in end
+    return ("restart" if again else "shut down") + " command" + (f" by {who[1]}" if who else "")
+
+
+def restarts():
+    """Every restart the PC still has a record of, newest last."""
+    try:
+        boots = json.loads(sh("journalctl", "--list-boots", "-o", "json", "--no-pager"))
+    except ValueError:
+        return [f"{Y}The records of this PC cannot be read.{X}"]
+    lines = []
+    for before, now in zip(boots, boots[1:]):
+        off, on = before["last_entry"] / 1e6, now["first_entry"] / 1e6
+        end = sh("journalctl", "-b", before["boot_id"], "--since", f"@{off - 300:.0f}", "-o", "short", "--no-pager")
+        minutes = max(1, round((on - off) / 60))
+        gap = f"{minutes} min" if minutes < 120 else f"{minutes // 60} hours" if minutes < 2880 else f"{minutes // 1440} days"
+        lines.append(f"{C}{datetime.fromtimestamp(on):%d %b %H:%M}{X}  off {gap:<8} {stop_cause(end)}")
+    return lines or ["No restart is on record."]
+
+
 def dashboard(one_panel=False):
     """Friday pinned on the left, website log top right, menu bottom right (uses tmux). Shift+W leaves.
 
@@ -1280,9 +1311,10 @@ def dashboard(one_panel=False):
         picture = "#{e|/|:#{e|*|:#{e|-|:#{window_height},%d},3},5}" % (button_rows + 3)
         columns = "#{?#{e|>=|:#{window_width},140},%d,%d}" % (CARD, NARROW)
         beside = "#{?#{e|>=|:#{window_width},140},%d,1}" % TRENDS  # too narrow for both: the log gets the room
-        menu_pane = 3
-        sizes = [["run-shell", "-C", f"resize-pane -t {name}:0.4 -x {columns}"], ["run-shell", "-C", f"resize-pane -t {name}:0.0 -y {picture}"],
-                 ["resize-pane", "-t", f"{name}:0.3", "-y", str(button_rows)], ["run-shell", "-C", f"resize-pane -t {name}:0.2 -x {beside}"]]
+        menu_pane, history = 4, "#{e|/|:#{e|-|:#{window_height},%d},7}" % (button_rows + 3)
+        sizes = [["run-shell", "-C", f"resize-pane -t {name}:0.5 -x {columns}"], ["run-shell", "-C", f"resize-pane -t {name}:0.0 -y {picture}"],
+                 ["resize-pane", "-t", f"{name}:0.4", "-y", str(button_rows)], ["run-shell", "-C", f"resize-pane -t {name}:0.3 -x {beside}"],
+                 ["run-shell", "-C", f"resize-pane -t {name}:0.2 -y {history}"]]
         layout = [
             # nice: the picture is the one busy program here and must never slow the website down
             ["new-session", "-d", "-s", name, "-x", str(cols), "-y", str(rows),
@@ -1292,13 +1324,14 @@ def dashboard(one_panel=False):
             ["split-window", "-v", "-t", f"{name}:0.0", "-l", str(log_rows + button_rows + 1), f"{me} logs"],
             ["split-window", "-v", "-t", f"{name}:0.1", "-l", str(button_rows), panel.replace("FRIDAY_SHOWN=1", "FRIDAY_SHOWN=1 FRIDAY_PANEL=1")],
             ["split-window", "-h", "-t", f"{name}:0.1", "-l", str(TRENDS if cols >= 140 else 1), f"nice -n 19 {me} trends"],
-            ["select-pane", "-t", f"{name}:0.3"],
+            ["split-window", "-v", "-t", f"{name}:0.1", "-l", str(free // 7), f"{me} restarts; exec sleep infinity"],
+            ["select-pane", "-t", f"{name}:0.4"],
             ["set-option", "-w", "-t", name, "pane-border-status", "top"],
             ["set-option", "-w", "-t", name, "pane-border-format", " #{pane_title} "],
             ["set-option", "-w", "-t", name, "pane-border-style", "fg=cyan"],
             ["set-option", "-w", "-t", name, "pane-active-border-style", "fg=cyan"],
             *(["select-pane", "-t", f"{name}:0.{i}", "-T", title] for i, title in
-              enumerate(("SCHOOL SERVER", "WEBSITE LOG", "TODAY AND GRAPHS", "COMMANDS: click, or arrows + Enter. Yellow ones ask you first. Shift+W closes", "HOW IS IT GOING?"))),
+              enumerate(("SCHOOL SERVER", "WEBSITE LOG", "RESTARTS OF THE PC (scroll up for older)", "TODAY AND GRAPHS", "COMMANDS: click, or arrows + Enter. Yellow ones ask you first. Shift+W closes", "HOW IS IT GOING?"))),
             # a new window size: only the picture grows, and it can only measure its size when it starts
             ["set-hook", "-w", "-t", name, "window-resized",
              " ; ".join(shlex.join(step) for step in [*sizes, ["respawn-pane", "-k", "-t", f"{name}:0.0"]])],
@@ -1315,7 +1348,7 @@ def dashboard(one_panel=False):
         # In the menu pane the W is typed through (menu or password prompt); elsewhere it closes Friday.
         ["bind-key", "-n", "W", "if-shell", "-F", f"#{{==:#{{pane_index}},{menu_pane}}}", "send-keys W", "kill-session"],
         # No click binding, so typing always reaches the menu. The wheel scrolls the log side only.
-        ["bind-key", "-n", "WheelUpPane", "if-shell", "-F", "-t", "=", "#{==:#{pane_index},1}", "copy-mode -e -t ="],
+        ["bind-key", "-n", "WheelUpPane", "if-shell", "-F", "-t", "=", "#{||:#{==:#{pane_index},1},#{&&:#{==:#{pane_index},2},#{==:%d,4}}}" % menu_pane, "copy-mode -e -t ="],
         ["set-option", "-t", name, "mouse", "on"],
         ["set-option", "-t", name, "status-left", hint],
         ["set-option", "-t", name, "status-left-length", "110"],
@@ -1366,6 +1399,9 @@ def check_panel():
         shutil.rmtree(folder)
         HARDWARE = real
     assert advice({**good, "hardware": {"disk_ok": False}})[0][0] and len(advice({**good, "hardware": {"fan_bad": True}})) == 1
+    assert "suddenly" in stop_cause("kernel: [UFW BLOCK] IN=eno2") and stop_cause("Power key pressed short.\nJournal stopped") == "power button pressed"
+    assert stop_cause("The system will reboot now!\nJournal stopped") == "restart command" and stop_cause("The system will power off now!") == "shut down command"
+    assert stop_cause("Dec 30 pc sudo[9]: ravi : TTY=pts/1 ; COMMAND=/usr/sbin/shutdown -r now\nThe system will reboot now!") == "restart command by ravi"
     assert len(BUTTONS) == len(MENU) and len(grid(0, 81)) == 4 and all(width(row) <= 81 for row in grid(5, 81))
     assert move("2", *move("1", 0, "")) == (11, "12") and move("9", *move("1", 0, "")) == (8, "9") and move("\033[A", 0, "")[0] == 0
     assert "\x1b" not in log_line('{"time":"2026-12-31T07:38:46Z","level":"warn","msg":"waf","path":"\\u001b]0;x"}').replace(Y, "").replace(X, "")
@@ -1489,7 +1525,7 @@ def tmux_send(*command):
 def full_window():
     """One-panel view only: give the command the whole window, or give it back. The button strip is too low for any output."""
     if os.environ.get("FRIDAY_PANEL"):
-        tmux_send("resize-pane", "-Z", "-t", f"{os.environ['FRIDAY_SESSION']}:0.3")
+        tmux_send("resize-pane", "-Z", "-t", f"{os.environ['FRIDAY_SESSION']}:0.4")
         time.sleep(0.3)  # tmux tells the program about its new size a moment later
         print("\033[2J\033[H", end="")
 
@@ -1547,6 +1583,9 @@ if __name__ == "__main__":
         for note, wait in ((note_speeds, 1), (note_requests, 5), (note_internet, 10), (note_today, 30)):
             keep_noting(note, wait)
         live(lambda t: trends(*shutil.get_terminal_size()), list, 0.5)
+    if args == ["restarts"]:
+        print("\n".join(restarts()), end="" if os.environ.get("TMUX") else "\n", flush=True)
+        sys.exit()
     if args == ["logs"]:
         logs()
     if args == ["menu"]:
