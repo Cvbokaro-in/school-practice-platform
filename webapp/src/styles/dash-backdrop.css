@@ -4,7 +4,8 @@
   --orb-in: #161413; --orb-mid: #262221; --orb-out: #48403d; --rim: rgba(255, 226, 206, 0.30);
   --glow: rgba(226, 104, 42, 0.38); --disc: rgba(242, 125, 66, 0.15); --line: rgba(255, 178, 130, 0.36);
   --strand: transparent; --spark: rgba(255, 171, 115, 0.8);
-  position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  /* -1, not 0: at 0 it paints over every page element that is not positioned, so they only show while a hover transform lifts them */
+  position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
   background: linear-gradient(135deg, var(--bg) 0%, #100c0a 60%, #17100c 100%);
 }
 :root[data-theme="light"] .dash-bg {
