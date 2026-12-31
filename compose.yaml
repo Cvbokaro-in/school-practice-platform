@@ -32,6 +32,9 @@ services:
     environment:
       NODE_ENV: production
       REDIS_URL: redis://redis:6379
+    # Lets SUPABASE_INTERNAL_URL reach the Supabase on this PC without going out to the internet.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:${BOARDPREP_PORT:-3000}:3000"
     # Curriculum edits are saved here; without a volume every deploy threw them away.

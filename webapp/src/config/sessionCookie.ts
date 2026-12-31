@@ -1,6 +1,7 @@
 import "server-only";
 import "./rootEnv";
 import { LOGIN_MAX_AGE_SECONDS } from "./loginCookie";
+import { timedFetch } from "./supabaseAdmin";
 
 /*
  * The Supabase sign-in, kept where scripts on the page cannot read it. The browser used to hold it in localStorage, where any
@@ -66,7 +67,7 @@ async function authApi(path: string, init: RequestInit) {
   const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "").replace(/\/+$/, "");
   const key = process.env.SUPABASE_ANON_KEY || "";
   if (!url || !key) throw new Error("Supabase is not configured.");
-  return fetch(`${url}/auth/v1/${path}`, {
+  return timedFetch(`${url}/auth/v1/${path}`, {
     ...init,
     cache: "no-store",
     headers: { apikey: key, "Content-Type": "application/json", ...init.headers },

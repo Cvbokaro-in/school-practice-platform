@@ -7,11 +7,21 @@ let admin: SupabaseClient | null = null;
 
 // A hung database call must not hold a request for ever. Long enough to upload a 50 MB paper.
 const DB_TIMEOUT_MS = 120_000;
-const timedFetch: typeof fetch = (input, init) =>
-  fetch(input, { ...init, signal: AbortSignal.any([AbortSignal.timeout(DB_TIMEOUT_MS), ...(init?.signal ? [init.signal] : [])]) });
+export const timedFetch: typeof fetch = (input, init) =>
+  fetch(directUrl(input), { ...init, signal: AbortSignal.any([AbortSignal.timeout(DB_TIMEOUT_MS), ...(init?.signal ? [init.signal] : [])]) });
 
 function resolveSupabaseUrl(): string | undefined {
   return process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+}
+
+/**
+ * On the school PC the public address leads out to the internet and back (about a second a call), so the server's own calls go
+ * to SUPABASE_INTERNAL_URL when it is set. The client keeps the public address, because it signs file links that browsers open.
+ */
+function directUrl(input: Parameters<typeof fetch>[0]): Parameters<typeof fetch>[0] {
+  const direct = process.env.SUPABASE_INTERNAL_URL?.trim().replace(/\/+$/, "");
+  const known = resolveSupabaseUrl()?.trim().replace(/\/+$/, "");
+  return direct && known && typeof input === "string" && input.startsWith(`${known}/`) ? direct + input.slice(known.length) : input;
 }
 
 /** Supabase client using the service role key. Bypasses RLS, never send this key to the browser. */
