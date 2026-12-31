@@ -1,58 +1,42 @@
-# Docker: BoardPrep, local Supabase, and Cloudflare Quick Tunnel
+# Docker: BoardPrep and local Supabase
 
-This setup runs BoardPrep in Docker, proxies its Supabase API through the same
-origin, and opens a temporary public URL using Cloudflare's free Quick Tunnel.
-The Supabase CLI starts the local Supabase containers through Docker Desktop.
-Quick Tunnels have a temporary URL and are for testing, not production.
+Docker Compose runs the website, its cache and a small gateway. Supabase runs
+separately, through the Supabase CLI. To set up your own PC step by step, follow
+[docs/LOCAL-SETUP.md](docs/LOCAL-SETUP.md). For the school PC, see
+[docs/auto-deploy.md](docs/auto-deploy.md).
 
-## Windows setup
+## What runs
 
-1. Start Docker Desktop. 
-2. Run `setup.bat`. It installs the root, app, and database packages. Note:
-   `setup.bat` already calls `db-setup.bat`; if `DATABASE_URL` is set, that
-   first database setup uses that URL. To avoid running migrations against a
-   hosted database, remove/comment `DATABASE_URL` in `.env` before setup.
-3. Make your own database keys (see [Database keys](#database-keys)), then
-   start local Supabase from the repository root:
+| Service | Job | Reachable at |
+|---|---|---|
+| `server` | The website and its API | http://localhost:3000, from this PC only |
+| `redis` | Shared cache. Keeps nothing on disk. | only the other containers |
+| `gateway` | nginx: the website, plus Supabase under `/supabase` | only the other containers |
 
-   ```powershell
-   npx supabase start
-   ```
+Port 3000 does not serve `/supabase`. Only the gateway does, so
+`NEXT_PUBLIC_SUPABASE_URL=/supabase` works only when visitors come in through
+the gateway.
 
-4. Run `npx supabase status -o env` and use its local API URL, anon key,
-   service-role key, and database URL to fill the root `.env` with:
+The `appdata` volume keeps syllabus edits when the container is replaced.
+`docker compose down -v` deletes it.
 
-   ```dotenv
-   NEXT_PUBLIC_SUPABASE_URL=/supabase
-   SUPABASE_ANON_KEY=<local ANON_KEY>
-   SUPABASE_URL=http://host.docker.internal:54321
-   SUPABASE_SERVICE_ROLE_KEY=<local SERVICE_ROLE_KEY>
-   DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
-   ```
+## Everyday commands
 
-   Keep `.env` private. Do not copy the service-role key into any
-   `NEXT_PUBLIC_*` variable or share the output of `supabase status`.
-5. After local Supabase is ready, run `.\db-setup.bat` to apply the database
-   setup. `start-docker.bat` does not start Supabase or run database setup.
-6. Start the app and tunnel with Compose Watch:
+```bash
+docker compose up -d --build        # build and start
+docker compose ps                   # what is running, and is it healthy
+docker compose logs -f server       # follow the website's log
+docker compose restart server       # restart the website
+docker compose down                 # stop, and keep the data
+```
 
-   ```powershell
-   .\start-docker.bat
-   ```
+`start-docker.bat` and `start-docker.sh` start everything and rebuild when a file
+under `webapp/` changes. This needs Docker Compose 2.22 or newer. They do not
+start Supabase, and they no longer open a public tunnel, although their message
+still says so.
 
-   Get the public URL from the cloudflared logs:
-
-   ```powershell
-   docker compose logs -f cloudflared
-   ```
-
-Open the `https://….trycloudflare.com` address printed in the tunnel logs.
-The app is also available locally at http://localhost:3000. Browser Supabase
-requests use `/supabase`, which the gateway forwards to the local Supabase API.
-
-The Quick Tunnel URL changes when restarted. If email confirmation or Auth
-redirects are enabled, update the local Supabase Auth URL/redirect settings in
-Studio (http://localhost:54323) to allow the current Quick Tunnel URL.
+Keep `.env` private. Do not copy the service-role key into any `NEXT_PUBLIC_*`
+variable or share the output of `supabase status`.
 
 ## Database keys
 
@@ -113,9 +97,9 @@ docker compose down
 npx supabase stop
 ```
 
-The Supabase local stack is separate from Compose and is stopped with the CLI.
-Use disposable test data only: this exposes your local app and Supabase API to
-the public internet for as long as the tunnel is running.
+Supabase is separate from Compose and is stopped with the CLI. If you open a
+tunnel, use disposable test data only: the app and database are on the public
+internet for as long as it runs.
 
 ## Ubuntu Server
 
@@ -129,9 +113,6 @@ bash db-setup.sh
 chmod +x start-docker.sh
 ./start-docker.sh
 ```
-
-Compose Watch rebuilds the app when files under `webapp/` change. It ignores
-`.next` and `node_modules`. This requires Docker Compose v2.22 or newer.
 
 Press **Ctrl+C** to stop the Compose services. To stop them from another
 terminal, run `docker compose down` from the repository root. Supabase is
