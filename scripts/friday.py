@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """friday: status screen and simple menu for the school PC. Standard library only.
 
-friday          split view: status pinned left, website log and menu right
-friday panel    one panel: server picture, website log, buttons and a plain-language status card
+friday          one panel: server picture, website log, buttons and a plain-language status card
+friday old      the earlier split view: status pinned left, website log and menu right
 friday board    status screen only
 friday 7        run menu item 7 straight away
 --for N         show the screen for N seconds, then clear
@@ -904,7 +904,8 @@ def dashboard(one_panel=False):
     If tmux fails, this just returns, so a login always ends at a usable shell.
     """
     cols, rows = shutil.get_terminal_size()
-    if not shutil.which("tmux") or cols < (110 if one_panel else 100) or rows < (28 if one_panel else 24):
+    one_panel = one_panel and cols >= 110 and rows >= 28  # the old split view still fits a slightly smaller window
+    if not shutil.which("tmux") or cols < 100 or rows < 24:
         print("\n".join(compact()))
         print("A bigger window shows the split view.")
         menu()
@@ -1164,11 +1165,11 @@ if __name__ == "__main__":
     if args == ["menu"]:
         menu()
         sys.exit()
-    if args in (["dash"], ["panel"]) or (not args and sys.stdin.isatty() and sys.stdout.isatty()):
+    if args in (["dash"], ["panel"], ["old"]) or (not args and sys.stdin.isatty() and sys.stdout.isatty()):
         if os.environ.get("FRIDAY_SHOWN"):  # already inside the split view
             menu()
         else:
-            dashboard(one_panel=args == ["panel"])
+            dashboard(one_panel=args != ["old"])
         sys.exit()
     if args and args[0].isdigit():
         action = MENU[int(args[0]) - 1][1]
