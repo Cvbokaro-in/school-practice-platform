@@ -20,6 +20,7 @@ import "@/styles/responsive.css";
 import "@/styles/select.css";
 import "@/styles/date-picker.css";
 import "@/styles/dialog.css";
+import "@/styles/guide.css";
 
 const heading = localFont({
   src: [

@@ -5,8 +5,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { isLite, saveLite } from "@/lib/lite";
 import type { AppRole } from "@/lib/types";
+import { OPEN_GUIDE_EVENT } from "@/components/FirstLoginGuide";
 
-const items: Record<AppRole, { href: string; label: string }[]> = {
+export const items: Record<AppRole, { href: string; label: string }[]> = {
   student: [
     { href: "/student/profile", label: "Profile" },
     { href: "/student/results", label: "My results" },
@@ -22,7 +23,7 @@ const items: Record<AppRole, { href: string; label: string }[]> = {
 };
 
 /* Admins can look at the app as each role. These used to be big buttons in the header; they live here now. */
-const views = [
+export const views = [
   { href: "/CVBKadmin", label: "Admin panel", match: "/CVBKadmin" },
   { href: "/professor", label: "Teacher view", match: "/professor" },
   { href: "/student/dashboard", label: "Student view", match: "/student" },
@@ -120,6 +121,18 @@ export default function AvatarMenu({
             </Link>
           ))}
           <div className="menu-sep" aria-hidden="true" />
+          {!isAdmin && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                window.dispatchEvent(new Event(OPEN_GUIDE_EVENT));
+              }}
+            >
+              Show the guide
+            </button>
+          )}
           <button type="button" role="menuitemcheckbox" aria-checked={isLite()} className="menu-lite" onClick={() => saveLite(!isLite())}>
             Lite mode <span className={isLite() ? "is-on" : undefined}>{isLite() ? "On" : "Off"}</span>
           </button>

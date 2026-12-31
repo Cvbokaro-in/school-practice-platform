@@ -41,5 +41,6 @@ await runSqlFiles({
     'study_time_by_area.sql',
     'require_signin_reads.sql',
     'harden_submit_and_profile.sql',
+    'landing_hearts.sql',
   ],
 });

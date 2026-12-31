@@ -1,0 +1,41 @@
+/* First-login guide (components/FirstLoginGuide.tsx). Theme tokens only, so it reads in dark and light. */
+.guide-wrap { z-index: 10000; backdrop-filter: blur(3px); }
+.guide {
+  max-width: 30rem;
+  padding: 1.4rem 1.5rem 1.2rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--yellow);
+  border-radius: 14px;
+  box-shadow: 0 24px 50px -18px rgba(0, 0, 0, 0.65);
+  animation: guide-in 0.18s ease-out;
+}
+.guide-dots { display: flex; gap: 0.35rem; margin-bottom: 1rem; }
+.guide-dots span { height: 4px; flex: 1; border-radius: 2px; background: var(--line); }
+.guide-dots .is-done { background: color-mix(in srgb, var(--yellow) 55%, transparent); }
+.guide-dots .is-on { background: var(--yellow); }
+.guide-title { margin: 0 0 0.5rem; font-size: 1.3rem; line-height: 1.3; }
+.guide-text { margin: 0 0 1rem; color: var(--ink-soft); line-height: 1.55; font-size: 0.97rem; }
+.guide-options { display: grid; gap: 0.5rem; }
+.guide-option {
+  text-align: left;
+  padding: 0.7rem 0.9rem;
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.guide-option:hover { border-color: var(--hover-border); }
+.guide-option.is-chosen { border-color: var(--yellow); background: color-mix(in srgb, var(--yellow) 14%, transparent); font-weight: 600; }
+.guide-actions { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 1.2rem; }
+.guide-spacer { flex: 1; }
+:root[data-theme="light"] .guide { background: #fffdf8; box-shadow: 0 20px 40px -18px rgba(74, 46, 31, 0.35); }
+
+@keyframes guide-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .guide { animation: none; } }

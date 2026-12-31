@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import Icon from "@/components/Icon";
+import OfferFrame from "@/components/OfferFrame";
 import ClassNote from "@/components/ClassNote";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { SUBJECTS_BY_CLASS } from "@/lib/subjects";
 import type { Paper } from "@/lib/papers";
+
+const CardDoodle = dynamic(() => import("@/components/CardDoodle"), { ssr: false });
 
 /** CBSE papers arranged as one card per subject of the student's class; a card opens that subject's papers, newest year first. */
 export default function CbsePapers({ papers }: { papers: Paper[] }) {
@@ -19,7 +24,7 @@ export default function CbsePapers({ papers }: { papers: Paper[] }) {
   const shown = mine.filter((p) => p.subjectSlug === active).sort((a, b) => b.year - a.year);
 
   return (
-    <div className="stack" style={{ gap: "1.5rem" }}>
+    <div className="stack sd-home" style={{ gap: "1.5rem" }}>
       <div>
         <p style={{ margin: 0 }}><Link href="/student/pyqs">← Previous-year papers</Link></p>
         <h1 style={{ fontSize: "1.8rem" }}>CBSE PYQ</h1>
@@ -29,20 +34,28 @@ export default function CbsePapers({ papers }: { papers: Paper[] }) {
 
       <div className="sd-offers three">
         {subjects.map((s) => (
-          <button
-            key={s.slug}
-            type="button"
-            disabled={s.count === 0}
-            onClick={() => setPicked(s.slug)}
-            className={`offer tinted a-${s.slug === active ? "highlight" : "blue"}`}
-            aria-pressed={s.slug === active}
-            style={{ textAlign: "left", opacity: s.count === 0 ? 0.55 : 1 }}
-          >
-            <span>
-              <strong>{s.name}</strong>
-              <small>{s.count ? `${s.count} ${s.count === 1 ? "paper" : "papers"}` : "Not added yet"}</small>
-            </span>
-          </button>
+          <OfferFrame key={s.slug}>
+            <button
+              type="button"
+              disabled={s.count === 0}
+              onClick={() => setPicked(s.slug)}
+              className="offer tinted a-blue has-doodle"
+              aria-pressed={s.slug === active}
+              style={{ textAlign: "left", width: "100%", height: "100%", opacity: s.count === 0 ? 0.55 : 1 }}
+            >
+              <CardDoodle name="book" />
+              <span className="offer-ico">
+                <Icon name="book" />
+              </span>
+              <span>
+                <strong>{s.name}</strong>
+                <small>{s.count ? `${s.count} ${s.count === 1 ? "paper" : "papers"}` : "Not added yet"}</small>
+              </span>
+              <span className="chev">
+                <Icon name="chevron" size={18} />
+              </span>
+            </button>
+          </OfferFrame>
         ))}
       </div>
 

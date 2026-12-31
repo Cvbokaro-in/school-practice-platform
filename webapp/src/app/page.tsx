@@ -12,6 +12,7 @@ import LandingThemeToggle from "@/components/landing/LandingThemeToggle";
 import ShotViewer from "@/components/landing/ShotViewer";
 import HomeLink from "@/components/landing/HomeLink";
 import PresencePing from "@/components/landing/PresencePing";
+import LandingHeart from "@/components/landing/LandingHeart";
 
 // Cloudflare keeps this page for as long as this says (cache rule "use cache-control header"), so a deploy shows within 2 minutes.
 export const revalidate = 120;
@@ -143,6 +144,7 @@ export default function HomePage() {
       <ArcFx />
       <PresencePing />
       <ArcHeader />
+      <LandingHeart />
 
       {/* hero */}
       <section id="top" className="arc-hero" aria-labelledby="hero-h">
@@ -316,7 +318,7 @@ export default function HomePage() {
           <p>BoardPrep is free for the school&rsquo;s students and teachers.</p>
           <div className="arc-cta center">
             <HomeLink className="arc-pill big white" />
-            <Link className="arc-ghost light" href="/team">Meet the team</Link>
+            <Link className="arc-ghost" href="/team">Meet the team</Link>
           </div>
         </div>
       </section>

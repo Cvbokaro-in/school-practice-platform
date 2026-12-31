@@ -1,27 +1,12 @@
-"use client";
-
-import { useEffect, useState } from "react";
 import FlowWaves from "@/components/FlowWaves";
 import FloatingFormulas from "@/components/FloatingFormulas";
 
-/* Moving background for the student pages, light theme only (the dark theme keeps its original look). */
+/* Moving background for the student pages, dark theme only (CSS hides it in light). */
 export default function StudentBackdrop() {
-  const [light, setLight] = useState(false);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const read = () => setLight(root.getAttribute("data-theme") === "light");
-    read();
-    const watch = new MutationObserver(read);
-    watch.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => watch.disconnect();
-  }, []);
-
-  if (!light) return null;
   return (
-    <>
+    <div className="dark-backdrop">
       <FloatingFormulas />
       <FlowWaves />
-    </>
+    </div>
   );
 }

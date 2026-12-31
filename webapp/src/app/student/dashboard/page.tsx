@@ -6,14 +6,12 @@ import Link from "next/link";
 import { useSession } from "@/components/session";
 import QuestionRibbon from "@/components/QuestionRibbon";
 import StudentAnnouncements from "@/components/StudentAnnouncements";
-import Icon, { type IconName } from "@/components/Icon";
+import Icon from "@/components/Icon";
 import SplitText from "@/components/reactbits/SplitText/SplitText";
-import OfferFrame from "@/components/OfferFrame";
-import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
+import OfferGrid, { type Offering } from "@/components/OfferGrid";
 import AnimatedContent from "@/components/reactbits/AnimatedContent/AnimatedContent";
 import TextType from "@/components/reactbits/TextType/TextType";
 import { useDashboardIntro } from "@/components/useDashboardIntro";
-import type { DoodleName } from "@/components/CardDoodle";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadAttempts } from "@/lib/store";
 import { REVISION_THRESHOLD } from "@/lib/scoring";
@@ -29,59 +27,18 @@ const CardDoodle = dynamic(() => import("@/components/CardDoodle"), { ssr: false
 
 const barClass = (pct: number) => (pct >= 75 ? "" : pct >= REVISION_THRESHOLD ? "blue" : "copper");
 
-const offerings: { href: string; label: string; note: string; icon: IconName; doodle: DoodleName }[] = [
+const offerings: Offering[] = [
   { href: "/student/pyqs", label: "Previous-year papers", note: "CBSE papers and teacher practice papers", icon: "questions", doodle: "book" },
   { href: "/student/mock-tests", label: "Mock tests", note: "Full timed papers", icon: "mock", doodle: "clip" },
   { href: "/student/revision", label: "Revision", note: "Cheat sheets and short videos", icon: "revision", doodle: "bulb" },
   { href: "/student/results", label: "My results", note: "Every test you took", icon: "results", doodle: "chart" },
 ];
 
-const learn: typeof offerings = [
+const learn: Offering[] = [
   { href: "/student/doubts", label: "Doubts", note: "Write what you could not understand", icon: "doubt", doodle: "pencil" },
   { href: "/student/announcements", label: "Announcements", note: "School updates and notices", icon: "megaphone", doodle: "wave" },
   { href: "/student/books", label: "Digital books", note: "Read your textbooks online", icon: "book", doodle: "book" },
 ];
-
-/* One row of linked boxes. Each box is a ReactBits Glare Hover card. */
-function OfferGrid({ items, two, three }: { items: typeof offerings; two?: boolean; three?: boolean }) {
-  return (
-    <div className={`sd-offers${two ? " two" : three ? " three" : ""}`}>
-      {items.map((o) => (
-        <OfferFrame key={o.label}>
-          <GlareHover
-            className="rb-box"
-            width="100%"
-            height="100%"
-            background="transparent"
-            borderColor="transparent"
-            borderRadius="12px"
-            glareColor="var(--glare-color)"
-            glareOpacity={0.14}
-            glareSize={24}
-          >
-            <Link
-              href={o.href}
-              className={`offer tinted a-blue has-doodle`}
-              style={{ width: "100%", height: "100%" }}
-            >
-              <CardDoodle name={o.doodle} />
-              <span className="offer-ico">
-                <Icon name={o.icon} />
-              </span>
-              <span>
-                <strong>{o.label}</strong>
-                <small>{o.note}</small>
-              </span>
-              <span className="chev">
-                <Icon name="chevron" size={18} />
-              </span>
-            </Link>
-          </GlareHover>
-        </OfferFrame>
-      ))}
-    </div>
-  );
-}
 
 export default function StudyPage() {
   const session = useSession();

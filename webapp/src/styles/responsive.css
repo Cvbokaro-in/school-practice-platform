@@ -73,7 +73,7 @@ table { max-width: 100%; }
   /* Room under the last card for the round Ask AI button. */
   .main:not(:has(.ai-page)) { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
   /* The AI page fills the screen; teachers have the hub heading above it, so it gets less. */
-  .tch .ai-page { height: calc(100dvh - var(--topbar-h, 68px) - 14.5rem); min-height: 19rem; }
+  .tch .ai-page { height: calc(100dvh - var(--topbar-h, 68px) - var(--dock-h, 0px) - 14.5rem); min-height: 19rem; }
   /* A search box and its checkbox each take a full line. */
   .tch-content > .row > .input { flex: 1 1 100%; max-width: none !important; }
   /* Wide data tables scroll inside their own box. */

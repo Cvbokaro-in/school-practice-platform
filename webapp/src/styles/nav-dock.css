@@ -1,0 +1,78 @@
+/* Magnetic glass dock at the bottom of student and teacher pages (components/NavDock.tsx). Dark glass in both themes. */
+.app:has(> .navdock-row) { --dock-h: 68px; }
+/* The page runs on behind the dock, so there is something to see through the glass. */
+.app:has(> .navdock-row) > .app-body {
+  margin-bottom: calc(-1 * (var(--dock-h) + env(safe-area-inset-bottom)));
+  scroll-padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom));
+}
+.navdock-row {
+  order: 1; /* shown last, but kept before the page in the tab order */
+  position: relative; z-index: 30; flex: 0 0 auto; display: flex; justify-content: center; align-items: flex-end; pointer-events: none;
+  height: calc(var(--dock-h) + env(safe-area-inset-bottom)); padding: 0 0.5rem calc(8px + env(safe-area-inset-bottom));
+}
+.navdock {
+  --dock-bg: rgba(20, 20, 24, 0.72);
+  position: relative; display: flex; align-items: center; gap: 4px; max-width: 100%; padding: 6px 10px; pointer-events: auto;
+  overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none;
+  border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 18px;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 0%), rgba(255, 255, 255, 0.16), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 55%),
+    var(--dock-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+:root[data-theme="light"] .navdock { --dock-bg: rgba(54, 53, 48, 0.84); }
+.navdock::-webkit-scrollbar { display: none; }
+.navdock-group, .navdock-end { display: flex; flex: none; align-items: center; gap: 4px; }
+.navdock-divider { flex: none; width: 1px; height: 22px; margin: 0 4px; background: rgba(255, 255, 255, 0.18); }
+
+.navdock-item {
+  position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 0.35rem;
+  height: 38px; min-height: 38px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: rgb(212, 211, 206);
+  font: inherit; font-size: 0.9rem; font-weight: 500; letter-spacing: -0.01em; white-space: nowrap; text-decoration: none; cursor: pointer;
+}
+.navdock-item:hover, .navdock-item.is-active { color: #fff; text-decoration: none; }
+.navdock-item:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.navdock-item.is-active::after { content: ""; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+
+.navdock-chip { border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.12); color: #fff; }
+.navdock-chip:hover { background: rgba(255, 255, 255, 0.2); }
+.navdock-chip b { font-size: 0.75rem; color: rgb(212, 211, 206); }
+.navdock-chip[aria-checked="true"] b { color: #5ee0a0; }
+
+/* Coral call-out for Log out, with a slow glow drifting across. Dark enough for white text. */
+.navdock-out {
+  color: #fff;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255, 180, 120, 0.28), transparent 60%) 0 0 / 220% 100%,
+    linear-gradient(135deg, #c8431f, #ac3317);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 14px rgba(200, 67, 31, 0.3);
+  animation: navdock-glow 5s ease-in-out infinite alternate;
+}
+.navdock-out:hover { color: #fff; }
+@keyframes navdock-glow { to { background-position: 100% 0, 0 0; } }
+:root[data-lite="1"] .navdock-out { animation: none; }
+:root[data-lite="1"] .navdock { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(44, 43, 40); }
+@media (prefers-reduced-motion: reduce) { .navdock-out { animation: none; } }
+
+/* Room to scroll the last of the page clear of the dock; the floating bars sit above it. */
+.app:has(> .navdock-row) .main { padding-bottom: calc(var(--dock-h) + 1.5rem + env(safe-area-inset-bottom)); }
+.app:has(> .navdock-row) .ask-dock { bottom: calc(1rem + var(--dock-h) + env(safe-area-inset-bottom)); }
+.app:has(> .navdock-row) .resume { bottom: calc(1rem + var(--dock-h) + env(safe-area-inset-bottom)); }
+.app:has(> .navdock-row) .mock-publish-bar { bottom: calc(4.6rem + var(--dock-h) + env(safe-area-inset-bottom)); }
+@media (max-width: 800px) {
+  .app:has(> .navdock-row) .resume { bottom: calc(4.6rem + var(--dock-h) + env(safe-area-inset-bottom)); }
+}
+
+/* Phones: tighter, so a student's or teacher's items all fit; an admin's longer row slides sideways. */
+@media (max-width: 520px) {
+  .navdock { gap: 1px; padding: 5px 6px; }
+  .navdock-group, .navdock-end { gap: 3px; }
+  .navdock-item { padding: 0 8px; font-size: 0.82rem; }
+  .navdock-divider { margin: 0 2px; }
+}
+@media (hover: none), (pointer: coarse) {
+  .app:has(> .navdock-row) { --dock-h: 74px; }
+  .navdock-item { height: 44px; }
+}

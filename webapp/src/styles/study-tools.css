@@ -179,7 +179,7 @@
 /* ---------- AI page layout: crystal ball in the middle, open conversation, black prompt bar at the bottom ----------
    The page is one fixed-height column: the ball, then the conversation (the only part that scrolls), then the bar.
    Nothing scrolls under anything else, so the ball always keeps the same distance from the bar. */
-.ai-page { display: flex; flex-direction: column; width: 100%; max-width: 820px; margin: 0 auto; height: calc(100dvh - var(--topbar-h, 68px) - 7.4rem); min-height: 22rem; }
+.ai-page { display: flex; flex-direction: column; width: 100%; max-width: 820px; margin: 0 auto; height: calc(100dvh - var(--topbar-h, 68px) - var(--dock-h, 0px) - 7.4rem); min-height: 22rem; }
 .ai-stage { position: relative; flex: 1 1 auto; min-height: 180px; margin-bottom: 1.5rem; transition: flex-basis 0.4s ease; }
 .ai-page.has-msgs .ai-stage { flex: 0 0 120px; min-height: 120px; margin-bottom: 0.75rem; }
 .ai-ball, .ai-orb { position: absolute; inset: 0; }

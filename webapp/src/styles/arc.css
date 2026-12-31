@@ -615,21 +615,33 @@ body:has(.arc) .bg-doodles { display: none; }
 /* ---------- closing call to action ---------- */
 .arc-end { padding-top: 1rem; padding-bottom: 5rem; }
 .arc-cta-card {
-  position: relative;
-  overflow: hidden;
   text-align: center;
   padding: clamp(2.5rem, 7vw, 5rem) 1.5rem;
   border-radius: 2rem;
-  border: 1px solid rgba(246, 231, 214, 0.24);
-  background:
-    radial-gradient(ellipse at 50% 120%, #f5a96b, transparent 60%),
-    linear-gradient(180deg, #cc480d, #a83606);
-  color: var(--ink);
-  box-shadow: 0 20px 44px -18px rgba(234, 90, 21, 0.45);
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.28s ease;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ink) 8%, transparent), color-mix(in srgb, var(--ink) 2%, transparent) 55%, color-mix(in srgb, var(--ink) 5%, transparent));
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 10%, transparent), 0 24px 48px -32px rgba(0, 0, 0, 0.35);
 }
-.arc-cta-card h2 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 700; color: #fff8f0; }
-.arc-cta-card p { max-width: 34rem; margin: 1rem auto 1.8rem; color: rgba(255, 244, 232, 0.92); font-size: 1.08rem; }
+.arc-cta-card .arc-ghost:not(:hover) { background: transparent; border-color: color-mix(in srgb, var(--ink) 22%, transparent); }
+.arc-cta-card h2 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 700; }
+.arc-cta-card p { max-width: 34rem; margin: 1rem auto 1.8rem; color: var(--ink2); font-size: 1.08rem; }
+
+/* top right corner; below the menu bar once the screen is too narrow to fit it beside the bar */
+.arc-heart { position: fixed; top: 1.3rem; right: 1rem; z-index: 59; display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem; }
+.arc-heart [role="status"]:not(:empty) { max-width: 16rem; padding: 0.35rem 0.6rem; border-radius: 10px; background: var(--card); color: var(--ink); font-size: 0.85rem; }
+@media (max-width: 1099px) { .arc-heart { top: 5.2rem; right: 0.75rem; } }
+@media (max-width: 600px) { .arc-heart { top: 4.6rem; } }
+/* not pressed yet: the grey heart beats twice, with a pink ring, to say "click me" */
+.arc-heart .pulse-heart:not([data-liked="true"]):not(:disabled) .pulse-heart__heart { animation: arc-heartbeat 1.4s ease-in-out infinite; }
+.arc-heart .pulse-heart:not([data-liked="true"]):not(:disabled) .pulse-heart__pill { animation: arc-heartring 1.4s ease-out infinite; }
+@keyframes arc-heartbeat { 0%, 42%, 100% { transform: scale(1); } 8% { transform: scale(1.28); } 18% { transform: scale(1); } 28% { transform: scale(1.2); } }
+@keyframes arc-heartring { 0% { box-shadow: 0 0 0 0 rgba(255, 77, 109, 0.6); } 70%, 100% { box-shadow: 0 0 0 12px rgba(255, 77, 109, 0); } }
+@media (prefers-reduced-motion: reduce) {
+  .arc-heart .pulse-heart .pulse-heart__heart, .arc-heart .pulse-heart .pulse-heart__pill { animation: none !important; }
+  .arc-heart .pulse-heart:not([data-liked="true"]):not(:disabled) .pulse-heart__pill { box-shadow: 0 0 0 2px rgba(255, 77, 109, 0.6); }
+}
 
 /* ---------- footer ---------- */
 .arc-foot { border-top: 1px solid var(--line); padding: 3.5rem 0 1.5rem; }
@@ -986,11 +998,6 @@ html:has(.arc) body { background: #000000; overscroll-behavior: none; }
 }
 
 /* closing call to action: stays ember orange in both themes, matching the dark theme */
-:root[data-theme="light"] .arc-cta-card {
-  border-color: rgba(255, 244, 232, 0.28);
-  box-shadow: 0 24px 50px -20px rgba(234, 90, 21, 0.55);
-}
-
 /* footer */
 :root[data-theme="light"] .arc-foot { border-color: var(--line); }
 :root[data-theme="light"] .arc-foot h4 { color: var(--sand); }

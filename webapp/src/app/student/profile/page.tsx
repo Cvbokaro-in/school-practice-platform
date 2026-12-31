@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSession } from "@/components/session";
 
 import LiteToggle from "@/components/LiteToggle";
+import DeviceCacheToggle from "@/components/DeviceCacheToggle";
 import CountUp from "@/components/reactbits/CountUp/CountUp";
 import { useClassLevel } from "@/lib/useClassLevel";
 import { loadStudentSection } from "@/lib/profile";
@@ -102,6 +103,8 @@ export default function ProfilePage() {
       </section>
       <section className="card" aria-label="Appearance">
         <LiteToggle />
+        <div style={{ height: "0.9rem" }} />
+        <DeviceCacheToggle />
       </section>
       <ul className="card">
         {rows.map(([k, v]) => (

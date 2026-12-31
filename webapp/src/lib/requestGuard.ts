@@ -32,6 +32,8 @@ export const POLICIES = {
   auth: { limit: null, ipLimit: 15_000, windowSec: 10 * MINUTE },
   /** Wrong keys are also locked out after five tries (config/adminKey.ts). */
   adminLogin: { limit: null, ipLimit: 30, windowSec: 10 * MINUTE },
+  /** The landing page heart, pressed without signing in. Low, because each made-up visitor id can add a row. */
+  heart: { limit: null, ipLimit: 200, windowSec: 10 * MINUTE },
 } as const satisfies Record<string, { limit: number | null; ipLimit: number; windowSec: number }>;
 
 export type PolicyName = keyof typeof POLICIES;

@@ -18,6 +18,10 @@ if (self.location.hostname === "localhost" || self.location.hostname === "127.0.
 const STATIC_CACHE = "boardprep-static-v8";
 const PAGE_CACHE = "boardprep-pages-v8";
 const OFFLINE = "/offline";
+// Books are kept on the student's device so each PDF is downloaded from the school server once. Not versioned: a new sw.js must not wipe them.
+const BOOKS_CACHE = "boardprep-books";
+const PREFS_CACHE = "boardprep-prefs"; // the Profile switch (lib/deviceCache.ts) writes "0" or "1" here
+const BOOK_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Freshness window: 3 minutes; max stale window: 30 minutes
 const SWR_FRESH_MS = 3 * 60 * 1000;
@@ -57,7 +61,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = new Set([STATIC_CACHE, PAGE_CACHE]);
+      const keep = new Set([STATIC_CACHE, PAGE_CACHE, BOOKS_CACHE, PREFS_CACHE]);
       const keys = await caches.keys();
       await Promise.all(
         keys
@@ -124,6 +128,11 @@ async function serveVideo(req, pathname) {
     await cache.put(pathname, res.clone());
     full = res;
   }
+  return answerRange(req, full, "video/mp4");
+}
+
+// Answers with the byte range the browser asks for, or the whole file when it asks for none.
+async function answerRange(req, full, type) {
   const range = req.headers.get("range");
   const match = range && /^bytes=(\d*)-(\d*)$/.exec(range);
   if (!match) return full;
@@ -137,12 +146,43 @@ async function serveVideo(req, pathname) {
   return new Response(blob.slice(start, end + 1), {
     status: 206,
     headers: {
-      "Content-Type": "video/mp4",
+      "Content-Type": type,
       "Content-Length": String(end - start + 1),
       "Content-Range": "bytes " + start + "-" + end + "/" + size,
       "Accept-Ranges": "bytes",
     },
   });
+}
+
+async function deviceCacheOn() {
+  try {
+    const hit = await (await caches.open(PREFS_CACHE)).match("/__device-cache");
+    return !hit || (await hit.text()) !== "0"; // no saved choice means on
+  } catch {
+    return true;
+  }
+}
+
+// Book PDFs: from this device if saved less than a week ago, otherwise from the server and saved for next time.
+async function serveBook(req, pathname, event) {
+  if (!(await deviceCacheOn())) return fetch(req);
+  const cache = await caches.open(BOOKS_CACHE);
+  const saved = await cache.match(pathname);
+  if (saved && getCacheAgeMs(saved) < BOOK_MAX_AGE_MS) return answerRange(req, saved, "application/pdf");
+
+  const save = (res) => {
+    const headers = new Headers(res.headers);
+    headers.set("x-sw-cached-at", String(Date.now()));
+    return cache.put(pathname, new Response(res.body, { status: 200, headers })).catch(() => undefined); // full disk: just skip saving
+  };
+  // A range request cannot be saved, so answer it from the server and fetch the whole file in the background.
+  if (req.headers.get("range")) {
+    event.waitUntil(fetch(pathname).then((r) => (r.ok && r.status === 200 ? save(r) : undefined)).catch(() => undefined));
+    return fetch(req);
+  }
+  const res = await fetch(req);
+  if (res.ok && res.status === 200) event.waitUntil(save(res.clone()));
+  return res;
 }
 
 self.addEventListener("fetch", (event) => {
@@ -154,6 +194,11 @@ self.addEventListener("fetch", (event) => {
 
   // Never block `/api/*` requests in the Service Worker; let `clientCache.ts` handle API caching & deduplication cleanly.
   if (url.pathname.startsWith("/api/")) {
+    return;
+  }
+
+  if (url.pathname.startsWith("/books/") && /\.pdf$/i.test(url.pathname)) {
+    event.respondWith(serveBook(req, url.pathname, event).catch(() => fetch(req)));
     return;
   }
 
