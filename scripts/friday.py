@@ -394,7 +394,15 @@ def board():
     print("\n".join(render() if wide else compact()))
 
 
+def last_deploy():
+    """The commit the live website was built from: the newest one older than the live image. Assumes each deploy follows a pull."""
+    built = sh("docker", "image", "inspect", "-f", "{{.Created}}", "boardprep:latest")[:19]
+    commit = built and sh("git", "-C", APP, "log", "-1", f"--before={built}Z", "--format=%h %s (%an, %ad)", "--date=format:%d %b %H:%M")
+    return (f"{B}Live now:{X} {commit or '?'}\n{B}Built:{X}    {built.replace('T', ' ') + ' UTC' if built else '?'}\n") if commit else ""
+
+
 def whats_new():
+    print(last_deploy(), end="")
     if show("git", "fetch", "origin", "main", cwd=APP) == 0:
         print(f"{B}New on GitHub, not yet in {APP}:{X}")
         show("git", "--no-pager", "log", "--oneline", "-15", "HEAD..origin/main", cwd=APP)
@@ -740,7 +748,7 @@ def explain():
 
 MENU = [
     ("Show the status screen", board),
-    ("What is new on GitHub", whats_new),
+    ("What is live now, and what is new on GitHub", whats_new),
     ("Pull new code and update the website", update),
     ("Undo the last update (previous version)", rollback),
     ("Restart the website", restart_site),
