@@ -136,7 +136,7 @@ def states():
         S[k] = wait if k not in bad else none if box is None and bad[k] else ('OFFLINE', 3) if off(k) else good if not bad[k] else lost if bad[k] > 1 else wait
     fw = re.search(r'^ENABLED=(\w+)', rd('/etc/ufw/ufw.conf'), re.M); blk = sm.get('blk', 0)
     S['FIREWALL'] = (f'{blk} BLOCKED', 0) if blk else none if not fw else ('ON', 0) if fw[1] == 'yes' else ('OFF', 2)
-    S['STUDENTS'] = (f'{d["online"]} ONLINE', 0) if 'online' in d else none
+    S['STUDENTS'] = (f'{d["roles"].get("student", 0)} ONLINE', 0) if 'online' in d else none
     return S
 NAMES = ['STUDENTS', 'NETWORK', 'FIREWALL', 'SERVER', 'CACHE', 'DATABASE']
 def panel(sel, helpon):
@@ -148,7 +148,7 @@ def panel(sel, helpon):
     num = lambda v, u='': '-' if v is None else f'{v:.0f}{u}'
     hits, miss = info['cache']; w = waf[-1] if waf else None
     rows = {
-        'STUDENTS': [f'signed in        {d.get("in", "?")}']+[f'  {r+"s":<15}{n}' for r, n in sorted(d.get('signed', {}).items())]+[f'active now       {d.get("online", "?")}', f'on home page     {info["home"]}', f'requests / s     {sm.get("rps", 0):.1f}', f'last minute      {sm.get("n", 0)} requests', '', 'A screen flashes when its', 'page arrives.'],
+        'STUDENTS': [f'signed in        {d.get("in", "?")}']+[f'  {r+"s":<15}{n}' for r, n in sorted(d.get('signed', {}).items())]+[f'active now       {d.get("online", "?")}']+[f'  {r+"s":<15}{n}' for r, n in sorted(d.get('roles', {}).items())]+[f'on home page     {info["home"]}', f'requests / s     {sm.get("rps", 0):.1f}', f'last minute      {sm.get("n", 0)} requests', '', 'A screen flashes when its', 'page arrives.'],
         'NETWORK': [f'in               {rate(sm.get("i", 0))}', f'out              {rate(sm.get("o", 0))}', f'open connections {sm.get("con", "?")}', f'internet         {state("NETWORK")}']+([f'reply outside    {info["net"][1]} ms'] if info['net'] else []),
         'FIREWALL': [f'blocked / minute {sm.get("blk", 0)}', f'blocked so far   {len(waf)}', f'last rule        {w[1] if w else "-"}', f'last path        {(w[3] if w else "-")[:16]}', f'from             {w[2] if w else "-"}'],
         'SERVER': [f'website          {state("SERVER")}', f'requests / s     {sm.get("rps", 0):.1f}', f'average reply    {num(sm.get("avg"), " ms")}', f'p95 reply        {num(sm.get("p95"), " ms")}',
@@ -396,6 +396,8 @@ if '--check' in sys.argv:  # the states, without docker or a network
     on = dict.fromkeys(('SERVER', 'CACHE', 'DATABASE', 'NETWORK'), 'Up')
     for want, change in (('ONLINE', {}), ('OFFLINE', {'box': {**on, 'SERVER': ''}, 'web': (None, 1, 9)}), ('UNREACHABLE', {'web': (None, 1, 2)}), ('CHECKING', {'web': (None, 1, 1)}), ('ERROR 502', {'web': (502, 1, 0)}), ('SLOW', {'web': (200, 1500, 0)})):
         info.update({'box': on, 'web': (200, 5, 0), 'net': (200, 5, 0), **change}); assert states()['SERVER'][0] == want, (want, states())
+    for roles, want in (({'admin': 1}, '0 ONLINE'), ({'admin': 1, 'student': 2}, '2 ONLINE')):  # staff are not students
+        info['db'] = {'roles': roles, 'online': sum(roles.values())}; assert states()['STUDENTS'][0] == want, (want, states())
     print('states ok'); sys.exit()
 if 'FRIDAY_PANEL' in os.environ: scene(); sys.exit()  # the standalone `server` command keeps the detailed scene below
 W, H = shutil.get_terminal_size(); P = (H-4)*2; V = 2 if W*H < 9000 else 1; GW, GH = 2*W, P*V; S = min(W/14.8, P/7.6); SX, SY = 2*S, V*S; st, ct = sin(.5), cos(.5); cy = P*.77*V; big = W >= 100 and H >= 28; gap = .39/S

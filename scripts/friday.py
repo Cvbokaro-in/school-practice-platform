@@ -674,7 +674,7 @@ MEANINGS = [
     ("THE PICTURE", [
         ("Colours", "green word = good, yellow = slow or not known, red = not answering, grey part = switched off"),
         ("Moving dots", "real requests: blue goes to the server; it comes back green (fine), yellow (slow) or red (error)"),
-        ("Students", "everyone who used the website in the last 2 minutes, admins and teachers too"),
+        ("Students", "students who used the website in the last 2 minutes. Admins and teachers are under Using now"),
         ("Network", "the link from the internet to this PC. UNREACHABLE: people outside cannot open the website"),
         ("Firewall", "the guard that keeps unwanted connections away from the PC: ON or OFF"),
         ("Server", "the website itself. Its lights show how busy each processor core is"),
