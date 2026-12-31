@@ -1,4 +1,4 @@
-# BoardPrep: Security
+# BoardPrep platform: Security
 
 Stack: one Next.js app (`webapp/`: pages plus API route handlers) and Supabase (Auth, Postgres, Storage).
 
