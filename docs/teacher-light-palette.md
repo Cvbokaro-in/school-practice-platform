@@ -117,4 +117,4 @@ Compared with the current light theme: clay text on the page rises from 4.33 to 
 ## Notes
 - Pure white appears only in floating layers, so the page stays low-glare for long sessions.
 - The dark theme is unchanged.
-- To apply: paste the token block into `tokens.css`, replacing the existing `:root[data-theme="light"]` rule, then fix the P1/P2 items in the audit (focus ring token, input outline, 44px targets). Verify visually in a browser before shipping.
+- To apply: paste the token block into `tokens.css`, replacing the existing `:root[data-theme="light"]` rule, then fix the P1/P2 items in the audit (focus ring token, input outline, 44px targets). Verify visually in a browser before shipping. out dated for now
