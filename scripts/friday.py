@@ -10,6 +10,8 @@ friday install  put it in ~/.local/bin and show it in every new SSH terminal
 sudo python3 friday.py lock  ask a password before any shutdown/reboot, from anywhere
 --check         also assert that the boxes line up
 """
+import colorsys
+import functools
 import glob
 import json
 import os
@@ -606,7 +608,7 @@ ASKS = {3, 4, 5, 8, 13, 14, 15}
 
 
 PANE = 46  # width of the pinned left-hand column
-CARD = 36  # width of the status card in the one-panel view
+CARD, NARROW = 46, 36  # width of the status card in the one-panel view, and in a window under 140 columns
 _slow = {}  # check -> last time and answer
 
 
@@ -698,143 +700,214 @@ def facts():
     """Everything the status card shows, measured now. None means the check itself failed."""
     found = [line.split("\t") for line in sh("docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}").splitlines()]
     mine = [c for c in found if len(c) == 3 and c[0].startswith(("boardprep-", "supabase_", "school-practice-platform-"))]
-    # backup.sh copies .env last, after both archives passed their test, so a folder with it is a finished backup
-    backups = [os.path.getmtime(p) for p in glob.glob(os.path.expanduser("~/backups/boardprep/20*/.env"))]
     storage = shutil.disk_usage("/")
     return {
         "ms": response_ms(), "outside": slowly(outside_ok), "database": slowly(database_ok),
-        "redis": sh("docker", "exec", REDIS, "redis-cli", "ping") == "PONG" if found else None,
+        "redis": redis_info() if found else None,
         "parts": (sum(c[1] == "running" and "unhealthy" not in c[2] for c in mine), len(mine)) if mine else None,
-        "backup_days": (time.time() - max(backups)) / 86400 if backups else None,
         "signed_in": role_counts(SIGNED_IN), "active": role_counts(ACTIVE),
         "cpu": cpu_and_network()[0], "ram": memory()[0], "disk": round(100 * storage.used / storage.total), "temp": temperature(),
+        "ram_gb": memory_gb(), "disk_gb": f"{storage.used / 2**30:.0f}/{storage.total / 2**30:.0f} GB",
     }
+
+
+def memory_gb():
+    total, free = (re.search(rf"{name}:\s+(\d+)", read("/proc/meminfo")) for name in ("MemTotal", "MemAvailable"))
+    return f"{(int(total[1]) - int(free[1])) / 2**20:.1f}/{int(total[1]) / 2**20:.1f} GB" if total and free else ""
+
+
+@functools.cache
+def this_pc():
+    """What this PC is. It does not change while the panel is open."""
+    release = re.search(r'PRETTY_NAME="?([^"\n]*)', read("/etc/os-release"))
+    chip = re.search(r"model name\s*:\s*(.*)", read("/proc/cpuinfo"))
+    graphics = re.search(r"(?:VGA|3D|Display) [^:]*: (.*)", sh("lspci"))
+    device = " ".join(read(f"/sys/class/dmi/id/{name}").strip() for name in ("sys_vendor", "product_name")).strip()
+    return [("Device", device or "unknown"), ("System", release[1] if release else platform.system()), ("Kernel", platform.release()),
+            ("CPU", re.sub(r"\((R|TM)\)| CPU", "", chip[1]) if chip else "unknown"), ("Threads", str(os.cpu_count())),
+            ("GPU", graphics[1] if graphics else "unknown")]
+
+
+def uptime():
+    seconds = int(float((read("/proc/uptime") or "0").split()[0]))
+    return f"{seconds // 86400}d {seconds % 86400 // 3600}h {seconds % 3600 // 60}m"
 
 
 def advice(f):
     """What is wrong, worst first: (is it serious, what to do) in words for someone who does not know servers."""
     down = f["ms"] is None
-    days = f["backup_days"]
     return [(serious, text) for wrong, serious, text in (
         (down, True, "The website is not answering. Press 13 to start stopped parts. If it stays down, press 5."),
         (f["database"] is False, True, "The website cannot reach its data. Press 13. If that does not help, call the person who looks after this PC."),
         (f["outside"] is False and not down, True, "The website runs, but people outside cannot open it. Check the internet cable and the router."),
         (f["parts"] and f["parts"][0] < f["parts"][1], False, "A part of the system has stopped or is unwell. Press 13 to start it."),
-        (f["redis"] is False, False, "The fast memory is off. The website works, but slower. Press 13."),
+        (f["redis"] == {}, False, "Redis, the fast memory, is off. The website works, but slower. Press 13."),
         (f["temp"] and f["temp"] >= 85, False, "This PC is too hot. Check that its fans turn and its air holes are free."),
         (f["disk"] >= 90, False, "The storage is almost full. Ask the person who looks after this PC to clear space."),
         (f["ram"] and f["ram"] >= 90, False, "The memory is almost full. Press 12 to see what is using it."),
-        (days is None, False, "No backup was found on this PC. Ask the person who looks after it to switch on the nightly backup."),
-        (days and days > 2, False, f"The last backup is {days or 0:.0f} days old. Ask the person who looks after this PC why it stopped."),
     ) if wrong]
 
 
-def card(f):
+def card(f, size=CARD):
     """The status card: is it working, what to do, then the details. The first lines matter most, a short window cuts the end."""
     def light(name, ok, good, bad):
         color, text = (Y, "unknown") if ok is None else (G, good) if ok else (R, bad)
         return f"{color}●{X} {name:<13}{color}{text}{X}"
 
-    def level(name, value, unit, words, warn, high):
+    def level(name, value, text, words, warn, high):
         if value is None:
-            return f"  {name:<9} {Y}unknown{X}"
-        step = (value >= warn) + (value >= high)
-        filled = min(7, round(value / 100 * 7))
-        return f"  {name:<9} {(G, Y, R)[step]}{'█' * filled}{'░' * (7 - filled)}{X} {value}{unit} {words[step]}"
+            return f"{B}{C}{name:<8}{X} {Y}unknown{X}"
+        step, long = (value >= warn) + (value >= high), max(5, size - 34)
+        filled = min(long, round(value / 100 * long))
+        return f"{B}{C}{name:<8}{X} {(G, Y, R)[step]}{'█' * filled}{'░' * (long - filled)}{X} {text} {words[step]}"
 
     def people(rows):
         total = None if rows is None else sum(n for _, n in rows)
-        return f"{Y}unknown{X}" if total is None else "nobody" if not total else "1 person" if total == 1 else f"{total} people"
+        return f"{Y}unknown{X}" if total is None else "nobody" if not total else (
+            f"{total} ({', '.join(f'{n} {role}' + 's' * (n != 1) for role, n in rows)})")
 
-    problems, days, ms = advice(f), f["backup_days"], f["ms"]
-    unknown = [k for k in ("outside", "database", "redis", "parts", "signed_in") if f[k] is None]
+    def number(key):
+        try:
+            return float(redis[key])
+        except (KeyError, ValueError):
+            return None
+
+    problems, ms, redis = advice(f), f["ms"], f["redis"] or {}
     if any(serious for serious, _ in problems):
-        lines = [f"{B}{R}✖ Something is wrong{X}"]
+        color, title = R, "✖ Something is wrong"
     elif problems:
-        lines = [f"{B}{Y}● Working, but needs care{X}"]
-    elif unknown:
-        lines = [f"{B}{Y}● Some checks did not answer{X}"]
+        color, title = Y, "● Working, needs care"
+    elif None in (f["outside"], f["database"], f["redis"], f["parts"], f["signed_in"]):
+        color, title = Y, "● Some checks did not answer"
     else:
-        lines = [f"{B}{G}✔ Everything is working{X}"]
-    lines += [f"  Checked at {datetime.now():%H:%M:%S}", ""]
+        color, title = G, "✔ Everything is working"
+    now = f"{datetime.now():%H:%M}"
+    lines = [f"{B}{color}{title:<{size - len(now)}}{X}{now}"]
     for serious, text in problems[:2]:
-        lines += [f"{R if serious else Y}{'→' if not i else ' '}{X} {row}" for i, row in enumerate(textwrap.wrap(text, CARD - 2))]
+        lines += [f"{R if serious else Y}{'→' if not i else ' '}{X} {row}" for i, row in enumerate(textwrap.wrap(text, size - 2))]
     if len(problems) > 2:
-        lines.append(f"  and {len(problems) - 2} more: see the dots below")
-    lines += [""] * bool(problems)
-    age = "" if days is None else "today" if days < 1 else "yesterday" if days < 2 else f"{days:.0f} days ago"
-    lines += [light("Website", ms is not None, "" if ms is None else "working, fast" if ms < 500 else "working" if ms < 1500 else "working, slow", "not answering"),
+        lines.append(f"  and {len(problems) - 2} more: see below")
+    parts = "{} of {} running".format(*f["parts"] or (0, 0))
+    lines += ["", light("Website", ms is not None, "" if ms is None else "working, fast" if ms < 500 else "working" if ms < 1500 else "working, slow", "not answering"),
               light("From outside", f["outside"], "people can open it", "cannot be opened"),
               light("Database", f["database"], "working", "not reachable"),
-              light("Fast memory", f["redis"], "working", "off"),
-              light("All parts", None if not f["parts"] else f["parts"][0] == f["parts"][1],
-                    "{} of {} running".format(*f["parts"] or (0, 0)), "{} of {} running".format(*f["parts"] or (0, 0))),
-              light("Last backup", days is not None and days <= 2, age, age or "none found"), "",
-              f"  Signed in     {people(f['signed_in'])}"]
-    if f["signed_in"]:
-        lines.append(f"  {', '.join(f'{n} {role}' + 's' * (n != 1) for role, n in f['signed_in'])}")
-    lines += [f"  Using it now  {people(f['active'])}", "",
-              level("Processor", f["cpu"], "%", ("calm", "busy", "very busy"), 60, 90),
-              level("Memory", f["ram"], "%", ("fine", "filling", "almost full"), 75, 90),
-              level("Storage", f["disk"], "%", ("fine", "filling", "almost full"), 75, 90),
-              level("Heat", f["temp"], "°C", ("normal", "warm", "too hot"), 70, 85)]
+              light("All parts", None if not f["parts"] else f["parts"][0] == f["parts"][1], parts, parts),
+              light("Redis", None if f["redis"] is None else bool(redis), "working", "off")]
+    if redis:
+        hits, misses, speed = number("keyspace_hits"), number("keyspace_misses"), (number("instantaneous_input_kbps"), number("instantaneous_output_kbps"))
+        keys = re.search(r"keys=(\d+)", redis.get("db0", "keys=0"))  # Redis leaves the line out when it holds nothing
+        lines += [f"  Saved     {keys[1] if keys else '?'} items, {redis.get('used_memory_human', '?')} of memory",
+                  "  Found     " + ("unknown" if None in (hits, misses) else f"{100 * hits / max(1, hits + misses):.0f}% ({hits:.0f} hit, {misses:.0f} miss)"),
+                  f"  Speed     {redis.get('instantaneous_ops_per_sec', '?')} asks/s, " + ("?" if None in speed else f"{sum(speed) / 1024:.2f}") + " MB/s"]
+    lines += [f"Signed in   {people(f['signed_in'])}", f"Using now   {people(f['active'])}", "",
+              f"{B}\033[38;5;213m{platform.node()[:size]}{X}",
+              *(f"{B}{C}{name:<8}{X} {value[:size - 9]}" for name, value in [*this_pc(), ("Uptime", uptime())]),
+              level("CPU use", f["cpu"], f"{f['cpu']}%", ("calm", "busy", "very busy"), 60, 90),
+              level("RAM", f["ram"], f["ram_gb"], ("fine", "filling", "full"), 75, 90),
+              level("Disk", f["disk"], f["disk_gb"], ("fine", "filling", "full"), 75, 90),
+              level("Heat", f["temp"], f"{f['temp']}°C", ("normal", "warm", "too hot"), 70, 85)]
     return lines
 
 
-RTX = ["1111..11111.1...1", "1...1...1...1...1", "1...1...1....1.1.", "1111....1.....1..", "1.1.....1....1.1.", "1..1....1...1...1", "1...1...1...1...1"]
+GLYPHS = dict(B="65656", O="75557", A="25755", R="65655", D="65556", P="65644", E="74647")  # 3 x 5 dots per letter
 
 
-def rtx(t):
-    """Nine moving rows: a graphics card turning on the spot. Fans on the front, RTX on the back plate."""
-    turn, far, half, tall, deep = t * 0.9, 80, 15, 6, 2.2  # camera distance and half sizes, in pixels
-    c, s = cos(turn), sin(turn)
+@functools.cache
+def rtx_shape(scale):
+    """The graphics card of ~/fun/build.py as points: [(direction a side faces, [(x, y, z, paint)])]."""
+    long, tall, deep = 1.65, 0.65, 0.24
 
-    def pixel(px, py):
-        x, y, hits = px - CARD / 2 + 0.5, py - 8.5, []
-        for d in (deep, -deep):  # front and back plate: where this column of the screen meets them
-            if abs(far * c - x * s) > 1e-6:
-                u = (x * (far - d * c) - far * d * s) / (far * c - x * s)
-                if abs(u) <= half:
-                    hits.append((d * c - u * s, "front" if d > 0 else "back", u))
-        for e in (half, -half):  # the two narrow ends
-            if abs(far * s + x * c) > 1e-6:
-                w = (x * (far + e * s) - far * e * c) / (far * s + x * c)
-                if abs(w) <= deep:
-                    hits.append((w * c - e * s, "bracket" if e < 0 else "end", w))
-        if not hits:
-            return None
-        near, side, u = max(hits)
-        v = y * (far - near) / far
-        if tall < v <= tall + 1 and side in ("front", "back") and -9 < u < 4:
-            return (214, 170, 70) if int(u + 9) % 5 else (120, 92, 36)  # gold contacts
-        if abs(v) > tall:
-            return None
-        color = (44, 48, 56)
-        if side == "front":
-            r = hypot(abs(u) - 7.3, v)
-            blade = (atan2(v, u - (7.3 if u > 0 else -7.3)) + t * 5) * 7 / (2 * pi) % 1
-            color = ((150, 156, 168) if r < 1.3 else (104, 112, 126) if blade < 0.5 else (24, 26, 31)) if r < 4.7 else (118, 185, 0) if r < 5.6 or abs(u) < 0.8 else color
-        elif side == "back":
-            row, col = int((v + 5.25) // 1.5), int((12.75 - u) // 1.5)  # mirrored: we look at it from behind
-            color = (118, 185, 0) if 0 <= row < 7 and 0 <= col < 17 and RTX[row][col] == "1" else (30, 33, 39)
-        elif side == "bracket":
-            color = (24, 26, 31) if abs(u) < 1.2 and int(v + 6) % 4 > 1 else (178, 184, 194)
-        shade = 0.45 + 0.55 * abs(c if side in ("front", "back") else s)
-        return tuple(int(q * shade) for q in color)
+    def side(a, b):
+        n, m = int(2 * a * scale / 0.31) + 1, int(2 * b * scale / 0.62) + 1  # two dots across for each one down
+        return [(-a + 2 * a * i / n, -b + 2 * b * j / m) for i in range(n + 1) for j in range(m + 1)]
 
+    def front(x, y):
+        for fan in (-1.07, 0, 1.07):
+            r = hypot(x - fan, y)
+            if r < 0.54:
+                return ("fan", r, atan2(y, x - fan)) if r < 0.46 else ("rgb", x)
+        return (95, 98, 112) if abs((x + y * 0.6) * 4 % 4 - 2) < 0.12 else (48, 50, 60)
+
+    def back(x, y):
+        column, row = int((1.494 - x) / 0.083), int((0.35 - y) / 0.14)  # mirrored: we look at it from behind
+        if 0 <= column < 36 and x <= 1.494 and 0 <= row < 5 and y <= 0.35 and column % 4 < 3:
+            if int(GLYPHS["BOARDPREP"[column // 4]][row]) >> (2 - column % 4) & 1:
+                return "rgb", x
+        return (70, 74, 88) if abs(abs(x) - 1.58) < 0.03 or abs(abs(y) - 0.5) < 0.02 else (34, 36, 44)
+
+    def top(x, z):
+        return ("rgb", x) if abs(z) < 0.06 else (150, 155, 165) if int((x + 2) * 14) % 2 else (55, 58, 66)
+
+    def bracket(z, y):
+        return (20, 20, 24) if abs(z) < 0.12 and abs(y * 3 % 1 - 0.5) < 0.28 and abs(y) < 0.5 else (175, 180, 190)
+
+    pins = [(x * 0.5 - 0.5, y * 0.09 - tall - 0.09, (235, 190, 60) if int((x + 1) * 24) % 2 else (20, 95, 50)) for x, y in side(1, 1)]
+    return [((0, 0, 1), [(x, y, deep, front(x, y)) for x, y in side(long, tall)]), ((0, 0, -1), [(x, y, -deep, back(x, y)) for x, y in side(long, tall)]),
+            ((0, 1, 0), [(x, tall, z, top(x, z)) for x, z in side(long, deep)]), ((0, -1, 0), [(x, -tall, z, (42, 44, 52)) for x, z in side(long, deep)]),
+            ((-1, 0, 0), [(-long, y, z, bracket(z, y)) for z, y in side(deep, tall)]), ((1, 0, 0), [(long, y, z, (60, 63, 74)) for z, y in side(deep, tall)]),
+            ((0, 0, 1), [(x, y, 0.02, c) for x, y, c in pins]), ((0, 0, -1), [(x, y, -0.02, c) for x, y, c in pins])]
+
+
+@functools.lru_cache(20000)
+def quarters(*dots):
+    """One character showing 2 x 2 dots. A character has two colours, so the dots join whichever of the two most different is closer."""
+    def apart(a, b):
+        return sum(abs(i - j) for i, j in zip(a, b))
+
+    def color(code, group):
+        return f"\033[{code};2;{';'.join(str(sum(c[i] for c in group) // len(group)) for i in range(3))}m"
+
+    if None in dots:  # empty dots stay the colour of the window
+        ink, paper = [d is not None for d in dots], []
+    else:
+        a, b = max(((a, b) for a in dots for b in dots), key=lambda pair: apart(*pair))
+        ink = [apart(d, a) <= apart(d, b) for d in dots]
+        paper = [d for d, on in zip(dots, ink) if not on]
+    if not any(ink):
+        return " "
+    return color(38, [d for d, on in zip(dots, ink) if on]) + (color(48, paper) if paper else "") + " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"[sum(on << i for i, on in enumerate(ink))] + X
+
+
+def rtx(t, size=CARD):
+    """The turning graphics card: three rainbow fans on the front, BOARDPREP on the back."""
+    high = 2 * round(size * 0.28)
+    scale = min(size / 3.65, high / 2.12)
+    ca, sa, ct, st = cos(t * 0.6), sin(t * 0.6), cos(0.22), sin(0.22)
+    paint, depth = {}, {}
+
+    def turned(x, y, z):
+        x, z = x * ca + z * sa, z * ca - x * sa
+        return x, y * ct - z * st, y * st + z * ct
+
+    def hue(h, v=1.0):
+        return [255 * c for c in colorsys.hsv_to_rgb(h % 1, 0.75, v)]
+
+    for facing, points in rtx_shape(scale):
+        n, middle = turned(*facing), turned(*points[len(points) // 2][:3])
+        if n[2] * (6 - middle[2]) - n[0] * middle[0] - n[1] * middle[1] <= 0:
+            continue  # this side looks away from us
+        shade = min(1.15, 0.4 + 0.6 * max(0, n[2]) + 0.35 * max(0, n[1]))
+        for x, y, z, c in points:
+            x, y, z = turned(x, y, z)
+            near = scale * 6 / (6 - z)
+            spot = int(size + 2 * x * near), int(high / 2 - 0.24 * scale - y * near)
+            if z <= depth.get(spot, -9):
+                continue
+            depth[spot], light = z, shade
+            if c[0] == "rgb":
+                c, light = hue(c[1] / 3.3 - t * 0.25), 1
+            elif c[0] == "fan":
+                r, blade = c[1], ((c[2] + t * 5 + c[1] * 2.2) * 9 / (2 * pi)) % 1
+                c = hue(t * 0.1, 0.9) if r < 0.07 else (30, 31, 36) if r < 0.14 else [v * (1.5 - blade) for v in (88, 92, 108)] if blade < 0.72 else (12, 12, 16)
+            paint[spot] = tuple(min(255, int(v * light)) & 248 for v in c)  # fewer shades: quarters() remembers more
     rows = []
-    for y in range(0, 18, 2):
-        row = ""
-        for x in range(CARD):
-            top, low = pixel(x, y), pixel(x, y + 1)
-            ink = "\033[38;2;{};{};{}m".format(*top or low) if top or low else ""
-            paper = "\033[48;2;{};{};{}m".format(*low) if top and low else ""
-            row += f"{ink}{paper}{'▀' if top else '▄'}{X}" if ink else " "
-        rows.append(row)
+    for y in range(0, high, 2):
+        rows.append("".join(quarters(paint.get((x, y)), paint.get((x + 1, y)), paint.get((x, y + 1)), paint.get((x + 1, y + 1)))
+                            for x in range(0, 2 * size, 2)))
     return rows
 
 
-def live(top, body, size, pause=0.1):
+def live(top, body, pause=0.1):
     """A narrow screen: `body` is measured again every 10 seconds, the rows of `top` above it keep moving."""
     import threading
 
@@ -854,12 +927,12 @@ def live(top, body, size, pause=0.1):
     shown, start = None, time.monotonic()
     while True:
         lines = frame[0]
-        rows = shutil.get_terminal_size().lines
+        size, rows = shutil.get_terminal_size()
         moving = [fit(line, size) for line in top(time.monotonic() - start)]
-        if (lines, rows) != shown:  # new numbers or a new window size: draw the whole column once
+        if (lines, size, rows) != shown:  # new numbers or a new window size: draw the whole column once
             whole = (moving + [fit(line, size) for line in lines])[:rows]  # one row too many would scroll it
             print("\033[H" + "\n".join(line + "\033[K" for line in whole) + "\033[J", end="", flush=True)
-            shown = lines, rows
+            shown = lines, size, rows
         else:  # otherwise only the moving rows
             print("\033[H" + "\n".join(line + "\033[K" for line in moving[:rows]), end="", flush=True)
         time.sleep(pause)
@@ -926,16 +999,19 @@ def dashboard(one_panel=False):
         hint = " click a button, or arrows + Enter | wheel scrolls the log | picture: Tab details, T tour, Space stop "
         here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.py")
         scene = shlex.quote(here if os.path.exists(here) else os.path.expanduser("~/fun/server.py"))
-        button_rows, log_rows = -(-len(BUTTONS) // 4), 8 if rows >= 40 else 5
-        # The picture gets what the buttons, the log (5 or 8 rows) and three title lines leave over.
-        spare = "#{e|-|:#{window_height},#{?#{e|>=|:#{window_height},39},%d,%d}}" % (button_rows + 11, button_rows + 8)
-        sizes = [["resize-pane", "-t", f"{name}:0.3", "-x", str(CARD)], ["run-shell", "-C", f"resize-pane -t {name}:0.0 -y {spare}"],
+        button_rows, card_columns = -(-len(BUTTONS) // 4), CARD if cols >= 140 else NARROW
+        free = rows - 4 - button_rows  # without three title lines and the hint line; the picture gets three fifths, the log the rest
+        log_rows = free - free * 3 // 5
+        # the same sums for tmux, which knows the new size of the window
+        picture = "#{e|/|:#{e|*|:#{e|-|:#{window_height},%d},3},5}" % (button_rows + 3)
+        columns = "#{?#{e|>=|:#{window_width},140},%d,%d}" % (CARD, NARROW)
+        sizes = [["run-shell", "-C", f"resize-pane -t {name}:0.3 -x {columns}"], ["run-shell", "-C", f"resize-pane -t {name}:0.0 -y {picture}"],
                  ["resize-pane", "-t", f"{name}:0.2", "-y", str(button_rows)]]
         layout = [
             # nice: the picture is the one busy program here and must never slow the website down
             ["new-session", "-d", "-s", name, "-x", str(cols), "-y", str(rows),
              f"while true; do FRIDAY_PANEL=1 nice -n 19 python3 {scene}; sleep 2; done"],
-            ["split-window", "-h", "-t", f"{name}:0.0", "-l", str(CARD), f"{me} card"],
+            ["split-window", "-h", "-t", f"{name}:0.0", "-l", str(card_columns), f"nice -n 19 {me} card"],
             ["split-window", "-v", "-t", f"{name}:0.0", "-l", str(log_rows + button_rows + 1), f"{me} logs"],
             ["split-window", "-v", "-t", f"{name}:0.1", "-l", str(button_rows), panel.replace("FRIDAY_SHOWN=1", "FRIDAY_SHOWN=1 FRIDAY_PANEL=1")],
             ["set-option", "-w", "-t", name, "pane-border-status", "top"],
@@ -977,16 +1053,17 @@ def dashboard(one_panel=False):
 
 def check_panel():
     """Self-check of the one-panel parts that need neither docker nor tmux."""
-    good = {"ms": 40, "outside": True, "database": True, "redis": True, "parts": (3, 3), "backup_days": 0.5, "signed_in": [("student", 2)],
-            "active": [], "cpu": 5, "ram": 20, "disk": 30, "temp": 45}
+    good = {"ms": 40, "outside": True, "database": True, "redis": {"db0": "keys=4,expires=1", "keyspace_hits": "3", "keyspace_misses": "1"}, "parts": (3, 3), "signed_in": [("student", 2)],
+            "active": [], "cpu": 5, "ram": 20, "disk": 30, "temp": 45, "ram_gb": "13.9/15.0 GB", "disk_gb": "873/913 GB"}
     nothing = {**dict.fromkeys(good), "disk": 99}
-    broken = {**good, "ms": None, "database": False, "outside": False, "redis": False, "parts": (1, 3), "backup_days": 9, "temp": 95}
-    text = {name: "\n".join(ANSI.sub("", line) for line in card(f)) for name, f in (("good", good), ("nothing", nothing), ("broken", broken))}
-    assert "Everything is working" in text["good"] and not advice(good)
-    assert text["nothing"].count("unknown") == 9 and "none found" in text["nothing"], text["nothing"]
-    assert "Something is wrong" in text["broken"] and "Press 13" in text["broken"]
-    assert all(len(line) <= CARD for t in text.values() for line in t.splitlines()), "a card line is too wide"
-    assert all(len(rtx(t / 7)) == 9 and all(width(row) == CARD for row in rtx(t / 7)) for t in range(60)), "RTX size"
+    broken = {**good, "ms": None, "database": False, "outside": False, "redis": {}, "parts": (1, 3), "temp": 95, "ram": 95}
+    for size in (CARD, NARROW):
+        text = {name: "\n".join(ANSI.sub("", line) for line in card(f, size)) for name, f in (("good", good), ("nothing", nothing), ("broken", broken))}
+        assert "Everything is working" in text["good"] and not advice(good) and "4 items" in text["good"] and "75% (3 hit, 1 miss)" in text["good"]
+        assert len(re.findall(r"(?:From outside|Database|All parts|Redis|Signed in|Using now|CPU use|RAM|Heat)\s+unknown", text["nothing"])) == 9, text["nothing"]
+        assert "Something is wrong" in text["broken"] and "Press 13" in text["broken"] and not re.search("(?i)backup", "".join(text.values()))
+        assert all(len(line) <= size for t in text.values() for line in t.splitlines()), "a card line is too wide"
+        assert all(len(rtx(t / 3, size)) == round(size * 0.28) and all(width(row) == size for row in rtx(t / 3, size)) for t in range(32)), "RTX size"
     assert len(BUTTONS) == len(MENU) and len(grid(0, 81)) == 4 and all(width(row) <= 81 for row in grid(5, 81))
     assert move("2", *move("1", 0, "")) == (11, "12") and move("9", *move("1", 0, "")) == (8, "9") and move("\033[A", 0, "")[0] == 0
     assert "\x1b" not in log_line('{"time":"2026-12-31T07:38:46Z","level":"warn","msg":"waf","path":"\\u001b]0;x"}').replace(Y, "").replace(X, "")
@@ -1157,9 +1234,9 @@ if __name__ == "__main__":
     if args[:1] == ["power"] and len(args) > 1:
         power(args[1], args[2:])
     if args == ["live"]:
-        live(lambda t: hud(t, os.getloadavg()[0] / (os.cpu_count() or 1)), lambda: compact()[len(ROBOT):], PANE)
+        live(lambda t: hud(t, os.getloadavg()[0] / (os.cpu_count() or 1)), lambda: compact()[len(ROBOT):])
     if args == ["card"]:
-        live(rtx, lambda: card(facts()), CARD, 0.12)
+        live(lambda t: rtx(t, shutil.get_terminal_size().columns), lambda: card(facts(), shutil.get_terminal_size().columns), 0.15)
     if args == ["logs"]:
         logs()
     if args == ["menu"]:
