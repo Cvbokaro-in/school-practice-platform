@@ -81,7 +81,7 @@ export default function TeacherShell({ children }: { children: React.ReactNode }
     <TeacherSubjectProvider value={teacherSubject}>
       <OverviewProvider value={overview}>
       <ClassChoiceProvider value={{ sel, setSel }}>
-        <div className="stack sd tch" ref={rootRef}>
+        <div className={`stack sd tch${home ? " sd-home" : ""}`} ref={rootRef}>
         {isAdminPreview && home && (
           <label className="tch-preview-subject">
             <span>Previewing as a</span>

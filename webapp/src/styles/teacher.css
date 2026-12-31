@@ -544,214 +544,18 @@ a.tch-chip {
 }
 
 /* ==========================================================================
-   7. CLASSROOM TOOLS GRID (PC: 4 cols, TABLET: 2 cols, MOBILE: 1 col WRAPPING)
+   7. HOME PAGE: SAME LOOK AS THE STUDENT DASHBOARD
+   The tiles, card colours and both themes come from .sd-home in student-dashboard.css.
+   Only the parts students do not have are matched here.
    ========================================================================== */
 
-.tch-offers {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.95rem;
-  width: 100%;
-  max-width: 100%;
-  margin: 0.75rem auto 0;
-  justify-content: center;
-  box-sizing: border-box;
-}
-
-.offer.tch-offer {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start; /* icons and titles line up across a row; "Open" sits at the bottom */
-  text-align: center;
-  gap: 0.7rem;
-  padding: 1.35rem 1.15rem 1.2rem;
-  min-height: 184px;
-  border-radius: 14px;
-  position: relative;
-  box-shadow: 0 4px 16px -8px color-mix(in srgb, var(--navy-deep) 60%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 12%, transparent);
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.22s, box-shadow 0.28s;
-  box-sizing: border-box;
-  width: 100%;
-}
-
-.offer.tch-offer:hover {
-  transform: translateY(-4px);
-  border-color: color-mix(in srgb, var(--accent, var(--yellow)) 65%, transparent);
-  box-shadow: 0 16px 32px -12px color-mix(in srgb, var(--accent, var(--yellow)) 35%, transparent), inset 0 1px 0 color-mix(in srgb, var(--cream) 20%, transparent);
-}
-
-.tch-offer-ico {
-  width: 46px;
-  height: 46px;
-  border-radius: 13px;
-  margin: 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent, var(--yellow));
-  background: color-mix(in srgb, var(--accent, var(--yellow)) 14%, var(--bg));
-  border: 1px solid color-mix(in srgb, var(--accent, var(--yellow)) 26%, transparent);
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s, background 0.25s;
-  flex: none;
-}
-
-.offer.tch-offer:hover .tch-offer-ico {
-  transform: translateY(-2px) scale(1.08);
-  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent, var(--yellow)) 55%, transparent);
-  background: color-mix(in srgb, var(--accent, var(--yellow)) 22%, var(--bg));
-}
-
-.offer.tch-offer:hover .doodle {
-  transform: scale(1.08) rotate(3deg);
-  opacity: 0.32;
-}
-
-.tch-offer-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.32rem;
-  width: 100%;
-  min-width: 0;
-}
-
-.tch-offer-title {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.32rem;
-  font-size: 1.04rem;
-  font-weight: 800;
-  line-height: 1.25;
-  color: var(--ink);
-  text-align: center;
-  max-width: 100%;
-  margin: 0 auto;
-  flex-wrap: wrap;
-}
-
-.tch-offer-title-text {
-  display: inline-block;
-  line-height: 1.28;
-  letter-spacing: -0.01em;
-  word-break: break-word;
-}
-
-.offer.tch-offer small {
-  font-size: 0.82rem;
-  line-height: 1.35;
-  color: var(--ink-muted);
-  max-width: 25ch;
-  margin: 0.15rem auto 0;
-}
-
-.tch-card-go {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.48rem;
-  margin-top: auto;
-  padding: 0.3rem 0.95rem;
-  border-radius: 999px;
-  font-weight: 800;
-  font-size: 0.78rem;
-  color: var(--yellow);
-  background: color-mix(in srgb, var(--yellow) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--yellow) 35%, transparent);
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.2s, color 0.2s, box-shadow 0.22s;
-  white-space: nowrap;
-}
-
-.tch-card-go svg {
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.offer.tch-offer:hover .tch-card-go {
-  background: var(--yellow);
-  color: var(--on-emerald, #000);
-  transform: translateX(2px) scale(1.02);
-  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--yellow) 60%, transparent);
-}
-
-.offer.tch-offer:hover .tch-card-go svg {
-  transform: translateX(2px);
-}
-
-/* Tablet Breakpoints (640px to 1024px) */
-@media (max-width: 1024px) and (min-width: 681px) {
-  .tch-offers {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.9rem;
-  }
-}
-
-/* Mobile Breakpoint (< 680px): Responsive horizontal cards, elements wrap cleanly to next line if small */
-@media (max-width: 680px) {
-  .tch-offers {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-  }
-  .offer.tch-offer {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    text-align: left;
-    min-height: auto;
-    padding: 0.85rem 1rem;
-    gap: 0.75rem;
-    border-radius: 14px;
-  }
-  .tch-offer-ico {
-    width: 40px;
-    height: 40px;
-    margin: 0;
-    flex: none;
-  }
-  .tch-offer-body {
-    align-items: flex-start;
-    justify-content: center;
-    text-align: left;
-    flex: 1 1 180px;
-    min-width: 0;
-    gap: 0.2rem;
-  }
-  .tch-offer-title {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0.4rem;
-    text-align: left;
-    margin: 0;
-    font-size: 0.98rem;
-  }
-  .offer.tch-offer small {
-    margin: 0;
-    max-width: 100%;
-    font-size: 0.82rem;
-    line-height: 1.35;
-  }
-  .tch-card-go {
-    margin-top: 0;
-    flex: none;
-    padding: 0.32rem 0.75rem;
-    font-size: 0.78rem;
-    align-self: center;
-  }
-}
-
-@media (max-width: 420px) {
-  .offer.tch-offer {
-    padding: 0.8rem 0.85rem;
-  }
-  .tch-card-go {
-    margin-left: auto;
-  }
-}
+.sd-home .tch-sec-head { text-align: left; }
+.sd-home .tch-sec-head p { margin-inline: 0; }
+/* light theme: these cards are orange, so icons and pills sit on white and small text is darker */
+:root[data-theme="light"] .tch.sd-home .tinted .tch-stat-ico { border-radius: 50%; color: #c2410c; background: #fff; box-shadow: 0 6px 14px -6px rgba(124, 45, 6, 0.55); }
+:root[data-theme="light"] .tch.sd-home .tinted :is(.tch-stat-sub, .label, .tch-empty) { color: var(--ink-soft); }
+:root[data-theme="light"] .tch.sd-home .tinted .tch-mini-link { color: #b23f0a; background: #fff; border-color: transparent; }
+:root[data-theme="light"] .tch.sd-home .tinted .tch-mini-link:hover { color: #fff; background: #b23f0a; }
 
 /* ==========================================================================
    8. INSIGHT PANELS & PROGRESS BARS
@@ -1661,5 +1465,6 @@ select.tch-input {
   width: auto; min-width: 9.5rem; min-height: 34px;
   padding: 0.25rem 0.6rem; font-size: 0.86rem; font-weight: 700; border-radius: 999px;
 }
+:root[data-theme="light"] .tch-preview-subject .tch-preview-pick { background-color: color-mix(in srgb, var(--bg) 65%, transparent); border: 1.5px solid color-mix(in srgb, var(--coffee) 32%, transparent); }
 /* overflow: hidden would trap the sticky publish bar inside the card; clip still hides the doodle but is not a scroll box */
 .mock-form-card { overflow: clip; }
