@@ -73,10 +73,11 @@ def poll():
         def ok(m):
             mine = [c for c in found if m in c[0]]
             return None if not mine else all(c[1] == 'running' and 'unhealthy' not in c[2] for c in mine)
-        info['health'] = {'SERVER': ok(SITE), 'CACHE': ok(REDIS), 'DATABASE': ok('supabase_db'), 'NETWORK': ok('cloudflared')}
+        tunnel = bool(sh('pgrep', '-f', 'cloudflared .* run$').strip())  # the public tunnel is a service of this PC, not a container
+        info['health'] = {'SERVER': ok(SITE), 'CACHE': ok(REDIS), 'DATABASE': ok('supabase_db'), 'NETWORK': tunnel}
         # which parts are switched on: {part: what docker says, or '' when it is off}; None when docker itself does not answer
         info['box'] = {k: next((c[2] for c in found if m in c[0]), '') if ok(m) is not None and all(c[1] == 'running' for c in found if m in c[0]) else ''
-                       for k, m in (('SERVER', SITE), ('CACHE', REDIS), ('DATABASE', 'supabase_db'), ('NETWORK', 'cloudflared'))} if found else None
+                       for k, m in (('SERVER', SITE), ('CACHE', REDIS), ('DATABASE', 'supabase_db'))} | {'NETWORK': 'Up' if tunnel else ''} if found else None
         # Counting visitors (zcount) also moves Redis's hit counters, and every open panel does it. It is not caching, so it is taken off again below.
         out = sh('docker', 'exec', REDIS, 'sh', '-c', f'printf "info\\ninfo commandstats\\nzcount bp:presence {int(time.time()*1000)-120000} +inf\\n" | redis-cli').splitlines()
         r = dict(l.strip().split(':', 1) for l in out if ':' in l); info['redis'] = r; info['bad']['CACHE'] = 0 if r else info['bad'].get('CACHE', 0)+1

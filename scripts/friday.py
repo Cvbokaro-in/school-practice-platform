@@ -283,8 +283,7 @@ def containers():
     out = sh("docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}")
     found = [line.split("\t") for line in out.splitlines()]
     groups = []
-    for label, match in [("boardprep", "boardprep-server"), ("redis", "boardprep-redis"), ("supabase", "supabase_"),
-                         ("gateway", "-gateway-"), ("tunnel", "-cloudflared-")]:
+    for label, match in [("boardprep", "boardprep-server"), ("redis", "boardprep-redis"), ("supabase", "supabase_")]:
         mine = [c for c in found if match in c[0]]
         running = [c for c in mine if c[1] == "running"]
         ok = bool(mine) and len(running) == len(mine) and not any("unhealthy" in c[2] for c in mine)
@@ -297,7 +296,8 @@ def containers():
         else:
             text = mine[0][1]
         groups.append((label, ok, text))
-    return groups
+    tunnel = bool(sh("pgrep", "-f", "cloudflared .* run$").strip())  # a service of this PC, not a container
+    return groups + [("tunnel", tunnel, "Up" if tunnel else "not running")]
 
 
 def dot(label, ok, text, pad=12):
