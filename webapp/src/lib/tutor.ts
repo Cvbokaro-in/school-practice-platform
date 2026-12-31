@@ -108,7 +108,7 @@ export function askTutorLocal(
 
   // Student role: only study-related questions are allowed
   if (isClearlyOffTopicForStudent(q)) {
-    return { text: STUDENT_STUDY_ONLY_REPLY, matched: true, source: "syllabus", flag: "off_study" };
+    return { text: STUDENT_STUDY_ONLY_REPLY, matched: true, source: "syllabus" };
   }
 
   const local = answerFromSyllabus(q, classLevel, command);

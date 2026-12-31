@@ -172,8 +172,8 @@ export default function HomePage() {
                 <Image
                   key={`phone-${t}`}
                   className={`shot-${t} for-phone`}
-                  src={`/landing/dashboard-phone-${t}.webp`}
-                  data-full={`/landing/dashboard-phone-${t}.webp`}
+                  src={`/landing/dashboard-phone-${t}-v2.webp`}
+                  data-full={`/landing/dashboard-phone-${t}-v2.webp`}
                   width={780}
                   height={1240}
                   quality={90}
@@ -186,8 +186,8 @@ export default function HomePage() {
                 <Image
                   key={t}
                   className={`shot-${t} for-desktop`}
-                  src={`/landing/dashboard-preview-${t}.webp`}
-                  data-full={`/landing/dashboard-preview-${t}.webp`}
+                  src={`/landing/dashboard-preview-${t}-v2.webp`}
+                  data-full={`/landing/dashboard-preview-${t}-v2.webp`}
                   width={1890}
                   height={945}
                   quality={90}
@@ -218,8 +218,8 @@ export default function HomePage() {
                       <Image
                         key={t}
                         className={`shot-${t}`}
-                        src={`/landing/${f.img}-preview-${t}.webp`}
-                        data-full={`/landing/${f.img}-preview-${t}.webp`}
+                        src={`/landing/${f.img}-preview-${t}-v2.webp`}
+                        data-full={`/landing/${f.img}-preview-${t}-v2.webp`}
                         width={f.w}
                         height={f.h}
                         quality={90}
@@ -294,9 +294,15 @@ export default function HomePage() {
             </Shot>
             <div>
               <h2 id="school-h">Already in use at {SCHOOL}</h2>
-              <p>
-                Class 10 and Class 12 students and teachers sign in with their school email and registration number or Employee ID.
-                It was built by CVians, for CVians, with a manager, in a steel town.
+              <p>Class 10 and 12 students and teachers sign in with their school email and registration number or Employee ID.</p>
+              <p>Made by CVians, for CVians, right here in Bokaro.</p>
+              <p className="arc-school-server">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="3.5" width="18" height="7" rx="2" />
+                  <rect x="3" y="13.5" width="18" height="7" rx="2" />
+                  <path d="M7 7h.01M7 17h.01M11 7h6M11 17h6" />
+                </svg>
+                <span>Runs on our own indigenous server, set up by the developer team.</span>
               </p>
             </div>
           </div>

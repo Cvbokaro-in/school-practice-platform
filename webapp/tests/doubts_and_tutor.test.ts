@@ -228,8 +228,8 @@ test("tutor tags become flags, and visits split after 30 minutes away", async ()
   const { toRecentVisits, toVisits } = await import("../src/functions/adminActivity.ts");
 
   assert.equal(parseTutorTag("[[STUDY]]\nA").flag, undefined);
-  assert.equal(parseTutorTag("[[OFF_STUDY]]\nA").flag, "off_study");
-  assert.equal(parseTutorTag("[[OTHER_LANGUAGE]]\nA").flag, "other_language");
+  assert.equal(parseTutorTag("[[OFF_STUDY]]\nA").flag, undefined);
+  assert.equal(parseTutorTag("[[OTHER_LANGUAGE]]\nA").flag, undefined);
   assert.equal(parseTutorTag("[[UNSAFE]]\nA").flag, "unsafe");
 
   const now = Date.parse("2026-01-01T12:00:00Z");
