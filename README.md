@@ -1,4 +1,4 @@
-# BoardPrep-cvbokaro
+# BoardPrep platform-cvbokaro
 
 A board exam practice app for Class 10 and Class 12 students. Students practise with previous-year papers, take timed mock tests, revise from cheat sheets and short videos, ask doubts, and ask an AI tutor. Sign-in is by an email code, using the list of students that their school uploads.
 
