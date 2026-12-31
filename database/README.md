@@ -1,70 +1,116 @@
 # Database
 
-SQL for Supabase (Postgres, Auth and Storage).
+SQL for Supabase (Postgres, Auth and Storage), and the scripts that run it.
 
-- `migrations/`: the SQL files, run in the order listed in `migrate.mjs`
-- Row Level Security is on for every table. The table list is in `docs/architecture.md`.
+| Folder or file | What it is |
+|---|---|
+| `migrations/` | Creates and changes the tables. Runs in the order listed in `migrate.mjs`. |
+| `policies/` | Row Level Security rules: who can read or change what |
+| `seeds/` | Starting content: subjects, chapters, mock tests, paper links |
+| `run-sql.mjs` | The runner the scripts share |
+| `copy-content.mjs` | Copies content from one Supabase project to another |
 
-Run the migrations on your Supabase project:
+## Run it
+
+From the repo root, with `DATABASE_URL` set in `.env`:
 
 ```bash
-cd database
-npm install
-npm run migrate     # reads DATABASE_URL from ../.env
+npm run migrate     # only the migrations
+npm run seed        # migrations, then policies, then seeds
 ```
 
-Run it by hand, only when you mean to change the database.
+`db-setup.bat` (Windows) and `bash db-setup.sh` (Mac and Linux) do the same as `npm run seed`, and install the packages first. The difference: `npm run seed` stops at the first error, and `db-setup` prints a warning and carries on, so read what it prints.
 
-## Copy hosted data into local Supabase
+**Check which database `DATABASE_URL` points at before you run anything.** These commands change that database.
 
-Start Docker Desktop and the local Supabase stack from the repository root:
+- Each file runs in a transaction and is recorded in `applied_sql_files`. A file that already ran is skipped.
+- Something that already exists is skipped with a message. Any other error undoes that file and stops the script.
 
-```powershell
-supabase start
-```
+## Add a migration
 
-The root `.env` must contain the hosted project's `DATABASE_URL`,
-`NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`. Preview first:
+1. Create `migrations/what_it_does.sql`. Begin with a comment that says why.
+2. Add its name to the **end** of the list in `migrate.mjs`. A file that is not in the list never runs.
+3. For a new table, turn on Row Level Security in the same file. With no policy, only the server can use the table, which is the safe default.
+4. Try it on a local database first ([local setup](../docs/LOCAL-SETUP.md)).
+5. Never edit a migration that has already run somewhere. It will be skipped there. Add a new one.
 
-```powershell
-npm run migrate:local -- --dry-run
-```
+## Tables
 
-Then run `npm run migrate:local` and type `IMPORT` when prompted. The script
-requires an empty local database, applies this folder's migrations and policies,
-copies public table data and email Auth accounts/identities, then copies bucket
-settings and current object files. It never writes to the hosted project. It
-does not copy OAuth identities, active sessions, MFA factors, project/API keys,
-or SMTP/provider settings; local Auth emails are captured by Supabase's local
-mail UI. Object version history and per-object ownership metadata are not copied.
-On success it switches the root `.env` to the local URL and keys, saving the
-previous file as an ignored `.env.before-local-migration-*` backup. Keep that
-backup private, and remove it once you no longer need the hosted credentials.
+Row Level Security is on for every table.
 
-If an import is interrupted, the script can resume for the same hosted source.
-To start over, remove/reset the local Supabase data only after confirming it is
-disposable. Do not run this against a hosted destination.
+**People**
 
-## Copy local Supabase data to the hosted website
+| Table | Purpose |
+|---|---|
+| `profiles` | Name, role, class, section, email, registration number, suspension |
+| `teacher_classes` | Which classes each teacher teaches. No rows means all classes. |
+| `login_audit` | Sign-ins |
 
-Set the root `.env` to the hosted website project's `DATABASE_URL`,
-`NEXT_PUBLIC_SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`. Start local
-Supabase, then preview the transfer:
+**Syllabus and papers**
 
-```powershell
-npm run migrate:hosted -- --dry-run
-```
+| Table | Purpose |
+|---|---|
+| `subjects`, `chapters` | The syllabus |
+| `papers` | Previous-year papers |
+| `practice_pyqs`, `practice_pyq_attempts` | Practice papers with their answers, and students' attempts |
+| `revision_sheets` | Uploaded revision sheets |
 
-The script uses `supabase status -o env` as the local source and the root `.env`
-as the hosted destination. It refuses loopback destinations and destinations
-that already contain public rows, Auth users/identities, storage objects, or
-storage buckets.
-After reviewing the preview, run `npm run migrate:hosted` and type `TRANSFER`,
-or pass `--yes` for a non-interactive run. It applies the repository's
-migrations and policies, copies public table rows, email Auth users/identities,
-bucket settings, and object files. An interrupted transfer can resume against
-the same source project.
+**Tests**
 
-OAuth identities, active sessions, MFA factors, Auth/provider configuration,
-and storage object version history are not copied. Update hosted Auth redirect
-URLs and provider settings separately. The script does not change `.env`.
+| Table | Purpose |
+|---|---|
+| `tests`, `questions`, `test_questions` | Mock tests and their questions |
+| `question_answers` | Answer keys and explanations, kept apart from the questions |
+| `test_sessions` | A test in progress. The server sets the question order and counts full-screen warnings. |
+| `test_progress` | The saved state of an unfinished test |
+| `test_attempts`, `attempt_answers` | What a student handed in |
+| `qotd` | Question of the day |
+| `mock_tests`, `mock_test_questions`, `daily_questions`, `daily_attempts` | Older tables. Check the code before building on them. |
+
+**Help and notices**
+
+| Table | Purpose |
+|---|---|
+| `doubts` | A student's question and the answer |
+| `tutor_messages` | AI tutor chat history |
+| `announcements` | Notices |
+
+**Activity**
+
+| Table | Purpose |
+|---|---|
+| `study_time`, `study_time_by_area` | Time studied each day, in total and by area |
+| `study_activity` | When a student opened a sheet or paper |
+| `xp_log` | What earned XP. The same thing cannot earn it twice. |
+| `activity_log`, `student_sessions` | Screens used in each visit, and the visits |
+| `ai_flags`, `admin_flags` | Things the admin should look at |
+| `landing_hearts` | Likes on the landing page, under a random id |
+
+**Housekeeping**: `applied_sql_files` records which SQL files have run.
+
+## File buckets
+
+Both buckets the SQL creates are private. People open files through links that expire.
+
+| Bucket | What is in it | Largest file |
+|---|---|---|
+| `REVISION_SHEETS` | Revision sheets | 50 MB |
+| `PRACTICE_PYQ` | Practice papers | 5 MB |
+
+## Copy content to another project
+
+`copy-content.mjs` copies subjects, chapters, questions, tests, papers, revision sheets and the question of the day. It does **not** copy students, results, doubts, sign-ins or the uploaded files. It only reads from the old project and only adds to the new one.
+
+1. Point `DATABASE_URL` at the **new** project and run `npm run migrate`.
+2. Put both addresses in `database/.env.copy`, as `SOURCE_DB_URL` (old) and `TARGET_DB_URL` (new). Never commit this file, and delete it afterwards.
+3. In `database/`, preview with `node copy-content.mjs`, then copy with `node copy-content.mjs --run`.
+
+`migrate:local` and `migrate:hosted` are still listed in `package.json`, but their scripts are no longer in the repo, so they do not work.
+
+## Backups
+
+`scripts/backup.sh` saves the database, the uploaded files and the settings, and removes old backups only after a new one succeeds. The top of the file explains the options.
+
+- A backup holds students' data and the site's keys. Keep it private, and never put it in the repo.
+- Keep a copy on another disk.
+- A backup counts only once you have restored it somewhere as a test. The repo has no restore script.
