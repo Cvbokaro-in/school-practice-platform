@@ -394,6 +394,12 @@ def board():
     print("\n".join(render() if wide else compact()))
 
 
+def live_id():
+    """Short id of the commit the live website was built from (same guess as last_deploy), or ''."""
+    built = sh("docker", "image", "inspect", "-f", "{{.Created}}", "boardprep:latest")[:19]
+    return built and sh("git", "-C", APP, "log", "-1", f"--before={built}Z", "--format=%h")
+
+
 def last_deploy():
     """The commit the live website was built from: the newest one older than the live image. Assumes each deploy follows a pull."""
     built = sh("docker", "image", "inspect", "-f", "{{.Created}}", "boardprep:latest")[:19]
@@ -1016,7 +1022,7 @@ def gauges(size=CARD):
                 " ".join(f"{n:.0f}{'%' if unit == 'percent' else ' ' + unit}" for n, unit in hard["fans"]) or "no speed given",
                 f"uses {hard['watts']:.0f} W" if hard["watts"] is not None else "", f"air {hard['air']:.0f}°C" if hard["air"] is not None else ""]))
                 if hard else "not set up yet, see button 16"),
-            "", f"{B}\033[38;5;213m{platform.node()[:size]}{X}", row("Uptime", uptime()), *(row(name, value) for name, value in this_pc() if name != "Threads")]
+            "", f"{B}\033[38;5;213m{platform.node()[:size]}{X}", row("Uptime", uptime()), row("Deployed", slowly(live_id) or "?"), *(row(name, value) for name, value in this_pc() if name != "Threads")]
 
 
 @functools.lru_cache(20000)
