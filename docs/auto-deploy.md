@@ -1,60 +1,51 @@
 # Auto-deploy to the school PC
 
-Merge code to `main` on GitHub and the school PC updates the site by itself.
+Merge code to `main` on GitHub and the school PC updates the site by itself. A commit made straight on `main` deploys too, even if it only changes docs.
 
 ```
-You merge to main
+Code lands on main
       |
-GitHub tells the "runner" on the school PC
+GitHub tells the "runner" on the school PC (Linux)
       |
 Runner builds a NEW image from the code      (unchanged steps are reused, so it is fast)
-      |
-Runner starts the new image on port 3100 and checks /api/health and /login
       |-- fails -> stop. The live site is never touched. The Actions page shows a red cross.
       |
-Runner swaps the live site to the new image
-      |
-Runner checks the live site answers
+Runner keeps the current image as "previous" and swaps the live site to the new one
+      |                                       (the site is down for a moment here)
+Runner checks that /api/health and /login answer on port 3000
       |-- fails -> puts the previous image back automatically
       |
-Done (old unused images are cleaned up)
+Done. Friday and the server scene are refreshed too, where they are installed
 ```
 
-Files: `.github/workflows/deploy.yml` (the trigger), `scripts/deploy.ps1` (the steps), `compose.yaml` (how the container runs).
+Files: `.github/workflows/deploy.yml` (the trigger), `scripts/deploy.sh` (the steps), `compose.yaml` (how the container runs).
 
-## One-time setup on the school PC
+## What the school PC needs
 
-The site is already running there, and it stays up. Setup only adds the runner.
+- **Docker Engine** with Compose v2, **git**, **curl** and **flock**.
+- A GitHub runner with the labels `self-hosted`, `linux` and `boardprep`. On GitHub, Settings, Actions, Runners should show it as **Idle**.
+- The environment file, at the path set as `BOARDPREP_ENV_FILE` in `deploy.yml`.
 
-1. Install **Docker Desktop** (start it at sign-in, WSL 2 backend) and **Git**.
-2. Copy `scripts/setup-school-pc.ps1` to the school PC (for example onto a USB stick) and run it in PowerShell:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\setup-school-pc.ps1
-   ```
-
-   It checks Docker and Git, copies the running site's `.env` to `C:oardprep\.env`, downloads and verifies the GitHub runner, registers it with the label `boardprep`, makes it start when you sign in, and turns off sleep. It asks for a runner token: on GitHub open Settings, Actions, Runners, New self-hosted runner, and copy the token from the Configure step (valid about an hour). It can be run again safely.
-3. On GitHub, Settings, Actions, Runners: the runner should show **Idle**.
-4. Run the first deploy: merge the pull request, or Actions, "Deploy to school PC", Run workflow. The first build is slow. The old site keeps running until the new version passes its test, then the script stops and removes the old container and starts the new one. If the swap fails, the old container is started again.
+`scripts/setup-school-pc.ps1` and `scripts/deploy.ps1` are from the earlier Windows setup. The workflow does not use them.
 
 ## Everyday use
 
 - Merge a pull request to `main`. The deploy starts by itself within seconds.
-- Watch it on the Actions tab. Green tick: live. Red cross: the old version is still running, and the log says why.
-- Two deploys never run at the same time. A second one waits.
+- Watch it on the Actions tab. Green tick: live. Red cross: read the log. It says whether the live site was left alone or the previous version was put back.
+- Two deploys never run at the same time. One can wait, and a newer one takes its place, so an older run may show as **cancelled**. Its changes are not lost: every deploy builds the latest `main`.
 
 ## Undo the last deploy
 
-The previous image is always kept. On the school PC, in the project folder (or the runner's `_work` folder):
+The previous image is always kept. On the school PC, in the project folder, with the path of the environment file filled in:
 
-```powershell
-.\scripts\deploy.ps1 -Rollback
+```bash
+BOARDPREP_ENV_FILE=/path/to/.env bash ./scripts/deploy.sh --rollback
 ```
 
 ## Good to know
 
-- **Secrets:** `.env` is copied into the build folder only to read settings. `.dockerignore` keeps it out of the image.
-- **The test checks that the app starts and the login page answers.** It does not check every feature. A bug in a feature still goes live, so use the Rollback command when needed.
+- **Secrets:** `.env` is copied into the build folder only while the deploy runs, then removed. `.dockerignore` keeps it out of the image.
+- **The check only covers that the app starts and the login page answers.** A bug in a feature still goes live, so use the rollback command when needed.
 - **`NEXT_PUBLIC_*` settings are baked in at build time.** If you change them in `.env`, run a new deploy (Actions, Run workflow) so they take effect.
-- **This repo is private,** which is what makes a self-hosted runner safe. If it is ever made public, do not run the runner for pull requests from forks. This workflow only runs on pushes to `main`.
-- **Dry run:** `.\scripts\deploy.ps1 -DryRun` prints every step without changing anything.
+- **This repo is public, and the runner is on the school PC.** Never add a workflow that runs on `pull_request` with this runner: anyone could then run their own code on that PC. Read every pull request from outside the team before merging it, because merging runs its code there.
+- **Dry run:** `bash ./scripts/deploy.sh --dry-run` prints the plan without changing anything.
