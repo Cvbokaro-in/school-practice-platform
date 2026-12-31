@@ -610,7 +610,7 @@ export default function AdminUsersPage() {
       {/* Top KPI Cards */}
       <section className="tch-sec" aria-label="User Directory Summary">
         <div className="tch-stats">
-          <div className="card tch-stat" style={{ ["--accent" as string]: "var(--yellow)" }}>
+          <div className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico">
               <Icon name="users" size={20} />
             </span>
@@ -621,7 +621,7 @@ export default function AdminUsersPage() {
             </span>
           </div>
 
-          <div className="card tch-stat" style={{ ["--accent" as string]: "var(--sage)" }}>
+          <div className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico">
               <Icon name="study" size={20} />
             </span>
@@ -630,7 +630,7 @@ export default function AdminUsersPage() {
             <span className="tch-stat-sub">Active board exam learners</span>
           </div>
 
-          <div className="card tch-stat" style={{ ["--accent" as string]: "var(--orange)" }}>
+          <div className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico">
               <Icon name="sparkle" size={20} />
             </span>
@@ -639,7 +639,7 @@ export default function AdminUsersPage() {
             <span className="tch-stat-sub">Teaching staff on the platform</span>
           </div>
 
-          <div className="card tch-stat" style={{ ["--accent" as string]: "var(--yellow)" }}>
+          <div className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico">
               <Icon name="target" size={20} />
             </span>

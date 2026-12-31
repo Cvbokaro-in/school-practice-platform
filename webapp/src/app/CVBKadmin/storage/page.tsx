@@ -992,7 +992,7 @@ export default function AdminStoragePage() {
       {/* 3 Top KPI Cards */}
       <section className="tch-sec" aria-label="Storage & Content KPIs">
         <div className="tch-stats adm-stats-3">
-          <div className="card tch-stat" style={{ ["--accent" as string]: "var(--yellow)" }}>
+          <div className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico">
               <Icon name="study" size={20} />
             </span>
@@ -1007,7 +1007,7 @@ export default function AdminStoragePage() {
             </span>
           </div>
 
-          <div className="card tch-stat" style={{ ["--accent" as string]: "var(--sage)" }}>
+          <div className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico">
               <Icon name="mock" size={20} />
             </span>
@@ -1020,7 +1020,7 @@ export default function AdminStoragePage() {
             </span>
           </div>
 
-          <div className="card tch-stat" style={{ ["--accent" as string]: "var(--orange)" }}>
+          <div className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico">
               <Icon name="funnel" size={20} />
             </span>

@@ -388,10 +388,7 @@ export default function AdminDoubts() {
     <div className="tch-content">
       <section className="tch-sec" aria-label="Doubts overview">
         <div className="tch-stats adm-stats-2">
-          <div
-            className="card tch-stat"
-            style={{ ["--accent" as string]: "var(--orange)" }}
-          >
+          <div className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico">
               <Icon name="doubt" size={20} />
             </span>
@@ -402,10 +399,7 @@ export default function AdminDoubts() {
             </span>
           </div>
 
-          <div
-            className="card tch-stat"
-            style={{ ["--accent" as string]: "var(--yellow)" }}
-          >
+          <div className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico">
               <Icon name="ai" size={20} />
             </span>
@@ -823,7 +817,7 @@ export default function AdminDoubts() {
           <div style={{ display: "grid", gap: "1.25rem" }}>
             {/* Telemetry Summary Strip */}
             <div className="tch-stats">
-              <div className="card tch-stat">
+              <div className="card tinted a-blue tch-stat">
                 <span className="tch-stat-num">
                   <StatValue loading={waiting}>{telemetry.summary.totalQueriesToday}</StatValue>
                 </span>
@@ -832,21 +826,21 @@ export default function AdminDoubts() {
                   Rate limit: {telemetry.summary.rateLimitPerWindow} per 10 minutes
                 </span>
               </div>
-              <div className="card tch-stat">
+              <div className="card tinted a-blue tch-stat">
                 <span className="tch-stat-num">
                   <StatValue loading={waiting}>{telemetry.summary.totalQueriesAllTime}</StatValue>
                 </span>
                 <span className="tch-stat-label">Total Logged Prompts</span>
                 <span className="tch-stat-sub">From recent AI tutor chats</span>
               </div>
-              <div className="card tch-stat">
+              <div className="card tinted a-blue tch-stat">
                 <span className="tch-stat-num">
                   <StatValue loading={waiting}>{telemetry.summary.activeStudentsCount}</StatValue>
                 </span>
                 <span className="tch-stat-label">Active AI Learners</span>
                 <span className="tch-stat-sub">Students using Ask AI</span>
               </div>
-              <div className="card tch-stat">
+              <div className="card tinted a-blue tch-stat">
                 <span className="tch-stat-num">
                   <StatValue loading={waiting}>{telemetry.summary.syllabusMatchRate}%</StatValue>
                 </span>
