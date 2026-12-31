@@ -8,6 +8,7 @@ friday 7        run menu item 7 straight away
 --for N         show the screen for N seconds, then clear
 friday install  put it in ~/.local/bin and show it in every new SSH terminal
 sudo python3 friday.py lock  ask a password before any shutdown/reboot, from anywhere
+sudo python3 friday.py sensors  let Friday show the fans, the power used and the health of the disk
 --check         also assert that the boxes line up
 """
 import colorsys
@@ -506,12 +507,13 @@ def start_stopped():
 
 
 PASS_FILE = "/etc/friday_pass"  # salt + scrypt hash, root-only; checked by `friday power`, which runs as root
+DOOR_FILE = os.path.expanduser("~/.friday_pass")  # the same for opening Friday; delete it to choose a new password
 POWER_TOOLS = ("shutdown", "reboot", "poweroff", "halt")
 POWER_LIB = "/usr/local/lib/friday-power.py"
 
 
-def password_ok():
-    """Ask for the power password; the first time ever, ask the user to create one."""
+def password_ok(path=PASS_FILE, name="power"):
+    """Ask for this password; the first time ever, ask the user to create one. None: nobody answered."""
     import getpass
     import hashlib
     import hmac
@@ -520,25 +522,38 @@ def password_ok():
         return hashlib.scrypt(pw.encode(), salt=salt, n=2**14, r=8, p=1)
 
     try:
-        if not os.path.exists(PASS_FILE):
-            pw = getpass.getpass("No power password yet. Create one: ")
+        if not os.path.exists(path):
+            pw = getpass.getpass(f"No {name} password yet. Create one (nothing shows while you type): ")
             if len(pw) < 6 or pw != getpass.getpass("Type it again: "):
                 print("Not saved: use at least 6 characters, typed the same twice.")
                 return False
             salt = os.urandom(16)
-            fd = os.open(PASS_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "wb") as f:
                 f.write(salt + digest(pw, salt))
-            print("Power password saved.")
+            print(f"{name.capitalize()} password saved.")
             return True
-        raw = open(PASS_FILE, "rb").read()
-        if hmac.compare_digest(raw[16:], digest(getpass.getpass("Power password: "), raw[:16])):
+        raw = open(path, "rb").read()
+        if hmac.compare_digest(raw[16:], digest(getpass.getpass(f"{name.capitalize()} password: "), raw[:16])):
             return True
     except (EOFError, KeyboardInterrupt, OSError):
-        return False
+        return None
     time.sleep(2)  # shortcut: only slows guessing, no lockout; add one if the screen is public
     print(f"{R}Wrong password.{X}")
     return False
+
+
+def door():
+    """Friday's own password, asked before it opens. Three tries, then back to the shell.
+
+    It keeps Friday closed on a shared screen. It cannot stop someone who already has this Linux login: they can use the shell.
+    """
+    for _ in range(3):
+        answer = password_ok(DOOR_FILE, "Friday")
+        if answer is not False:
+            break
+    if not answer:
+        sys.exit("\nFriday stays closed. Type friday to try again.")
 
 
 def power(name, args):
@@ -573,6 +588,75 @@ def lock():
     print("Locked: shutdown, reboot, poweroff, halt and systemctl power commands now ask for the power password.")
     if not os.path.exists(PASS_FILE):
         password_ok()  # creates the password
+
+
+HARDWARE = "/run/friday/sensors"  # written by the service below, read by everyone
+READER = """#!/bin/sh
+# Made by `friday sensors`. It only reads: fans, power, temperatures and the health of the disks.
+while :; do
+  { timeout 20 ipmitool sdr list full
+    for disk in $(lsblk -dnpo NAME,TRAN | awk '$2 == "sata" {print $1}'); do timeout 20 smartctl -H -A "$disk"; done
+  } > /run/friday/new 2>/dev/null
+  mv /run/friday/new /run/friday/sensors
+  sleep 20
+done
+"""
+SERVICE = """[Unit]
+Description=Sensor readings for the Friday dashboard
+[Service]
+ExecStart=/bin/sh /usr/local/lib/friday-sensors.sh
+RuntimeDirectory=friday
+Restart=always
+RestartSec=10
+Nice=19
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+[Install]
+WantedBy=multi-user.target
+"""
+
+
+def sensors():
+    """sudo friday sensors: only an admin may read the fans, so a small service reads them and leaves the numbers for Friday."""
+    if os.geteuid() != 0:
+        sys.exit("Run it with sudo: sudo python3 ~/.local/bin/friday sensors")
+    if subprocess.run(["apt-get", "install", "-y", "--no-install-recommends", "ipmitool", "smartmontools"]).returncode:
+        sys.exit("The two tools could not be installed. Nothing else was changed.")
+    for path, text in (("/usr/local/lib/friday-sensors.sh", READER), ("/etc/systemd/system/friday-sensors.service", SERVICE)):
+        with open(path, "w", newline="\n") as f:
+            f.write(text)
+        os.chmod(path, 0o644)
+    for step in (["daemon-reload"], ["enable", "friday-sensors"], ["restart", "friday-sensors"]):
+        subprocess.run(["systemctl", *step], check=True)
+    print("Reading the sensors for the first time...")
+    for _ in range(45):
+        time.sleep(1)
+        if read(HARDWARE):
+            break
+    print(read(HARDWARE) or "No readings yet. Look at: systemctl status friday-sensors")
+
+
+def hardware():
+    """The latest readings: fans and air as (number, unit), watts, the disk's temperature and health. Empty when they are missing or old."""
+    try:
+        if time.time() - os.path.getmtime(HARDWARE) > 120:
+            return {}
+    except OSError:
+        return {}
+    text = read(HARDWARE)
+    found = re.findall(r"(?m)^(.+?)\s*\|\s*([\d.]+) (percent|RPM|degrees C|Watts)\s*\|\s*(\w+)", text)
+    warm = re.search(r"(?m)^\s*(?:194|190) .*?-\s+(\d+)", text)
+    health = re.findall(r"self-assessment test result: (\w+)", text)
+    return {
+        "fans": [(float(n), unit) for name, n, unit, _ in found if unit in ("percent", "RPM") and "fan" in name.lower()],
+        "fan_bad": any("fan" in name.lower() and state != "ok" for name, _, _, state in found),
+        "watts": next((float(n) for _, n, unit, _ in found if unit == "Watts"), None),
+        "air": next((float(n) for name, n, unit, _ in found if unit == "degrees C" and re.search("inlet|ambient", name, re.I)), None),
+        "disk_temp": int(warm[1]) if warm else None,
+        "disk_ok": all(h == "PASSED" for h in health) if health else None,
+    }
 
 
 def restart_pc():
@@ -616,10 +700,10 @@ MEANINGS = [
         ("Heat", "processor temperature: under 70 normal, 85 too hot. Below it: each core and the network chip"),
         ("RAM", "working memory in use, of all there is"),
         ("Disk", "storage space in use, of all there is"),
-        ("Disk now", "how fast files are being read and written this second"),
+        ("Disk now", "how fast files are being read and written this second, then how warm the disk is and if it calls itself healthy"),
         ("Network", "data coming in and going out this second, and the most the cable can carry"),
         ("Load", "work waiting for the processor. Above the number of cores = too much work. Then: programs open"),
-        ("Fans", "this PC shows fan speed only to an admin"),
+        ("Fans", "how fast each fan turns, the power the PC uses and the air going in. To switch it on once: sudo python3 ~/.local/bin/friday sensors"),
         ("Uptime", "how long the PC has been on")]),
     ("TODAY AND GRAPHS", [
         ("Visits", "times someone came to the website today"),
@@ -783,7 +867,7 @@ def facts():
         "parts": (sum(c[1] == "running" and "unhealthy" not in c[2] for c in mine), len(mine)) if mine else None,
         "signed_in": role_counts(SIGNED_IN), "active": role_counts(ACTIVE),
         "cpu": cpu_and_network()[0], "ram": memory()[0], "disk": round(100 * storage.used / storage.total), "temp": temperature(),
-        "ram_gb": memory_gb(), "disk_gb": f"{storage.used / 2**30:.0f}/{storage.total / 2**30:.0f} GB",
+        "hardware": hardware(), "ram_gb": memory_gb(), "disk_gb": f"{storage.used / 2**30:.0f}/{storage.total / 2**30:.0f} GB",
     }
 
 
@@ -816,8 +900,10 @@ def advice(f):
         (down, True, "The website is not answering. Press 13 to start stopped parts. If it stays down, press 5."),
         (f["database"] is False, True, "The website cannot reach its data. Press 13. If that does not help, call the person who looks after this PC."),
         (f["outside"] is False and not down, True, "The website runs, but people outside cannot open it. Check the internet cable and the router."),
+        (f.get("hardware", {}).get("disk_ok") is False, True, "The hard disk says it is failing. Copy the data to another disk and replace it."),
         (f["parts"] and f["parts"][0] < f["parts"][1], False, "A part of the system has stopped or is unwell. Press 13 to start it."),
         (f["redis"] == {}, False, "Redis, the fast memory, is off. The website works, but slower. Press 13."),
+        (f.get("hardware", {}).get("fan_bad"), False, "A fan reports a problem. Look inside the PC, or call whoever looks after it."),
         (f["temp"] and f["temp"] >= 85, False, "This PC is too hot. Check that its fans turn and its air holes are free."),
         (f["disk"] >= 90, False, "The storage is almost full. Ask the person who looks after this PC to clear space."),
         (f["ram"] and f["ram"] >= 90, False, "The memory is almost full. Press 12 to see what is using it."),
@@ -906,7 +992,7 @@ def gauges(size=CARD):
     heat = temperature()
     storage = shutil.disk_usage("/")
     cable = [v for v in (number(f"{n}/speed") for n in glob.glob("/sys/class/net/e*") if read(f"{n}/operstate").strip() == "up") if v and v > 0]
-    swap = memory()[1]
+    swap, hard = memory()[1], hardware()
     return ["", f"{B}\033[38;5;213mLIVE NUMBERS{X}",
             level("CPU", cpu, f"{cpu:>3}%  {sum(clock) / len(clock):.2f}/{fastest:.2f} GHz" if clock and fastest and cpu is not None else f"{cpu}%", 60, 90),
             row("Cores", "  ".join(f"{u}%" for u in use) or "unknown"),
@@ -915,14 +1001,15 @@ def gauges(size=CARD):
               if any(k.startswith("Core") for k in sensors) else []),
             level("RAM", memory()[0], f"{memory()[0]}%  {memory_gb()}", 75, 90),
             level("Disk", round(100 * storage.used / storage.total), f"{100 * storage.used / storage.total:>3.0f}%  {storage.used / 2**30:.0f}/{storage.total / 2**30:.0f} GB", 75, 90),
-            row("Disk now", f"read {rd:.1f}  write {wr:.1f} MB/s"),
+            row("Disk now", f"read {rd:.1f} write {wr:.1f} MB/s" + (f", {hard['disk_temp']}°C" if hard.get("disk_temp") else "")
+                + {True: " ok", False: " FAILING"}.get(hard.get("disk_ok"), "")),
             row("Network", f"in {down:.2f} out {up:.2f}" + (f" / {cable[0]:.0f}" if cable else "") + " Mb/s"),  # and what the cable can carry
             row("Load", f"{os.getloadavg()[0]:.2f}, {len(glob.glob('/proc/[0-9]*'))} programs" + (f", swap {swap}%" if swap else "")),
-            row("Fans", "only an admin can read them"),
+            row("Fans", ", ".join(filter(None, [
+                " ".join(f"{n:.0f}{'%' if unit == 'percent' else ' ' + unit}" for n, unit in hard["fans"]) or "no speed given",
+                f"uses {hard['watts']:.0f} W" if hard["watts"] is not None else "", f"air {hard['air']:.0f}°C" if hard["air"] is not None else ""]))
+                if hard else "not set up yet, see button 16"),
             "", f"{B}\033[38;5;213m{platform.node()[:size]}{X}", row("Uptime", uptime()), *(row(name, value) for name, value in this_pc() if name != "Threads")]
-
-
-GLYPHS = dict(B="65656", O="75557", A="25755", R="65655", D="65556", P="65644", E="74647")  # 3 x 5 dots per letter
 
 
 @functools.lru_cache(20000)
@@ -946,11 +1033,10 @@ def quarters(*dots):
 
 
 def rtx(t, size=CARD):
-    """The turning graphics card of ~/fun/build.py: three rainbow fans on the front, BOARDPREP on the back. One flat colour per part keeps it sharp."""
+    """A graphics card that stands still while its three fans turn. One flat colour per part keeps it sharp."""
     high, scale = 2 * round(size * 0.215), size / 3.83
     long, tall, deep = 1.65, 0.65, 0.24
-    ca, sa, ct, st = cos(t * 0.5), sin(t * 0.5), cos(0.2), sin(0.2)
-    face, end = 1 if ca >= 0 else -1, -1 if sa > 0 else 1  # the big side and the short side that look at us
+    ca, sa, ct, st = cos(0.3), sin(0.3), cos(0.2), sin(0.2)  # a little to the side, seen a little from above
     line = 1 / scale  # one dot high
 
     def hue(h):
@@ -961,39 +1047,30 @@ def rtx(t, size=CARD):
             r = hypot(x - fan, y)
             if r < 0.56:
                 if r > 0.56 - line * 1.05:
-                    return hue(x / 3.3 - t * 0.2)
+                    return hue(x / 3.3)
                 if r < 0.13:
                     return 226, 230, 244
                 return (132, 142, 176) if ((atan2(y, x - fan) - t * 2.5 + r) * 5 / (2 * pi)) % 1 < 0.5 else (22, 24, 36)
         return (150, 158, 186) if abs(x) > long - line * 0.6 or abs(y) > tall - line else (58, 62, 82)
 
-    def back(x, y):
-        column, row = int((1.494 - x) / 0.083), int((0.417 - y) / 0.1667)  # mirrored: we look at it from behind
-        if x <= 1.494 and column < 36 and y <= 0.417 and row < 5 and column % 4 < 3 and int(GLYPHS["BOARDPREP"[column // 4]][row]) >> (2 - column % 4) & 1:
-            return hue(x / 3.3 - t * 0.2)
-        return (150, 158, 186) if abs(x) > long - line * 0.6 or abs(y) > tall - line else (30, 33, 46)
-
     def dot(i, j):
         sx, sy = ((i + 0.5) / 2 - size / 2) / scale, (high / 2 - j - 0.5) / scale - 0.08
-        if abs(ca) > 0.02:
-            x = (sx - face * deep * sa) / ca
-            y = (sy + (face * deep * ca - x * sa) * st) / ct
-            if abs(x) <= long and abs(y) <= tall:
-                return (front if face > 0 else back)(x, y)
+        x = (sx - deep * sa) / ca
+        y = (sy + (deep * ca - x * sa) * st) / ct
+        if abs(x) <= long and abs(y) <= tall:
+            return front(x, y)
         near = (tall * ct - sy) / st
         x, z = sx * ca - near * sa, sx * sa + near * ca
         if abs(x) <= long and abs(z) <= deep:
             return 186, 194, 216
-        if abs(sa) > 0.02:
-            z = (sx - end * long * ca) / sa
-            y = (sy + (z * ca - end * long * sa) * st) / ct
-            if abs(z) <= deep and abs(y) <= tall:
-                return (24, 26, 36) if end < 0 and abs(z) < 0.12 and abs(y * 3 % 1 - 0.5) < 0.25 else (112, 120, 148)
-        if abs(ca) > 0.02:  # the gold contacts below the card
-            x = sx / ca
-            y = (sy - x * sa * st) / ct
-            if -1 <= x <= 0 and -tall - 0.17 <= y < -tall:
-                return (240, 196, 70) if int((x + 1) * 12) % 2 else (24, 104, 58)
+        z = (sx + long * ca) / sa
+        y = (sy + (z * ca + long * sa) * st) / ct
+        if abs(z) <= deep and abs(y) <= tall:
+            return (24, 26, 36) if abs(z) < 0.12 and abs(y * 3 % 1 - 0.5) < 0.25 else (112, 120, 148)
+        x = sx / ca  # the gold contacts below the card
+        y = (sy - x * sa * st) / ct
+        if -1 <= x <= 0 and -tall - 0.17 <= y < -tall:
+            return (240, 196, 70) if int((x + 1) * 12) % 2 else (24, 104, 58)
 
     paint = [[dot(i, j) for i in range(2 * size)] for j in range(high)]
     return ["".join(quarters(a[x], a[x + 1], b[x], b[x + 1]) for x in range(0, 2 * size, 2)) for a, b in zip(paint[::2], paint[1::2])]
@@ -1194,11 +1271,10 @@ def dashboard(one_panel=False):
         ["split-window", "-v", "-t", f"{name}:0.1", "-l", str(min(20, rows - 8)), panel],
     ]
     if one_panel:
-        hint = " click a button, or arrows + Enter | wheel scrolls the log | picture: Tab details, T tour, Space still "
         here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.py")
         scene = shlex.quote(here if os.path.exists(here) else os.path.expanduser("~/fun/server.py"))
         button_rows, card_columns = -(-len(BUTTONS) // 4), CARD if cols >= 140 else NARROW
-        free = rows - 4 - button_rows  # without three title lines and the hint line; the picture gets three fifths, the log the rest
+        free = rows - 3 - button_rows  # without three title lines; the picture gets three fifths, the log the rest
         log_rows = free - free * 3 // 5
         # the same sums for tmux, which knows the new size of the window
         picture = "#{e|/|:#{e|*|:#{e|-|:#{window_height},%d},3},5}" % (button_rows + 3)
@@ -1211,6 +1287,7 @@ def dashboard(one_panel=False):
             # nice: the picture is the one busy program here and must never slow the website down
             ["new-session", "-d", "-s", name, "-x", str(cols), "-y", str(rows),
              f"while true; do FRIDAY_PANEL=1 nice -n 19 python3 {scene}; sleep 2; done"],
+            ["set-option", "-t", name, "status", "off"],  # no green line at the bottom
             ["split-window", "-h", "-t", f"{name}:0.0", "-l", str(card_columns), f"nice -n 19 {me} card"],
             ["split-window", "-v", "-t", f"{name}:0.0", "-l", str(log_rows + button_rows + 1), f"{me} logs"],
             ["split-window", "-v", "-t", f"{name}:0.1", "-l", str(button_rows), panel.replace("FRIDAY_SHOWN=1", "FRIDAY_SHOWN=1 FRIDAY_PANEL=1")],
@@ -1221,10 +1298,11 @@ def dashboard(one_panel=False):
             ["set-option", "-w", "-t", name, "pane-border-style", "fg=cyan"],
             ["set-option", "-w", "-t", name, "pane-active-border-style", "fg=cyan"],
             *(["select-pane", "-t", f"{name}:0.{i}", "-T", title] for i, title in
-              enumerate(("SCHOOL SERVER", "WEBSITE LOG", "TODAY AND GRAPHS", "COMMANDS (yellow ones ask you first)", "HOW IS IT GOING?"))),
+              enumerate(("SCHOOL SERVER", "WEBSITE LOG", "TODAY AND GRAPHS", "COMMANDS: click, or arrows + Enter. Yellow ones ask you first. Shift+W closes", "HOW IS IT GOING?"))),
             # a new window size: only the picture grows, and it can only measure its size when it starts
             ["set-hook", "-w", "-t", name, "window-resized",
              " ; ".join(shlex.join(step) for step in [*sizes, ["respawn-pane", "-k", "-t", f"{name}:0.0"]])],
+            ["respawn-pane", "-k", "-t", f"{name}:0.0"],  # the first start measured the window before it was divided
         ]
     steps = [
         *layout,
@@ -1271,6 +1349,23 @@ def check_panel():
         assert "Something is wrong" in text["broken"] and "Press 13" in text["broken"] and not re.search("(?i)backup", "".join(text.values()))
         assert all(len(line) <= size for t in text.values() for line in t.splitlines()), "a card line is too wide"
         assert all(len(rtx(t / 3, size)) == round(size * 0.215) and all(width(row) == size for row in rtx(t / 3, size)) for t in range(32)), "RTX size"
+    import tempfile
+    global HARDWARE
+    real, folder = HARDWARE, tempfile.mkdtemp()
+    HARDWARE = os.path.join(folder, "sensors")
+    try:
+        assert hardware() == {}, "no readings yet"
+        with open(HARDWARE, "w") as f:
+            f.write("Fan 1            | 11.76 percent     | ok\nFan 2            | 29 percent        | cr\n01-Inlet Ambient | 22 degrees C      | ok\nPower Meter      | 40 Watts          | ok\n"
+                    "SMART overall-health self-assessment test result: PASSED\n194 Temperature_Celsius     0x0022   031   040   000    Old_age   Always       -       31 (Min/Max 20/40)\n")
+        assert hardware() == {"fans": [(11.76, "percent"), (29.0, "percent")], "fan_bad": True, "watts": 40.0, "air": 22.0, "disk_temp": 31, "disk_ok": True}, hardware()
+        assert platform.system() != "Linux" or "Fans     12% 29%, uses 40 W, air 22°C" in [ANSI.sub("", line).rstrip() for line in gauges()]
+        os.utime(HARDWARE, (0, 0))
+        assert hardware() == {}, "old readings must not be shown"
+    finally:
+        shutil.rmtree(folder)
+        HARDWARE = real
+    assert advice({**good, "hardware": {"disk_ok": False}})[0][0] and len(advice({**good, "hardware": {"fan_bad": True}})) == 1
     assert len(BUTTONS) == len(MENU) and len(grid(0, 81)) == 4 and all(width(row) <= 81 for row in grid(5, 81))
     assert move("2", *move("1", 0, "")) == (11, "12") and move("9", *move("1", 0, "")) == (8, "9") and move("\033[A", 0, "")[0] == 0
     assert "\x1b" not in log_line('{"time":"2026-12-31T07:38:46Z","level":"warn","msg":"waf","path":"\\u001b]0;x"}').replace(Y, "").replace(X, "")
@@ -1438,6 +1533,9 @@ if __name__ == "__main__":
     if args == ["lock"]:
         lock()
         sys.exit()
+    if args == ["sensors"]:
+        sensors()
+        sys.exit()
     if args[:1] == ["power"] and len(args) > 1:
         power(args[1], args[2:])
     if args == ["live"]:
@@ -1452,8 +1550,12 @@ if __name__ == "__main__":
     if args == ["logs"]:
         logs()
     if args == ["menu"]:
+        if not os.environ.get("FRIDAY_SHOWN"):
+            door()
         menu()
         sys.exit()
+    if sys.stdin.isatty() and not os.environ.get("FRIDAY_SHOWN") and (args in ([], ["dash"], ["panel"], ["old"]) or args[0].isdigit()):
+        door()
     if args in (["dash"], ["panel"], ["old"]) or (not args and sys.stdin.isatty() and sys.stdout.isatty()):
         if os.environ.get("FRIDAY_SHOWN"):  # already inside the split view
             menu()
