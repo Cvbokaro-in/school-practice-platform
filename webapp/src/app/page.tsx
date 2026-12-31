@@ -144,7 +144,6 @@ export default function HomePage() {
       <ArcFx />
       <PresencePing />
       <ArcHeader />
-      <LandingHeart />
 
       {/* hero */}
       <section id="top" className="arc-hero" aria-labelledby="hero-h">
@@ -322,6 +321,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* phones: sits here, after the last section. Wider screens: pinned to the top right corner (arc.css) */}
+      <LandingHeart />
 
       <footer className="arc-foot">
         <div className="arc-wrap arc-foot-in">
