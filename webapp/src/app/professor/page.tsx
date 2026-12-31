@@ -3,13 +3,11 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import Icon, { type IconName } from "@/components/Icon";
+import Icon from "@/components/Icon";
 import StatValue from "@/components/StatValue";
 import { count } from "@/lib/format";
-import type { DoodleName } from "@/components/CardDoodle";
-import OfferFrame from "@/components/OfferFrame";
+import OfferGrid, { type Offering } from "@/components/OfferGrid";
 import SkeletonList from "@/components/SkeletonList";
-import GlareHover from "@/components/reactbits/GlareHover/GlareHover";
 import { inSel, useClassChoice, useOverview } from "@/components/teacher/teacher";
 import { loadAllAnnouncements } from "@/lib/announcements";
 import { loadAllDoubts, loadCachedAllDoubts, type Doubt } from "@/lib/doubts";
@@ -18,8 +16,6 @@ import { loadTeacherQotd } from "@/lib/qotd";
 import { supabase, supabaseConfigured } from "@/lib/supabase";
 
 const CardDoodle = dynamic(() => import("@/components/CardDoodle"), { ssr: false });
-
-type Tone = "emerald" | "blue" | "sand" | "copper" | "highlight";
 
 export default function TeacherHomePage() {
   const { sel } = useClassChoice();
@@ -124,93 +120,75 @@ export default function TeacherHomePage() {
 
   const weakTopics = WEAK.filter((w) => inSel(sel, w.classId));
 
-  // Publishing tests and answering doubts are the main jobs here, so theirs are the filled cards.
-  const tools: {
-    href: string;
-    title: string;
-    note: string;
-    icon: IconName;
-    tone: Tone;
-    doodle: DoodleName;
-  }[] = [
+  const tools: Offering[] = [
     {
       href: `${basePrefix}/mock`,
-      title: "Mock Tests",
+      label: "Mock Tests",
       note: "Publish timed MCQ and AI-evaluated mock papers for Class 10 or 12",
       icon: "upload",
-      tone: "highlight",
       doodle: "clip",
     },
     {
       href: `${basePrefix}/revision`,
-      title: "Revision Sheets",
+      label: "Revision Sheets",
       note: "Add chapter revision PDFs for your students",
       icon: "revision",
-      tone: "blue",
       doodle: "book",
     },
     {
       href: `${basePrefix}/pyqs`,
-      title: "PYQ Papers",
+      label: "PYQ Papers",
       note: "Upload previous-year board question papers (PDFs) for Class 10 or 12",
       icon: "questions",
-      tone: "blue",
       doodle: "book",
     },
     {
       href: `${basePrefix}/practice-pyq`,
-      title: "Practice PYQ",
+      label: "Practice PYQ",
       note: "Upload a question PDF and answer PDF. AI marks students' answers",
       icon: "questions",
-      tone: "blue",
       doodle: "book",
     },
     {
       href: `${basePrefix}/doubts`,
-      title: "Student Doubts",
+      label: "Student Doubts",
       note: doubts === null ? "Answer what your students are stuck on" : openDoubts.length === 0 ? "No doubts are waiting for an answer" : `${count(openDoubts.length, "open doubt")} waiting for your answer`,
       icon: "doubt",
-      tone: "highlight",
       doodle: "pencil",
     },
     {
       href: `${basePrefix}/announcements`,
-      title: "Announcements",
+      label: "Announcements",
       note: "Post exam reminders and study tips for your classes",
       icon: "megaphone",
-      tone: "blue",
       doodle: "wave",
     },
     {
       href: `${basePrefix}/reports`,
-      title: "Class Reports",
+      label: "Class Reports",
       note: "See activity completion and chapters needing revision",
       icon: "results",
-      tone: "blue",
       doodle: "chart",
     },
     {
       href: `${basePrefix}/qotd`,
-      title: "Question of the Day",
+      label: "Question of the Day",
       note: "Schedule daily practice questions 5 days ahead",
       icon: "questions",
-      tone: "blue",
       doodle: "bulb",
     },
     {
       href: `${basePrefix}/students`,
-      title: "Students",
+      label: "Students",
       note: "Suspend or restore a student's account and write the reason they will see",
       icon: "users",
-      tone: "blue",
       doodle: "clip",
     },
     {
       href: `${basePrefix}/ai-chat`,
-      title: "Ask AI Assistant",
+      label: "Ask AI Assistant",
       note: "Subject questions, test ideas or help with the website",
       icon: "ai",
-      tone: "blue",
       doodle: "bulb",
     },
   ];
@@ -290,43 +268,7 @@ export default function TeacherHomePage() {
           </p>
         </div>
 
-        <div className="tch-offers">
-          {tools.map((t) => (
-            <OfferFrame key={t.href}>
-              <GlareHover
-                className="rb-box"
-                width="100%"
-                height="100%"
-                background="transparent"
-                borderColor="transparent"
-                borderRadius="14px"
-                glareColor="var(--glare-color)"
-                glareOpacity={0.14}
-                glareSize={24}
-              >
-                <Link
-                  href={t.href}
-                  className={`offer tinted a-${t.tone} has-doodle tch-offer`}
-                  style={{ width: "100%", height: "100%" }}
-                >
-                  <CardDoodle name={t.doodle} />
-                  <span className="tch-offer-ico">
-                    <Icon name={t.icon} size={22} />
-                  </span>
-                  <div className="tch-offer-body">
-                    <div className="tch-offer-title">
-                      <span className="tch-offer-title-text">{t.title}</span>
-                    </div>
-                    <small>{t.note}</small>
-                  </div>
-                  <span className="tch-card-go">
-                    Open <Icon name="chevron" size={14} />
-                  </span>
-                </Link>
-              </GlareHover>
-            </OfferFrame>
-          ))}
-        </div>
+        <OfferGrid items={tools} two />
       </section>
 
       {/* Bottom Insights Grid: 2 columns on PC, stacks gracefully on Tablet & Mobile */}
