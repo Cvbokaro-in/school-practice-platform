@@ -247,7 +247,7 @@ body:has(.arc) .bg-doodles { display: none; }
 .arc-hero {
   position: relative;
   margin: 0.6rem 0.6rem 0;
-  padding: 5.5rem 0 0;
+  padding: 4.6rem 0 0;
   overflow: hidden;
   border-radius: 28px;
   isolation: isolate;
@@ -277,7 +277,7 @@ body:has(.arc) .bg-doodles { display: none; }
   mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 85%);
   -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 85%);
 }
-.arc-hero-in { position: relative; z-index: 1; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1.05rem; }
+.arc-hero-in { position: relative; z-index: 1; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.7rem; }
 
 /* badge: mirrors .meta-chip inside the dashboard */
 .arc-badge {
@@ -322,7 +322,7 @@ body:has(.arc) .bg-doodles { display: none; }
 .arc-badge:hover::after { transform: translateX(120%); }
 .arc-badge:hover svg { transform: translateX(4px); }
 
-.arc-hero h1 { font-size: clamp(2.2rem, 5.6vw, 4.25rem); font-weight: 700; max-width: 14ch; text-wrap: balance; }
+.arc-hero h1 { font-size: clamp(2.2rem, 5.6vw, 4.25rem); font-weight: 700; max-width: 22ch; text-wrap: balance; }
 .arc-lead { max-width: 37rem; font-size: clamp(0.96rem, 1.4vw, 1.08rem); color: var(--ink2); }
 .arc-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
 .arc-cta.center { justify-content: center; }

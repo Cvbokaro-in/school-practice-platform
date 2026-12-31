@@ -4,16 +4,14 @@ import { useEffect, useRef } from "react";
 import { shouldSkipMotion } from "@/lib/lite";
 
 /*
- * Compact Arclight-style reactive light field for the landing hero and auth pages.
- * Moving a mouse lights random whole grid tiles near the pointer, which fade into a trail. Reads its RGB tint from the CSS custom
- * property `--arc-block-rgb` so dark and light themes stay token-driven.
- * Idle pages paint nothing; touch, lite mode, and prefers-reduced-motion stay static.
+ * Arclight-style pixel light for the landing hero and auth pages: a soft round cluster of grid tiles that glides after the
+ * mouse, and drifts around on its own while there is none, each tile shimmering at its own strength. Reads its RGB tint from the CSS custom property
+ * `--arc-block-rgb` so dark and light themes stay token-driven. Lite mode and prefers-reduced-motion stay static.
  */
-const CELL = 30;
-const REACH = 110; // compact px radius of lit tiles around the pointer
+const CELL = 30; // matches the .arc-grid lines
+const RADIUS = 200;
 const MAX_DPR = 1.5;
-
-type Cell = { c: number; r: number; v: number; seed: number };
+const FRAME_MS = 33; // 30 fps is plenty for a slow drift
 
 const hash = (c: number, r: number) => {
   const s = Math.sin(c * 127.1 + r * 311.7) * 43758.5453;
@@ -27,220 +25,80 @@ export default function ArcBlocks() {
   useEffect(() => {
     const field = fieldRef.current;
     const canvas = canvasRef.current;
-    const host = field?.closest<HTMLElement>(".arc-hero, .auth-page");
-    if (!field || !canvas || !host || shouldSkipMotion()) return;
+    if (!field || !canvas || shouldSkipMotion()) return;
     const ctx = canvas.getContext("2d", { alpha: true });
     if (!ctx) return;
 
-    const cells = new Map<string, Cell>();
-    let dpr = 1;
-    let cssW = 0;
-    let cssH = 0;
     let raf = 0;
-    let lastT = 0;
-    let dirty: { x0: number; y0: number; x1: number; y1: number } | null = null;
-    let px = 0;
-    let py = 0;
-    let inside = false;
-    let measured = false;
-    let pendingX = 0;
-    let pendingY = 0;
-    let pointerDirty = false;
-    let painted = false;
-    let blockRgb = "255, 125, 66";
-    let isLight = false;
-
-    const readThemeTokens = () => {
-      isLight = document.documentElement.dataset.theme === "light";
-      const token = getComputedStyle(field).getPropertyValue("--arc-block-rgb").trim();
-      blockRgb = token || (isLight ? "241, 96, 31" : "255, 125, 66");
-    };
-    readThemeTokens();
-
-    const themeWatcher = new MutationObserver(readThemeTokens);
-    themeWatcher.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-theme"],
-    });
-
-    const fit = () => {
-      const rect = field.getBoundingClientRect();
-      const nw = Math.round(rect.width);
-      const nh = Math.round(rect.height);
-      if (!nw || !nh) return;
-      dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-      const pw = Math.round(nw * dpr);
-      const ph = Math.round(nh * dpr);
-      if (canvas.width !== pw || canvas.height !== ph) {
-        canvas.width = pw;
-        canvas.height = ph;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        cells.clear();
-        dirty = null;
-        canvas.style.width = `${nw}px`;
-        canvas.style.height = `${nh}px`;
-      }
-      cssW = nw;
-      cssH = nh;
-      measured = true;
-    };
-
-    let lastStampCell = "";
-    const stamp = (x: number, y: number) => {
-      // new tiles only when the pointer crosses into another tile, so the field never fills into a blob
-      const at = `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
-      if (at === lastStampCell) return;
-      lastStampCell = at;
-      const c0 = Math.max(0, Math.floor((x - REACH) / CELL));
-      const c1 = Math.min(Math.ceil(cssW / CELL), Math.floor((x + REACH) / CELL));
-      const r0 = Math.max(0, Math.floor((y - REACH) / CELL));
-      const r1 = Math.min(Math.ceil(cssH / CELL), Math.floor((y + REACH) / CELL));
-      for (let r = r0; r <= r1; r++) {
-        for (let c = c0; c <= c1; c++) {
-          const dx = c * CELL + CELL / 2 - x;
-          const dy = r * CELL + CELL / 2 - y;
-          const d = Math.hypot(dx, dy);
-          if (d >= REACH) continue;
-          // random whole tiles light up, denser near the pointer: separate pixels, never a smooth glow
-          const f = 1 - d / REACH;
-          if (Math.random() > 0.15 + 0.75 * f) continue;
-          const v = (0.35 + 0.65 * f) * (0.6 + 0.4 * Math.random()); // uneven strength, like the reference
-          const key = `${c},${r}`;
-          const old = cells.get(key);
-          if (old) old.v = Math.max(old.v, v);
-          else cells.set(key, { c, r, v, seed: hash(c, r) });
-        }
-      }
-    };
+    let last = 0;
+    let mouse: { x: number; y: number } | null = null;
+    let cx = 0;
+    let cy = 0;
 
     const draw = (t: number) => {
-      raf = 0;
-      if (!measured) return;
-      const dt = Math.min(50, lastT ? t - lastT : 16.7);
-      lastT = t;
-      const decay = Math.exp(-dt / 420);
+      raf = requestAnimationFrame(draw);
+      if (t - last < FRAME_MS) return;
+      last = t;
 
-      if (dirty) {
-        ctx.clearRect(dirty.x0, dirty.y0, dirty.x1 - dirty.x0, dirty.y1 - dirty.y0);
-        dirty = null;
+      const w = field.clientWidth;
+      const h = field.clientHeight;
+      if (!w || !h) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
       }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
 
-      const moved = pointerDirty;
-      pointerDirty = false;
-      if (inside && moved) {
-        px = pendingX;
-        py = pendingY;
-        field.style.setProperty("--arc-mx", `${px.toFixed(1)}px`);
-        field.style.setProperty("--arc-my", `${py.toFixed(1)}px`);
-      }
-      if (inside !== painted) {
-        field.classList.toggle("is-active", inside);
-        painted = inside;
-      }
-      if (inside && moved) stamp(px, py);
+      const light = document.documentElement.dataset.theme === "light";
+      const rgb = getComputedStyle(field).getPropertyValue("--arc-block-rgb").trim() || (light ? "241, 96, 31" : "255, 125, 66");
+      const peak = light ? 0.36 : 0.3;
 
-      let x0 = Infinity;
-      let y0 = Infinity;
-      let x1 = -Infinity;
-      let y1 = -Infinity;
-
-      const peakAlpha = isLight ? 0.85 : 0.8;
-
-      for (const [key, cell] of cells) {
-        cell.v *= decay;
-        if (cell.v < 0.035) {
-          cells.delete(key);
-          continue;
-        }
-        const shimmer = 0.86 + 0.14 * Math.sin(t * 0.011 + cell.seed * 43);
-        const alpha = peakAlpha * cell.v * shimmer;
-        const x = cell.c * CELL + 1;
-        const y = cell.r * CELL + 1;
-        ctx.fillStyle = `rgba(${blockRgb}, ${alpha.toFixed(3)})`;
-        ctx.fillRect(x, y, CELL - 2, CELL - 2);
-        if (x < x0) x0 = x;
-        if (y < y0) y0 = y;
-        if (x + CELL - 2 > x1) x1 = x + CELL - 2;
-        if (y + CELL - 2 > y1) y1 = y + CELL - 2;
-      }
-
-      if (x0 < x1 && y0 < y1) {
-        dirty = { x0: x0 - 1, y0: y0 - 1, x1: x1 + 1, y1: y1 + 1 };
-      }
-
-      if (cells.size || pointerDirty) {
-        raf = requestAnimationFrame(draw);
-      } else {
-        lastT = 0;
-      }
-    };
-
-    const wake = () => {
-      if (!raf) {
-        lastT = 0;
-        raf = requestAnimationFrame(draw);
-      }
-    };
-
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      if (!measured) fit();
-      if (!measured) return;
+      // follow the mouse; without one, two sine waves per axis give a wandering path in the top part of the hero
       const rect = field.getBoundingClientRect();
-      pendingX = e.clientX - rect.left;
-      pendingY = e.clientY - rect.top;
-      const nowInside = pendingX >= 0 && pendingX <= cssW && pendingY >= 0 && pendingY <= cssH;
-      if (nowInside) {
-        inside = true;
-        pointerDirty = true;
-        wake();
-      } else if (inside) {
-        inside = false;
-        pointerDirty = false;
-        field.classList.remove("is-active");
-        painted = false;
-        if (cells.size) wake();
+      const x = mouse ? mouse.x - rect.left : w * (0.5 + 0.36 * Math.sin(t / 2300) + 0.1 * Math.sin(t / 710));
+      const y = mouse ? mouse.y - rect.top : Math.min(h, 620) * (0.42 + 0.28 * Math.sin(t / 1700 + 1.7) + 0.08 * Math.sin(t / 530));
+      // ease toward the target so it glides instead of jumping
+      cx = cx ? cx + (x - cx) * 0.22 : x;
+      cy = cy ? cy + (y - cy) * 0.22 : y;
+
+      for (let r = Math.max(0, Math.floor((cy - RADIUS) / CELL)); r <= (cy + RADIUS) / CELL; r++) {
+        for (let c = Math.max(0, Math.floor((cx - RADIUS) / CELL)); c <= (cx + RADIUS) / CELL; c++) {
+          const fall = 1 - Math.hypot(c * CELL + CELL / 2 - cx, r * CELL + CELL / 2 - cy) / RADIUS;
+          if (fall <= 0) continue;
+          const seed = hash(c, r);
+          const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t / 320 + seed * 43));
+          const alpha = peak * Math.min(1, fall * 1.6) * twinkle;
+          ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`;
+          ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
+        }
       }
     };
 
+    // the field sits behind the content and takes no events, so listen on the whole hero
+    const host = field.closest<HTMLElement>(".arc-hero, .auth-page") ?? field;
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") mouse = { x: e.clientX, y: e.clientY };
+    };
     const onLeave = () => {
-      inside = false;
-      pointerDirty = false;
-      field.classList.remove("is-active");
-      painted = false;
-      if (cells.size) wake();
-      else if (dirty) {
-        raf = 0;
-        ctx.clearRect(dirty.x0, dirty.y0, dirty.x1 - dirty.x0, dirty.y1 - dirty.y0);
-        dirty = null;
-        lastT = 0;
-      }
+      mouse = null;
     };
-
-    let ro = 0;
-    const onResize = () => {
-      if (!measured) return;
-      cancelAnimationFrame(ro);
-      ro = requestAnimationFrame(() => {
-        fit();
-        wake();
-      });
-    };
-
     host.addEventListener("pointermove", onMove, { passive: true });
     host.addEventListener("pointerleave", onLeave, { passive: true });
-    host.addEventListener("pointercancel", onLeave, { passive: true });
-    window.addEventListener("blur", onLeave);
-    window.addEventListener("resize", onResize, { passive: true });
-    return () => {
+
+    // no work while the hero is scrolled out of view (a hidden tab already pauses animation frames)
+    const seen = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(raf);
-      cancelAnimationFrame(ro);
-      themeWatcher.disconnect();
+      if (entry.isIntersecting) raf = requestAnimationFrame(draw);
+    });
+    seen.observe(field);
+
+    return () => {
       host.removeEventListener("pointermove", onMove);
       host.removeEventListener("pointerleave", onLeave);
-      host.removeEventListener("pointercancel", onLeave);
-      window.removeEventListener("blur", onLeave);
-      window.removeEventListener("resize", onResize);
+      seen.disconnect();
+      cancelAnimationFrame(raf);
     };
   }, []);
 
