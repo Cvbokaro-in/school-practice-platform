@@ -78,7 +78,7 @@ html:has(.tm-page) body { background: #0b0908; }
 .ly-wrap {
   position: relative;
   width: 100%;
-  max-width: 1400px;
+  max-width: 1640px;
   margin-inline: auto;
   padding-inline: 1.5rem;
 }
@@ -261,7 +261,7 @@ html:has(.tm-page) body { background: #0b0908; }
   inset: 0;
   display: flex;
   flex-direction: column;
-  padding: calc(15 * var(--u)) calc(13 * var(--u)) calc(12 * var(--u));
+  padding: calc(11 * var(--u)) calc(8 * var(--u)) calc(10 * var(--u));
   border-radius: calc(18 * var(--u));
   border: 1px solid var(--ly-card-line);
   background: var(--ly-card);
@@ -394,12 +394,13 @@ html:has(.tm-page) body { background: #0b0908; }
 
 /* ---------- desktop: six on one wire ---------- */
 @media (min-width: 1280px) {
+  .ly-stage { margin-inline: -1rem; } /* the rack runs nearly edge to edge so badges are bigger */
   .ly-rack {
-    --w: calc(min(100cqw, 1560px) / var(--total));
+    --w: calc(min(100cqw, 1760px) / var(--total));
     display: flex;
     width: calc(var(--w) * var(--total));
     margin-top: 1.5rem;
-    padding: 0 calc(var(--w) * 0.2) 3.75rem;
+    padding: 0 calc(var(--w) * 0.14) 3.75rem;
   }
 }
 
@@ -412,7 +413,7 @@ html:has(.tm-page) body { background: #0b0908; }
     display: flex;
     width: calc(var(--w) * var(--this-total));
     margin-inline: auto;
-    padding-inline: calc(var(--w) * 0.2);
+    padding-inline: calc(var(--w) * 0.14);
   }
   .tm-page .ly-row + .ly-row { margin-top: 3rem; }
   .ly-row-wire { display: block; position: absolute; inset: 0 0 auto; height: 96px; }

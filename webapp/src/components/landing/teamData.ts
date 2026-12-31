@@ -129,7 +129,7 @@ export const RESTING_TILTS = [-3.5, 2.5, -1.2, 2.8, -2.4, 3.2] as const;
 export const SCALES = PEOPLE.map((p) => (p.mentor ? 1.08 : 1));
 
 /* Space before each badge. Pairs whose tilts swing them together at the bottom get more, pairs that lean apart get less. */
-const GAPS = [0, 0.23, 0.08, 0.19, 0.08, 0.22];
+const GAPS = [0, 0.12, 0.05, 0.1, 0.05, 0.11];
 
 function hang(from: number, to: number, margin: number) {
   let x = margin;
@@ -144,9 +144,9 @@ function hang(from: number, to: number, margin: number) {
   return { total, ts, ys: ts.map(wireY) };
 }
 
-const all = hang(0, 6, 0.2); // desktop: one wire
-const rowA = hang(0, 3, 0.2); // tablet: two wires of three
-const rowB = hang(3, 6, 0.2);
+const all = hang(0, 6, 0.14); // desktop: one wire
+const rowA = hang(0, 3, 0.14); // tablet: two wires of three
+const rowB = hang(3, 6, 0.14);
 
 /** Which badges share a rope, and where along it (0 to 1) each one hangs. */
 export const ONE_ROW = [{ members: [0, 1, 2, 3, 4, 5], t: all.ts }];
