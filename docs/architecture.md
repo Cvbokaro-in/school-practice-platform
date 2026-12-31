@@ -1,4 +1,4 @@
-# BoardPrep platfrom : Architecture
+# BoardPrep-practise-platfrom : Architecture
 
 ## 1. Two parts, one app
 
