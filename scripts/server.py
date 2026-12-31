@@ -117,7 +117,7 @@ def panel(sel, helpon):
         'DATABASE': [f'database         {state("DATABASE")}', f'busy queries     {d.get("active", "?")}', f'connections      {d.get("conns", "?")}', f'size             {d.get("size", "?")}', f'signed in        {d.get("in", "?")}'],
     }[n]
     return [(f'{n}  {sel+1}/6', CY)]+[(l, '255;110;110' if 'DOWN' in l else GY) for l in rows]+[('', ''), ('Tab next   Esc close', GY)]
-W, H = shutil.get_terminal_size(); P = (H-4)*2; V = 2 if W*H < 9000 else 1; GW, GH = 2*W, P*V; S = min(W/14.8, P/7.6); SX, SY = 2*S, V*S; st, ct = sin(.5), cos(.5); cy = P*.77*V; big = W >= 100 and H >= 28; gap = .39/S
+W, H = shutil.get_terminal_size(); P = (H-4)*2; V = 2 if W*H < 9000 else 1; GW, GH = 2*W, P*V; S = min(W/14.8, P/7.6); SX, SY = 2*S, V*S; st, ct = sin(.5), cos(.5); cy = P*.77*V; PANEL = 'FRIDAY_PANEL' in os.environ; big = W >= 100 and H >= 28 and not PANEL; gap = .39/S
 F = {}; keys = {}
 def kid(n, c): return keys.setdefault((n, c), len(keys))
 def add(n, x, y, z, c): F.setdefault(n, []).append((x, y, z, kid(n, c)))
@@ -410,7 +410,7 @@ try:
                    f'{sm.get("err", 0)} errors   {sm.get("blk", 0)} blocked   cache {round(100*hits/(hits+miss)) if hits+miss else "-"}% hits',
                    f'DOWN: {", ".join(bad)}' if bad else 'Docker is not reachable, so only the machine numbers are live' if not shutil.which('docker')
                    else f'latest  {info["last"][0]}  ->  {info["last"][1]} in {info["last"][2]} ms' if info['last'] and time.time()-info['seen'] < 30
-                   else 'Waiting for website traffic...   Tab = details   t = guided tour   ? = help')
+                   else 'Waiting for website traffic...   Tab = details   t = guided tour'+('' if PANEL else '   ? = help'))
         for i, (l, h) in enumerate(((cap[0], CY), (cap[1], '255;110;110' if cap[1].startswith('DOWN') else GY), (stat, GR))): l = l[:W-2]; text((W-len(l))//2, H-4+i, l, h)
         out = []; at0 = -2; fg = bg = None
         for i, c in enumerate(B):

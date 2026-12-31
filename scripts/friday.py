@@ -2,6 +2,7 @@
 """friday: status screen and simple menu for the school PC. Standard library only.
 
 friday          split view: status pinned left, website log and menu right
+friday panel    one panel: server picture, website log, buttons and a plain-language status card
 friday board    status screen only
 friday 7        run menu item 7 straight away
 --for N         show the screen for N seconds, then clear
@@ -20,17 +21,19 @@ import signal
 import socket
 import subprocess
 import sys
+import textwrap
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime
-from math import cos, hypot, pi, sin
+from math import atan2, cos, hypot, pi, sin
 
 C, G, Y, R, B, X = "\033[96m", "\033[92m", "\033[93m", "\033[91m", "\033[1m", "\033[0m"
 COL = 46  # shortcut: fixed 93-column layout; make it follow the terminal width if a small screen needs it
 ANSI = re.compile(r"\033\[[0-9;]*m")
 SITE, REDIS = "boardprep-server-1", "boardprep-redis-1"
 APP = os.path.expanduser("~/apps/boardprep")
+PUBLIC = "https://boardprep.dpdns.org"
 
 ROBOT = ["     o     ", "  ___|___  ", " |[=] [=]| ", " |  ___  | ", " |_______| "]
 NAME = [
@@ -190,10 +193,10 @@ def response_ms():
 
 
 def database_ok():
-    """True when the address the website uses for its database really is the database."""
+    """True when the address the website uses for its database really is the database; None when that address is unknown."""
     url = sh("docker", "exec", SITE, "printenv", "SUPABASE_URL").rstrip("/")
     if not url:
-        return False
+        return None
     try:
         request = urllib.request.Request(url + "/rest/v1/", headers={"User-Agent": "curl/8"})
         with urllib.request.urlopen(request, timeout=8) as reply:
@@ -244,14 +247,23 @@ ACTIVE = ("select coalesce(p.role, 'student'), count(distinct a.student_id) from
           " where a.updated_at > now() - interval '2 minutes' group by 1 order by 2 desc")
 
 
-def by_role(sql):
-    """'3 = 2 student 1 admin' for a query that returns role and count, or '?' when the database cannot be asked."""
+def role_counts(sql):
+    """[('student', 2), ('admin', 1)] for a query that returns role and count, or None when the database cannot be asked."""
     db = next((n for n in sh("docker", "ps", "--format", "{{.Names}}").split() if n.startswith("supabase_db")), "")
-    out = sh("docker", "exec", db, "psql", "-U", "postgres", "-tAF", " ", "-c", sql) if db else ""
-    rows = [line.split() for line in out.splitlines() if len(line.split()) == 2 and line.split()[1].isdigit()]
-    if not db or (out and not rows):
+    # the last line proves the query ran: without it "nobody" and "the check failed" look the same
+    out = sh("docker", "exec", db, "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-tAF", " ", "-c", sql, "-c", "select 'end'") if db else ""
+    rows = [line.split() for line in out.splitlines()]
+    if not rows or rows.pop() != ["end"]:
+        return None
+    return [(row[0], int(row[1])) for row in rows if len(row) == 2 and row[1].isdigit()]
+
+
+def by_role(sql):
+    """'3 = 2 student 1 admin', or '?' when the database cannot be asked."""
+    rows = role_counts(sql)
+    if rows is None:
         return "?"
-    return f"{sum(int(n) for _, n in rows)}" + (" = " + " ".join(f"{n} {role}" for role, n in rows) if rows else "")
+    return f"{sum(n for _, n in rows)}" + (" = " + " ".join(f"{n} {role}" for role, n in rows) if rows else "")
 
 
 def on_site():
@@ -586,8 +598,23 @@ MENU = [
 ]
 
 
+# The same commands as small buttons, in the same order. The ones in ASKS change something and ask for a "yes" first.
+BUTTONS = ["Full status", "What is new", "Update website", "Undo update", "Restart website", "Website log",
+           "Cache details", "Empty cache", "Speed & errors", "Addresses", "Load per part", "Busy programs",
+           "Start stopped", "Restart PC", "Shut down PC"]
+ASKS = {3, 4, 5, 8, 13, 14, 15}
+
+
 PANE = 46  # width of the pinned left-hand column
-_database = [0.0, False]  # last check time and answer
+CARD = 36  # width of the status card in the one-panel view
+_slow = {}  # check -> last time and answer
+
+
+def slowly(check):
+    """The answer of a check that leaves the PC, asked again at most once a minute."""
+    if check not in _slow or time.monotonic() - _slow[check][0] > 60:
+        _slow[check] = time.monotonic(), check()
+    return _slow[check][1]
 
 
 def compact():
@@ -595,12 +622,10 @@ def compact():
     cpu, down, up, disk_read, disk_write = cpu_and_network()
     ram, _ = memory()
     temp = temperature()
-    if time.monotonic() - _database[0] > 60 or not _database[0]:  # it leaves the PC, so ask once a minute
-        _database[:] = time.monotonic(), database_ok()
     speed = response_ms()
     info = redis_info()
     groups = containers()
-    services = [("Website", speed is not None), ("Database link", _database[1]), ("Redis", bool(info))]
+    services = [("Website", speed is not None), ("Database link", slowly(database_ok)), ("Redis", bool(info))]
     bad = [name.lower() for name, ok in services if not ok] + [g[0] for g in groups if not g[1]]
 
     lines = [f"{C}{robot:^{PANE}}{X}" for robot in ROBOT]
@@ -657,39 +682,229 @@ def hud(t, load):
     return [f" {r}  {s}" for r, s in zip(ring, side)]
 
 
-def live():
-    """The narrow screen: numbers refresh every 10 seconds, the HUD on top moves 10 times a second."""
+def outside_ok():
+    """True when the public address opens, as it does for a student at home. None when something else answered."""
+    try:
+        request = urllib.request.Request(PUBLIC + "/api/health", headers={"User-Agent": "curl/8"})
+        with urllib.request.urlopen(request, timeout=8) as reply:
+            return b'"ok":true' in reply.read()
+    except urllib.error.HTTPError as error:
+        return False if error.code >= 500 else None
+    except OSError:
+        return False
+
+
+def facts():
+    """Everything the status card shows, measured now. None means the check itself failed."""
+    found = [line.split("\t") for line in sh("docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}").splitlines()]
+    mine = [c for c in found if len(c) == 3 and c[0].startswith(("boardprep-", "supabase_", "school-practice-platform-"))]
+    # backup.sh copies .env last, after both archives passed their test, so a folder with it is a finished backup
+    backups = [os.path.getmtime(p) for p in glob.glob(os.path.expanduser("~/backups/boardprep/20*/.env"))]
+    storage = shutil.disk_usage("/")
+    return {
+        "ms": response_ms(), "outside": slowly(outside_ok), "database": slowly(database_ok),
+        "redis": sh("docker", "exec", REDIS, "redis-cli", "ping") == "PONG" if found else None,
+        "parts": (sum(c[1] == "running" and "unhealthy" not in c[2] for c in mine), len(mine)) if mine else None,
+        "backup_days": (time.time() - max(backups)) / 86400 if backups else None,
+        "signed_in": role_counts(SIGNED_IN), "active": role_counts(ACTIVE),
+        "cpu": cpu_and_network()[0], "ram": memory()[0], "disk": round(100 * storage.used / storage.total), "temp": temperature(),
+    }
+
+
+def advice(f):
+    """What is wrong, worst first: (is it serious, what to do) in words for someone who does not know servers."""
+    down = f["ms"] is None
+    days = f["backup_days"]
+    return [(serious, text) for wrong, serious, text in (
+        (down, True, "The website is not answering. Press 13 to start stopped parts. If it stays down, press 5."),
+        (f["database"] is False, True, "The website cannot reach its data. Press 13. If that does not help, call the person who looks after this PC."),
+        (f["outside"] is False and not down, True, "The website runs, but people outside cannot open it. Check the internet cable and the router."),
+        (f["parts"] and f["parts"][0] < f["parts"][1], False, "A part of the system has stopped or is unwell. Press 13 to start it."),
+        (f["redis"] is False, False, "The fast memory is off. The website works, but slower. Press 13."),
+        (f["temp"] and f["temp"] >= 85, False, "This PC is too hot. Check that its fans turn and its air holes are free."),
+        (f["disk"] >= 90, False, "The storage is almost full. Ask the person who looks after this PC to clear space."),
+        (f["ram"] and f["ram"] >= 90, False, "The memory is almost full. Press 12 to see what is using it."),
+        (days is None, False, "No backup was found on this PC. Ask the person who looks after it to switch on the nightly backup."),
+        (days and days > 2, False, f"The last backup is {days or 0:.0f} days old. Ask the person who looks after this PC why it stopped."),
+    ) if wrong]
+
+
+def card(f):
+    """The status card: is it working, what to do, then the details. The first lines matter most, a short window cuts the end."""
+    def light(name, ok, good, bad):
+        color, text = (Y, "unknown") if ok is None else (G, good) if ok else (R, bad)
+        return f"{color}●{X} {name:<13}{color}{text}{X}"
+
+    def level(name, value, unit, words, warn, high):
+        if value is None:
+            return f"  {name:<9} {Y}unknown{X}"
+        step = (value >= warn) + (value >= high)
+        filled = min(7, round(value / 100 * 7))
+        return f"  {name:<9} {(G, Y, R)[step]}{'█' * filled}{'░' * (7 - filled)}{X} {value}{unit} {words[step]}"
+
+    def people(rows):
+        total = None if rows is None else sum(n for _, n in rows)
+        return f"{Y}unknown{X}" if total is None else "nobody" if not total else "1 person" if total == 1 else f"{total} people"
+
+    problems, days, ms = advice(f), f["backup_days"], f["ms"]
+    unknown = [k for k in ("outside", "database", "redis", "parts", "signed_in") if f[k] is None]
+    if any(serious for serious, _ in problems):
+        lines = [f"{B}{R}✖ Something is wrong{X}"]
+    elif problems:
+        lines = [f"{B}{Y}● Working, but needs care{X}"]
+    elif unknown:
+        lines = [f"{B}{Y}● Some checks did not answer{X}"]
+    else:
+        lines = [f"{B}{G}✔ Everything is working{X}"]
+    lines += [f"  Checked at {datetime.now():%H:%M:%S}", ""]
+    for serious, text in problems[:2]:
+        lines += [f"{R if serious else Y}{'→' if not i else ' '}{X} {row}" for i, row in enumerate(textwrap.wrap(text, CARD - 2))]
+    if len(problems) > 2:
+        lines.append(f"  and {len(problems) - 2} more: see the dots below")
+    lines += [""] * bool(problems)
+    age = "" if days is None else "today" if days < 1 else "yesterday" if days < 2 else f"{days:.0f} days ago"
+    lines += [light("Website", ms is not None, "" if ms is None else "working, fast" if ms < 500 else "working" if ms < 1500 else "working, slow", "not answering"),
+              light("From outside", f["outside"], "people can open it", "cannot be opened"),
+              light("Database", f["database"], "working", "not reachable"),
+              light("Fast memory", f["redis"], "working", "off"),
+              light("All parts", None if not f["parts"] else f["parts"][0] == f["parts"][1],
+                    "{} of {} running".format(*f["parts"] or (0, 0)), "{} of {} running".format(*f["parts"] or (0, 0))),
+              light("Last backup", days is not None and days <= 2, age, age or "none found"), "",
+              f"  Signed in     {people(f['signed_in'])}"]
+    if f["signed_in"]:
+        lines.append(f"  {', '.join(f'{n} {role}' + 's' * (n != 1) for role, n in f['signed_in'])}")
+    lines += [f"  Using it now  {people(f['active'])}", "",
+              level("Processor", f["cpu"], "%", ("calm", "busy", "very busy"), 60, 90),
+              level("Memory", f["ram"], "%", ("fine", "filling", "almost full"), 75, 90),
+              level("Storage", f["disk"], "%", ("fine", "filling", "almost full"), 75, 90),
+              level("Heat", f["temp"], "°C", ("normal", "warm", "too hot"), 70, 85)]
+    return lines
+
+
+RTX = ["1111..11111.1...1", "1...1...1...1...1", "1...1...1....1.1.", "1111....1.....1..", "1.1.....1....1.1.", "1..1....1...1...1", "1...1...1...1...1"]
+
+
+def rtx(t):
+    """Nine moving rows: a graphics card turning on the spot. Fans on the front, RTX on the back plate."""
+    turn, far, half, tall, deep = t * 0.9, 80, 15, 6, 2.2  # camera distance and half sizes, in pixels
+    c, s = cos(turn), sin(turn)
+
+    def pixel(px, py):
+        x, y, hits = px - CARD / 2 + 0.5, py - 8.5, []
+        for d in (deep, -deep):  # front and back plate: where this column of the screen meets them
+            if abs(far * c - x * s) > 1e-6:
+                u = (x * (far - d * c) - far * d * s) / (far * c - x * s)
+                if abs(u) <= half:
+                    hits.append((d * c - u * s, "front" if d > 0 else "back", u))
+        for e in (half, -half):  # the two narrow ends
+            if abs(far * s + x * c) > 1e-6:
+                w = (x * (far + e * s) - far * e * c) / (far * s + x * c)
+                if abs(w) <= deep:
+                    hits.append((w * c - e * s, "bracket" if e < 0 else "end", w))
+        if not hits:
+            return None
+        near, side, u = max(hits)
+        v = y * (far - near) / far
+        if tall < v <= tall + 1 and side in ("front", "back") and -9 < u < 4:
+            return (214, 170, 70) if int(u + 9) % 5 else (120, 92, 36)  # gold contacts
+        if abs(v) > tall:
+            return None
+        color = (44, 48, 56)
+        if side == "front":
+            r = hypot(abs(u) - 7.3, v)
+            blade = (atan2(v, u - (7.3 if u > 0 else -7.3)) + t * 5) * 7 / (2 * pi) % 1
+            color = ((150, 156, 168) if r < 1.3 else (104, 112, 126) if blade < 0.5 else (24, 26, 31)) if r < 4.7 else (118, 185, 0) if r < 5.6 or abs(u) < 0.8 else color
+        elif side == "back":
+            row, col = int((v + 5.25) // 1.5), int((12.75 - u) // 1.5)  # mirrored: we look at it from behind
+            color = (118, 185, 0) if 0 <= row < 7 and 0 <= col < 17 and RTX[row][col] == "1" else (30, 33, 39)
+        elif side == "bracket":
+            color = (24, 26, 31) if abs(u) < 1.2 and int(v + 6) % 4 > 1 else (178, 184, 194)
+        shade = 0.45 + 0.55 * abs(c if side in ("front", "back") else s)
+        return tuple(int(q * shade) for q in color)
+
+    rows = []
+    for y in range(0, 18, 2):
+        row = ""
+        for x in range(CARD):
+            top, low = pixel(x, y), pixel(x, y + 1)
+            ink = "\033[38;2;{};{};{}m".format(*top or low) if top or low else ""
+            paper = "\033[48;2;{};{};{}m".format(*low) if top and low else ""
+            row += f"{ink}{paper}{'▀' if top else '▄'}{X}" if ink else " "
+        rows.append(row)
+    return rows
+
+
+def live(top, body, size, pause=0.1):
+    """A narrow screen: `body` is measured again every 10 seconds, the rows of `top` above it keep moving."""
     import threading
 
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl+C must not close the pinned column
     print("\033[2J\033[?25l", end="")
-    frame = [compact()]
+    frame = [["", " Checking..."]]
 
-    def refresh():  # in the background: checking docker and the CPU takes a second or two and must not freeze the HUD
+    def refresh():  # in the background: checking docker and the CPU takes a second or two and must not freeze the top
         while True:
+            try:
+                frame[0] = body()
+            except Exception as error:  # a dead thread would leave old numbers on the screen for ever
+                frame[0] = ["", f"{Y}The checks failed, so the state{X}", f"{Y}is unknown.{X}", f"{type(error).__name__}: {error}"]
             time.sleep(10)
-            frame[0] = compact()
 
     threading.Thread(target=refresh, daemon=True).start()
     shown, start = None, time.monotonic()
     while True:
         lines = frame[0]
-        top = [fit(line, PANE) for line in hud(time.monotonic() - start, os.getloadavg()[0] / (os.cpu_count() or 1))]
-        if lines is not shown:  # new numbers: draw the whole column once
-            print("\033[H" + "\n".join(line + "\033[K" for line in top + lines[len(ROBOT):]) + "\033[J", end="", flush=True)
-            shown = lines
-        else:  # otherwise only the five HUD rows
-            print("\033[H" + "\n".join(line + "\033[K" for line in top), end="", flush=True)
-        time.sleep(0.1)
+        rows = shutil.get_terminal_size().lines
+        moving = [fit(line, size) for line in top(time.monotonic() - start)]
+        if (lines, rows) != shown:  # new numbers or a new window size: draw the whole column once
+            whole = (moving + [fit(line, size) for line in lines])[:rows]  # one row too many would scroll it
+            print("\033[H" + "\n".join(line + "\033[K" for line in whole) + "\033[J", end="", flush=True)
+            shown = lines, rows
+        else:  # otherwise only the moving rows
+            print("\033[H" + "\n".join(line + "\033[K" for line in moving[:rows]), end="", flush=True)
+        time.sleep(pause)
 
 
-def dashboard():
+def log_line(line):
+    """One website log line in plain words. Visitors choose part of the text, so control characters never reach the terminal."""
+    clean = lambda text: re.sub(r"[\x00-\x1f\x7f-\x9f]", "", ANSI.sub("", str(text)))
+    try:
+        entry = json.loads(line)
+        when = datetime.fromisoformat(entry.pop("time")).astimezone().strftime("%H:%M:%S")
+        if entry["msg"] == "request":
+            status, ms = int(entry["status"]), int(entry["ms"])
+            color, word = (R, "ERROR") if status >= 500 else (Y, "refused") if status >= 400 else (G, "ok")
+            return f"{when}  {color}{word:<8}{X}{clean(entry['method']):<5} {clean(entry['route'])}  {Y if ms > 1000 else ''}{ms} ms{X}"
+        level, text = clean(entry.pop("level", "")), clean(entry.pop("msg"))
+        rest = clean(" ".join(f"{k}={v}" for k, v in entry.items()))
+        return f"{when}  {R if level == 'error' else Y if level == 'warn' else ''}{level:<8}{text}{X}  {rest}"
+    except (ValueError, KeyError, TypeError, AttributeError):  # not one of our lines
+        return clean(line)
+
+
+def logs():
+    """The website log, followed for ever. Reconnects after a deploy."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    while True:
+        try:
+            with subprocess.Popen(["docker", "logs", "-f", "--tail", "30", SITE], stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, text=True, errors="replace") as process:
+                for line in process.stdout:
+                    print(log_line(line.rstrip()))
+        except OSError as error:
+            print(f"{R}Cannot read the log: {error}{X}")
+        time.sleep(5)
+
+
+def dashboard(one_panel=False):
     """Friday pinned on the left, website log top right, menu bottom right (uses tmux). Shift+W leaves.
 
+    one_panel: server picture, log and buttons on the left, status card on the right. In both the log is pane 1
+    and the menu is pane 2, so they share the key bindings below.
     If tmux fails, this just returns, so a login always ends at a usable shell.
     """
     cols, rows = shutil.get_terminal_size()
-    if not shutil.which("tmux") or cols < 100 or rows < 24:
+    if not shutil.which("tmux") or cols < (110 if one_panel else 100) or rows < (28 if one_panel else 24):
         print("\n".join(compact()))
         print("A bigger window shows the split view.")
         menu()
@@ -701,10 +916,39 @@ def dashboard():
     logs = f"trap : INT; while true; do docker logs -f --tail 30 {SITE}; sleep 5; done"
     panel = f"env -u TMUX FRIDAY_SHOWN=1 FRIDAY_SESSION={name} {me} menu"
     hint = " arrows + Enter = menu | wheel scrolls the log "
-    steps = [
+    layout = [
         ["new-session", "-d", "-s", name, "-x", str(cols), "-y", str(rows), f"{me} live"],
         ["split-window", "-h", "-t", f"{name}:0.0", "-l", str(cols - PANE - 1), logs],
         ["split-window", "-v", "-t", f"{name}:0.1", "-l", str(min(20, rows - 8)), panel],
+    ]
+    if one_panel:
+        hint = " click a button, or arrows + Enter | wheel scrolls the log | picture: Tab details, T tour, Space stop "
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.py")
+        scene = shlex.quote(here if os.path.exists(here) else os.path.expanduser("~/fun/server.py"))
+        button_rows, log_rows = -(-len(BUTTONS) // 4), 8 if rows >= 40 else 5
+        # The picture gets what the buttons, the log (5 or 8 rows) and three title lines leave over.
+        spare = "#{e|-|:#{window_height},#{?#{e|>=|:#{window_height},39},%d,%d}}" % (button_rows + 11, button_rows + 8)
+        sizes = [["resize-pane", "-t", f"{name}:0.3", "-x", str(CARD)], ["run-shell", "-C", f"resize-pane -t {name}:0.0 -y {spare}"],
+                 ["resize-pane", "-t", f"{name}:0.2", "-y", str(button_rows)]]
+        layout = [
+            # nice: the picture is the one busy program here and must never slow the website down
+            ["new-session", "-d", "-s", name, "-x", str(cols), "-y", str(rows),
+             f"while true; do FRIDAY_PANEL=1 nice -n 19 python3 {scene}; sleep 2; done"],
+            ["split-window", "-h", "-t", f"{name}:0.0", "-l", str(CARD), f"{me} card"],
+            ["split-window", "-v", "-t", f"{name}:0.0", "-l", str(log_rows + button_rows + 1), f"{me} logs"],
+            ["split-window", "-v", "-t", f"{name}:0.1", "-l", str(button_rows), panel.replace("FRIDAY_SHOWN=1", "FRIDAY_SHOWN=1 FRIDAY_PANEL=1")],
+            ["set-option", "-w", "-t", name, "pane-border-status", "top"],
+            ["set-option", "-w", "-t", name, "pane-border-format", " #{pane_title} "],
+            ["set-option", "-w", "-t", name, "pane-border-style", "fg=cyan"],
+            ["set-option", "-w", "-t", name, "pane-active-border-style", "fg=cyan"],
+            *(["select-pane", "-t", f"{name}:0.{i}", "-T", title] for i, title in
+              enumerate(("SCHOOL SERVER", "WEBSITE LOG", "COMMANDS (yellow ones ask you first)", "HOW IS IT GOING?"))),
+            # a new window size: only the picture grows, and it can only measure its size when it starts
+            ["set-hook", "-w", "-t", name, "window-resized",
+             " ; ".join(shlex.join(step) for step in [*sizes, ["respawn-pane", "-k", "-t", f"{name}:0.0"]])],
+        ]
+    steps = [
+        *layout,
         # Only Shift+W leaves: drop every tmux shortcut and right-click menu (our private server only).
         ["set-option", "-g", "prefix", "None"],
         ["unbind-key", "-a", "-T", "prefix"],
@@ -715,7 +959,7 @@ def dashboard():
         ["bind-key", "-n", "WheelUpPane", "if-shell", "-F", "-t", "=", "#{==:#{pane_index},1}", "copy-mode -e -t ="],
         ["set-option", "-t", name, "mouse", "on"],
         ["set-option", "-t", name, "status-left", hint],
-        ["set-option", "-t", name, "status-left-length", "90"],
+        ["set-option", "-t", name, "status-left-length", "110"],
         ["set-option", "-t", name, "status-right", ""],
         ["set-window-option", "-t", name, "window-status-current-format", ""],
     ]
@@ -728,6 +972,24 @@ def dashboard():
     signal.signal(signal.SIGHUP, signal.SIG_IGN)  # a closed window must still reach the line after attach
     show(*tmux, "attach-session", "-t", name)
     subprocess.run([*tmux, "kill-session", "-t", name], capture_output=True)
+
+
+def check_panel():
+    """Self-check of the one-panel parts that need neither docker nor tmux."""
+    good = {"ms": 40, "outside": True, "database": True, "redis": True, "parts": (3, 3), "backup_days": 0.5, "signed_in": [("student", 2)],
+            "active": [], "cpu": 5, "ram": 20, "disk": 30, "temp": 45}
+    nothing = {**dict.fromkeys(good), "disk": 99}
+    broken = {**good, "ms": None, "database": False, "outside": False, "redis": False, "parts": (1, 3), "backup_days": 9, "temp": 95}
+    text = {name: "\n".join(ANSI.sub("", line) for line in card(f)) for name, f in (("good", good), ("nothing", nothing), ("broken", broken))}
+    assert "Everything is working" in text["good"] and not advice(good)
+    assert text["nothing"].count("unknown") == 9 and "none found" in text["nothing"], text["nothing"]
+    assert "Something is wrong" in text["broken"] and "Press 13" in text["broken"]
+    assert all(len(line) <= CARD for t in text.values() for line in t.splitlines()), "a card line is too wide"
+    assert all(len(rtx(t / 7)) == 9 and all(width(row) == CARD for row in rtx(t / 7)) for t in range(60)), "RTX size"
+    assert len(BUTTONS) == len(MENU) and len(grid(0, 81)) == 4 and all(width(row) <= 81 for row in grid(5, 81))
+    assert move("2", *move("1", 0, "")) == (11, "12") and move("9", *move("1", 0, "")) == (8, "9") and move("\033[A", 0, "")[0] == 0
+    assert "\x1b" not in log_line('{"time":"2026-12-31T07:38:46Z","level":"warn","msg":"waf","path":"\\u001b]0;x"}').replace(Y, "").replace(X, "")
+    assert "ok" in log_line('{"time":"2026-12-31T07:38:46Z","msg":"request","method":"GET","route":"/a","status":200,"ms":5}')
 
 
 LOGIN_HOOK = ("if [[ $- == *i* && -t 0 && -n $SSH_CONNECTION && -z $TMUX && -z $FRIDAY_SHOWN"
@@ -785,30 +1047,101 @@ def choose():
         print(f"\033[{len(MENU)}A", end="")
 
 
+def move(key, selected, typed):
+    """Where a key takes the selection in the four-column button grid: (selected, digits typed so far)."""
+    step = {"\033[A": -4, "\033[B": 4, "\033[C": 1, "\033[D": -1}.get(key, 0)
+    if step and 0 <= selected + step < len(BUTTONS):
+        selected += step
+    if not key.isdigit():
+        return selected, ""
+    typed = next((d for d in (typed + key, key) if d.isascii() and 1 <= int(d) <= len(BUTTONS)), "")  # 1 then 2 is button 12
+    return int(typed) - 1 if typed else selected, typed
+
+
+def grid(selected, columns):
+    """The commands as rows of four small buttons."""
+    size = columns // 4
+    cells = [f"{chr(27)}[7m{fit(f' {i + 1:>2} {label}', size - 1)}{X} " if i == selected else
+             f"{chr(27)}[48;5;236m{Y if i + 1 in ASKS else C} {i + 1:>2} {chr(27)}[97m{fit(label, size - 5)}{X} "
+             for i, label in enumerate(BUTTONS)]
+    return ["".join(cells[i:i + 4]) for i in range(0, len(cells), 4)]
+
+
+def choose_button():
+    """The menu of the one-panel view: click a button, or pick it with arrows or its number and press Enter."""
+    import select
+    import termios  # Linux only
+    import tty
+
+    old = termios.tcgetattr(sys.stdin.fileno())
+    tty.setcbreak(sys.stdin.fileno())
+    selected, typed = 0, ""
+    print("\033[2J\033[?25l\033[?1000h\033[?1006h", end="")  # no cursor, report clicks
+    try:
+        while True:
+            rows = grid(selected, shutil.get_terminal_size().columns)
+            print("\033[H" + "\n".join(line + "\033[K" for line in rows) + "\033[J", end="", flush=True)
+            if not select.select([sys.stdin], [], [], 1)[0]:
+                continue  # drawn again every second, so a new window size shows
+            key = os.read(sys.stdin.fileno(), 32).decode(errors="ignore")  # not read_key(): that drops what already arrived
+            click = re.match(r"\033\[<0;(\d+);(\d+)M", key)
+            if click:
+                column, row = (int(click[1]) - 1) // (shutil.get_terminal_size().columns // 4), int(click[2]) - 1
+                if column < 4 and row * 4 + column < len(BUTTONS):
+                    return row * 4 + column
+            elif key in ("\r", "\n"):
+                return selected
+            elif key in ("W", ""):
+                return None
+            elif key in ("\t", " ", "t", "\033"):  # these belong to the server picture
+                tmux_send("send-keys", "-t", f"{os.environ['FRIDAY_SESSION']}:0.0", {"\t": "Tab", " ": "Space", "\033": "Escape"}.get(key, key))
+            else:
+                selected, typed = move(key, selected, typed)
+    finally:
+        termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, old)
+        print("\033[?1006l\033[?1000l\033[?25h", end="", flush=True)
+
+
+def tmux_send(*command):
+    subprocess.run(["tmux", "-L", "friday", *command], capture_output=True)
+
+
+def full_window():
+    """One-panel view only: give the command the whole window, or give it back. The button strip is too low for any output."""
+    if os.environ.get("FRIDAY_PANEL"):
+        tmux_send("resize-pane", "-Z", "-t", f"{os.environ['FRIDAY_SESSION']}:0.2")
+        time.sleep(0.3)  # tmux tells the program about its new size a moment later
+        print("\033[2J\033[H", end="")
+
+
 def menu():
     """Stays until Shift+W. Ctrl+C and Ctrl+D only come back to the menu."""
     signal.signal(signal.SIGTSTP, signal.SIG_IGN)  # Ctrl+Z
     signal.signal(signal.SIGQUIT, signal.SIG_IGN)  # Ctrl+\
     while True:
         try:
-            selected = choose()
+            selected = choose_button() if os.environ.get("FRIDAY_PANEL") else choose()
             if selected is None:
                 break
-            print()
+            full_window()
             try:
-                MENU[selected][1]()
-            except KeyboardInterrupt:
-                print()
-            except OSError as error:
-                print(f"{R}Could not run that: {error}{X}")
-            if input(f"\n{C}Press Enter to go back to the menu{X}") == "W":
-                break
-            print("\033[2J\033[H", end="")
+                print(f"{B}{C}{MENU[selected][0]}{X}\n" if os.environ.get("FRIDAY_PANEL") else "")
+                try:
+                    MENU[selected][1]()
+                except KeyboardInterrupt:
+                    print()
+                except OSError as error:
+                    print(f"{R}Could not run that: {error}{X}")
+                if input(f"\n{C}Press Enter to go back to the menu{X}") == "W":
+                    break
+                print("\033[2J\033[H", end="")
+            finally:
+                full_window()
         except (KeyboardInterrupt, EOFError):
             print()
     session = os.environ.get("FRIDAY_SESSION")
     if session:  # inside the split view: close all three sides
-        subprocess.run(["tmux", "-L", "friday", "kill-session", "-t", session])
+        tmux_send("kill-session", "-t", session)
 
 
 if __name__ == "__main__":
@@ -823,21 +1156,27 @@ if __name__ == "__main__":
     if args[:1] == ["power"] and len(args) > 1:
         power(args[1], args[2:])
     if args == ["live"]:
-        live()
+        live(lambda t: hud(t, os.getloadavg()[0] / (os.cpu_count() or 1)), lambda: compact()[len(ROBOT):], PANE)
+    if args == ["card"]:
+        live(rtx, lambda: card(facts()), CARD, 0.12)
+    if args == ["logs"]:
+        logs()
     if args == ["menu"]:
         menu()
         sys.exit()
-    if args == ["dash"] or (not args and sys.stdin.isatty() and sys.stdout.isatty()):
+    if args in (["dash"], ["panel"]) or (not args and sys.stdin.isatty() and sys.stdout.isatty()):
         if os.environ.get("FRIDAY_SHOWN"):  # already inside the split view
             menu()
         else:
-            dashboard()
+            dashboard(one_panel=args == ["panel"])
         sys.exit()
     if args and args[0].isdigit():
         action = MENU[int(args[0]) - 1][1]
         if action:
             action()
         sys.exit()
+    if "--check" in args:
+        check_panel()
     seconds = int(args[args.index("--for") + 1]) if "--for" in args else 0
     clear = "\033[2J\033[H" if seconds else ""
     screen = render()
