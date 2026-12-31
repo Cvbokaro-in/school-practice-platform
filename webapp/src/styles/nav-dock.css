@@ -1,4 +1,4 @@
-/* Magnetic glass dock at the bottom of student and teacher pages (components/NavDock.tsx). See-through glass that takes the page's colour in each theme. */
+/* Magnetic glass dock at the bottom of every signed-in page (components/NavDock.tsx). See-through glass that takes the page's colour in each theme. */
 .app:has(> .navdock-row) { --dock-h: 68px; }
 /* The page runs on behind the dock, so there is something to see through the glass. */
 .app:has(> .navdock-row) > .app-body {
@@ -62,7 +62,16 @@
 /* Wide screens: Ask AI sits in the bottom right corner; the dock keeps clear of both corners (a long admin row slides). */
 @media (min-width: 800px) {
   .app:has(> .navdock-row) .ask-dock { bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
-  .navdock-row { padding-inline: 11rem; }
+  .navdock-row { padding-inline: 7.5rem; }
+}
+/* The admin row is the long one: below 1200px it takes the whole width and Ask AI goes above it, so Log out stays in view. */
+@media (min-width: 800px) and (max-width: 1199px) {
+  .app:has(.navdock-group) .ask-dock { bottom: calc(1rem + var(--dock-h) + env(safe-area-inset-bottom)); }
+  .app:has(.navdock-group) .navdock-row { padding-inline: 0.5rem; }
+}
+@media (min-width: 521px) and (max-width: 999px) {
+  .navdock:has(.navdock-group) { gap: 1px; }
+  .navdock:has(.navdock-group) .navdock-item { padding: 0 8px; font-size: 0.82rem; }
 }
 .app:has(> .navdock-row) .resume { bottom: calc(1rem + var(--dock-h) + env(safe-area-inset-bottom)); }
 .app:has(> .navdock-row) .mock-publish-bar { bottom: calc(4.6rem + var(--dock-h) + env(safe-area-inset-bottom)); }

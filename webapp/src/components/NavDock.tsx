@@ -79,7 +79,7 @@ function useMagnet(ref: RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
-/* The dock at the bottom of the student and teacher pages. The admin pages keep the account menu (AvatarMenu). */
+/* The dock at the bottom of every signed-in page. */
 export default function NavDock({ role, admin, onLogout }: { role: AppRole; admin?: boolean; onLogout: () => void }) {
   const pathname = usePathname() ?? "";
   const ref = useRef<HTMLElement>(null);
@@ -88,6 +88,7 @@ export default function NavDock({ role, admin, onLogout }: { role: AppRole; admi
   const isAdmin = role === "admin" || Boolean(admin);
   const links = isAdmin ? items.admin : items[role];
   const lite = isLite();
+  const onPage = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const link = (href: string, label: string, here: boolean) => (
     <Link
       key={href}
@@ -106,7 +107,7 @@ export default function NavDock({ role, admin, onLogout }: { role: AppRole; admi
         {isAdmin && (
           <>
             <span className="navdock-group" role="group" aria-label="Switch view">
-              {views.map((v) => link(v.href, v.label, pathname.startsWith(v.match)))}
+              {views.map((v) => link(v.href, v.label, pathname.startsWith(v.match) && !links.some((i) => onPage(i.href))))}
             </span>
             <span className="navdock-divider" aria-hidden="true" />
           </>
@@ -115,7 +116,7 @@ export default function NavDock({ role, admin, onLogout }: { role: AppRole; admi
           link(
             i.href,
             i.label,
-            pathname === i.href || pathname.startsWith(`${i.href}/`) || (i.href === "/professor/dashboard" && pathname === "/professor")
+            onPage(i.href) || (i.href === "/professor/dashboard" && pathname === "/professor")
           )
         )}
         {!isAdmin && (

@@ -9,7 +9,6 @@ import { onSignedOut } from "@/lib/authSession";
 import type { AppRole, AppSession } from "@/lib/types";
 import Icon from "@/components/Icon";
 import ResumeBar from "@/components/ResumeBar";
-import AvatarMenu from "@/components/AvatarMenu";
 import NavDock from "@/components/NavDock";
 import ThemeButton from "@/components/ThemeButton";
 import TopStats from "@/components/TopStats";
@@ -208,7 +207,7 @@ export default function AppShell({
                 {isAdminUser && (isAdminRoute || isTeacherView) && (
                   <span
                     className={`view-badge ${isAdminRoute ? "is-admin" : "is-teacher"}`}
-                    title={isAdminRoute ? "You can switch views from your account menu" : "You can switch views from the bar below"}
+                    title="You can switch views from the bar below"
                   >
                     <span className="view-badge-dot" aria-hidden="true" />
                     <span className="view-badge-kicker">Viewing as</span>
@@ -218,18 +217,10 @@ export default function AppShell({
                 <span className="hi">Hi, {session.displayName}</span>
                 {session.role === "student" ? !isTeacherRoute && !isAdminRoute && <TopStats /> : <TopStats trackOnly />}
                 <ThemeButton />
-                {isAdminRoute && (
-                  <AvatarMenu
-                    name={session.displayName}
-                    role={session.role}
-                    admin={session.admin}
-                    onLogout={logout}
-                  />
-                )}
               </div>
             </header>
 
-            {!isAdminRoute && <NavDock role={session.role} admin={session.admin} onLogout={logout} />}
+            <NavDock role={session.role} admin={session.admin} onLogout={logout} />
 
             <div className="app-body">
               <main className="main">
