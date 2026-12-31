@@ -908,3 +908,22 @@
 :root[data-theme="light"] .adm-check {
   accent-color: var(--coffee);
 }
+
+/* ==========================================================================
+   LIGHT THEME: SAME PEACH AND ORANGE AS THE STUDENT PAGES
+   The home page cards and tiles come from .sd-home in student-dashboard.css.
+   ========================================================================== */
+:root[data-theme="light"] .adm-shell .adm-module-nav {
+  background: linear-gradient(160deg, #fff8f2, #ffeadb);
+  border-color: rgba(201, 74, 12, 0.3);
+}
+/* on phones the banner has no box, only its two links */
+@media (min-width: 701px) {
+  :root[data-theme="light"] .adm-shell .adm-banner {
+    background: linear-gradient(160deg, #fff8f2, #ffeadb);
+    border-color: rgba(201, 74, 12, 0.3);
+  }
+}
+/* the home page cards are orange, so icons sit on white and small text is darker */
+:root[data-theme="light"] .adm-shell.sd-home .tinted .tch-stat-ico { border-radius: 50%; color: #c2410c; background: #fff; box-shadow: 0 6px 14px -6px rgba(124, 45, 6, 0.55); }
+:root[data-theme="light"] .adm-shell.sd-home .tinted .tch-stat-sub { color: var(--ink-soft); }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getAccessToken } from "@/lib/apiAuth";
 import { getCached, swrFetch } from "@/lib/clientCache";
 import Icon from "@/components/Icon";
+import OfferGrid, { type Offering } from "@/components/OfferGrid";
 import StatValue from "@/components/StatValue";
 import LiveMonitor from "@/components/admin/LiveMonitor";
 import FlagsCard from "@/components/admin/FlagsCard";
@@ -14,6 +15,12 @@ type DashboardMetrics = {
   aiQueriesToday: number;
   dateUtc: string;
 };
+
+const QUICK_LINKS: Offering[] = [
+  { href: "/CVBKadmin/users", label: "Users & Roles", note: "Add people or change a role", icon: "users", doodle: "clip" },
+  { href: "/CVBKadmin/announcements", label: "Announcements", note: "Post updates for a class", icon: "megaphone", doodle: "wave" },
+  { href: "/CVBKadmin/doubts", label: "Doubts & AI Audit", note: "Review doubts and AI chats", icon: "doubt", doodle: "pencil" },
+];
 
 const ADMIN_METRICS_CACHE_KEY = "admin:dashboard:metrics";
 
@@ -128,7 +135,7 @@ export default function AdminDashboard() {
         {error && <p className="notice" role="alert">{error}</p>}
 
         <div className="tch-stats">
-          <article className="card tch-stat" style={{ ["--accent" as string]: "var(--yellow)" }}>
+          <article className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico"><Icon name="users" size={20} /></span>
             <span className="tch-stat-num">
               <StatValue loading={loading && !metrics}>{metrics?.totalUsers.toLocaleString("en-IN") ?? "–"}</StatValue>
@@ -137,7 +144,7 @@ export default function AdminDashboard() {
             <span className="tch-stat-sub">Students, teachers and admins</span>
           </article>
 
-          <article className="card tch-stat" style={{ ["--accent" as string]: "var(--orange)" }}>
+          <article className="card tinted a-blue tch-stat">
             <span className="tch-stat-ico"><Icon name="sparkle" size={20} /></span>
             <span className="tch-stat-num">
               <StatValue loading={loading && !metrics}>{metrics?.aiQueriesToday.toLocaleString("en-IN") ?? "–"}</StatValue>
@@ -150,11 +157,8 @@ export default function AdminDashboard() {
 
           <Link
             href="/CVBKadmin/users"
-            className="card tch-stat"
-            style={{
-              ["--accent" as string]: "var(--sage)",
-              textDecoration: "none",
-            }}
+            className="card tinted a-blue tch-stat"
+            style={{ textDecoration: "none" }}
           >
             <span className="tch-stat-ico">
               <Icon name="users" size={20} />
@@ -166,11 +170,8 @@ export default function AdminDashboard() {
 
           <Link
             href="/CVBKadmin/storage"
-            className="card tch-stat"
-            style={{
-              ["--accent" as string]: "var(--yellow)",
-              textDecoration: "none",
-            }}
+            className="card tinted a-blue tch-stat"
+            style={{ textDecoration: "none" }}
           >
             <span className="tch-stat-ico">
               <Icon name="mock" size={20} />
@@ -187,17 +188,7 @@ export default function AdminDashboard() {
 
       <section className="tch-sec" aria-labelledby="admin-dashboard-shortcuts">
         <h2 id="admin-dashboard-shortcuts">Quick links</h2>
-        <div className="tch-chips">
-          <Link className="tch-chip" href="/CVBKadmin/users">
-            <Icon name="users" size={17} /> Users &amp; Roles
-          </Link>
-          <Link className="tch-chip" href="/CVBKadmin/announcements">
-            <Icon name="megaphone" size={17} /> Announcements
-          </Link>
-          <Link className="tch-chip" href="/CVBKadmin/doubts">
-            <Icon name="doubt" size={17} /> Doubts &amp; AI Audit
-          </Link>
-        </div>
+        <OfferGrid items={QUICK_LINKS} three />
       </section>
     </>
   );

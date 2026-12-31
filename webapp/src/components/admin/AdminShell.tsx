@@ -171,7 +171,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   return (
     <AdminClassContext.Provider value={{ classFilter, setClassFilter }}>
-      <div className="stack sd tch adm-shell" ref={rootRef}>
+      <div className={`stack sd tch adm-shell${isHome ? " sd-home" : ""}`} ref={rootRef}>
         {/* Top Status Pill Banner + Quick Switch Links */}
         <div className="tch-banner-note adm-banner" role="status">
           <div className="adm-banner-left">
