@@ -86,23 +86,23 @@
 @media (min-width: 520px) { .sd-offers.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (min-width: 1240px) { .sd-offers.two { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* ---------- tinted glass tiles (both themes) and lively buttons (light theme) ----------
+/* ---------- light theme: tinted glass colours and lively buttons ----------
    Same card shapes as before. Each tile gets its own warm colour, kept half see-through (about 50%) so the page shows
    a little behind it but the colour is still clear. Buttons lift, glow and flow their colour on hover. */
-:root:root .sd-offers .offer.tinted { backdrop-filter: blur(6px) saturate(1.2); -webkit-backdrop-filter: blur(6px) saturate(1.2); }
-:root:root .sd-offers .offer.tinted {
+:root[data-theme="light"] .sd-offers .offer.tinted { backdrop-filter: blur(6px) saturate(1.2); -webkit-backdrop-filter: blur(6px) saturate(1.2); }
+:root[data-theme="light"] .sd-offers .offer.tinted {
   border: 1px solid transparent;
   background:
     linear-gradient(160deg, var(--c1), var(--c2)) padding-box,
     linear-gradient(135deg, rgba(255, 140, 80, 0.7), rgba(255, 214, 190, 0.3) 45%, rgba(232, 110, 50, 0.55)) border-box;
 }
-:root:root .sd-offers > :nth-child(7n+1) .offer.tinted { --c1: rgba(240, 120, 40, 0.68); --c2: rgba(252, 170, 100, 0.55); }
-:root:root .sd-offers > :nth-child(7n+2) .offer.tinted { --c1: rgba(245, 175, 35, 0.68); --c2: rgba(252, 210, 100, 0.55); }
-:root:root .sd-offers > :nth-child(7n+3) .offer.tinted { --c1: rgba(225, 95, 40, 0.66); --c2: rgba(245, 150, 95, 0.55); }
-:root:root .sd-offers > :nth-child(7n+4) .offer.tinted { --c1: rgba(235, 150, 30, 0.68); --c2: rgba(250, 195, 90, 0.55); }
-:root:root .sd-offers > :nth-child(7n+5) .offer.tinted { --c1: rgba(215, 110, 50, 0.66); --c2: rgba(238, 160, 105, 0.55); }
-:root:root .sd-offers > :nth-child(7n+6) .offer.tinted { --c1: rgba(250, 190, 50, 0.66); --c2: rgba(253, 220, 120, 0.55); }
-:root:root .sd-offers > :nth-child(7n) .offer.tinted { --c1: rgba(238, 125, 55, 0.68); --c2: rgba(250, 175, 115, 0.55); }
+:root[data-theme="light"] .sd-offers > :nth-child(7n+1) .offer.tinted { --c1: rgba(240, 120, 40, 0.68); --c2: rgba(252, 170, 100, 0.55); }
+:root[data-theme="light"] .sd-offers > :nth-child(7n+2) .offer.tinted { --c1: rgba(245, 175, 35, 0.68); --c2: rgba(252, 210, 100, 0.55); }
+:root[data-theme="light"] .sd-offers > :nth-child(7n+3) .offer.tinted { --c1: rgba(225, 95, 40, 0.66); --c2: rgba(245, 150, 95, 0.55); }
+:root[data-theme="light"] .sd-offers > :nth-child(7n+4) .offer.tinted { --c1: rgba(235, 150, 30, 0.68); --c2: rgba(250, 195, 90, 0.55); }
+:root[data-theme="light"] .sd-offers > :nth-child(7n+5) .offer.tinted { --c1: rgba(215, 110, 50, 0.66); --c2: rgba(238, 160, 105, 0.55); }
+:root[data-theme="light"] .sd-offers > :nth-child(7n+6) .offer.tinted { --c1: rgba(250, 190, 50, 0.66); --c2: rgba(253, 220, 120, 0.55); }
+:root[data-theme="light"] .sd-offers > :nth-child(7n) .offer.tinted { --c1: rgba(238, 125, 55, 0.68); --c2: rgba(250, 175, 115, 0.55); }
 :root[data-theme="light"] .main .card.tinted:not(.offer):nth-of-type(3n+1) { --lt1: rgba(255, 170, 110, 0.5); --lt2: rgba(255, 210, 175, 0.42); }
 :root[data-theme="light"] .main .card.tinted:not(.offer):nth-of-type(3n+2) { --lt1: rgba(255, 196, 100, 0.5); --lt2: rgba(255, 226, 165, 0.42); }
 :root[data-theme="light"] .main .card.tinted:not(.offer):nth-of-type(3n) { --lt1: rgba(250, 150, 120, 0.48); --lt2: rgba(253, 200, 178, 0.4); }
@@ -123,111 +123,111 @@
   :root[data-theme="light"] .btn:not(:disabled):hover { transform: none; }
 }
 
-/* ---------- ticket-shaped Practice tiles (leaf corners, darker stub with the icon, dashed tear line) ---------- */
-:root:root .sd-offers .offer.tinted {
+/* ---------- light theme: ticket-shaped Practice tiles (leaf corners, darker stub with the icon, dashed tear line) ---------- */
+:root[data-theme="light"] .sd-offers .offer.tinted {
   border-radius: 30px 10px 30px 10px;
   padding-left: 5.4rem;
   position: relative;
   overflow: hidden;
 }
-:root:root .sd-offers .offer.tinted::after {
+:root[data-theme="light"] .sd-offers .offer.tinted::after {
   content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4.4rem; z-index: 0; pointer-events: none;
   background: linear-gradient(160deg, rgba(190, 70, 10, 0.55), rgba(150, 50, 5, 0.7));
   border-right: 2px dashed rgba(255, 255, 255, 0.9);
 }
-:root:root .sd-offers .offer.tinted .offer-ico {
+:root[data-theme="light"] .sd-offers .offer.tinted .offer-ico {
   position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); z-index: 1;
   width: 2.9rem; height: 2.9rem; border-radius: 50%;
   background: #fff; color: #c2410c; box-shadow: 0 6px 14px -6px rgba(124, 45, 6, 0.55);
 }
-:root:root .sd-offers .offer.tinted:hover .offer-ico { animation: none; transform: translateY(-50%) rotate(-8deg) scale(1.06); }
-:root:root .sd-offers .offer.tinted > span:not(.offer-ico):not(.chev),
-:root:root .sd-offers .offer.tinted .chev { position: relative; z-index: 1; }
+:root[data-theme="light"] .sd-offers .offer.tinted:hover .offer-ico { animation: none; transform: translateY(-50%) rotate(-8deg) scale(1.06); }
+:root[data-theme="light"] .sd-offers .offer.tinted > span:not(.offer-ico):not(.chev),
+:root[data-theme="light"] .sd-offers .offer.tinted .chev { position: relative; z-index: 1; }
 
 /* the stub takes the opposite colour: yellow on the orange tiles, orange on the yellow tiles */
-:root:root .sd-offers > :nth-child(7n+1) .offer.tinted::after,
-:root:root .sd-offers > :nth-child(7n+3) .offer.tinted::after,
-:root:root .sd-offers > :nth-child(7n+5) .offer.tinted::after,
-:root:root .sd-offers > :nth-child(7n) .offer.tinted::after { background: linear-gradient(160deg, #e8701f, #d6590f); }
-:root:root .sd-offers > :nth-child(7n+2) .offer.tinted::after,
-:root:root .sd-offers > :nth-child(7n+4) .offer.tinted::after,
-:root:root .sd-offers > :nth-child(7n+6) .offer.tinted::after { background: linear-gradient(160deg, #ff9448, #f9741a); }
+:root[data-theme="light"] .sd-offers > :nth-child(7n+1) .offer.tinted::after,
+:root[data-theme="light"] .sd-offers > :nth-child(7n+3) .offer.tinted::after,
+:root[data-theme="light"] .sd-offers > :nth-child(7n+5) .offer.tinted::after,
+:root[data-theme="light"] .sd-offers > :nth-child(7n) .offer.tinted::after { background: linear-gradient(160deg, #e8701f, #d6590f); }
+:root[data-theme="light"] .sd-offers > :nth-child(7n+2) .offer.tinted::after,
+:root[data-theme="light"] .sd-offers > :nth-child(7n+4) .offer.tinted::after,
+:root[data-theme="light"] .sd-offers > :nth-child(7n+6) .offer.tinted::after { background: linear-gradient(160deg, #ff9448, #f9741a); }
 
 /* ---------- animation (React Bits: Spotlight Card, Tilted Card, Fade Content style) ---------- */
 .offer-tilt { width: 100%; height: 100%; transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform; }
-:root:root .sd-offers .offer.tinted::before {
+:root[data-theme="light"] .sd-offers .offer.tinted::before {
   content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s;
   background: radial-gradient(200px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 70%);
 }
-:root:root .sd-offers .offer.tinted:hover::before { opacity: 1; }
+:root[data-theme="light"] .sd-offers .offer.tinted:hover::before { opacity: 1; }
 @keyframes tile-in { from { opacity: 0; transform: translateY(26px) scale(0.94); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
 @keyframes ico-bob { 0%, 100% { transform: translateY(-50%); } 50% { transform: translateY(calc(-50% - 3px)); } }
-:root:root .sd-offers > * { animation: tile-in 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-:root:root .sd-offers > :nth-child(2) { animation-delay: 0.07s; }
-:root:root .sd-offers > :nth-child(3) { animation-delay: 0.14s; }
-:root:root .sd-offers > :nth-child(4) { animation-delay: 0.21s; }
-:root:root .sd-offers > :nth-child(5) { animation-delay: 0.28s; }
-:root:root .sd-offers > :nth-child(6) { animation-delay: 0.35s; }
-:root:root .sd-offers > :nth-child(7) { animation-delay: 0.42s; }
-:root:root .sd-offers .offer.tinted .offer-ico { animation: ico-bob 3.6s ease-in-out infinite; }
-:root:root .sd-offers .offer.tinted:hover .offer-ico { animation: none; }
+:root[data-theme="light"] .sd-offers > * { animation: tile-in 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+:root[data-theme="light"] .sd-offers > :nth-child(2) { animation-delay: 0.07s; }
+:root[data-theme="light"] .sd-offers > :nth-child(3) { animation-delay: 0.14s; }
+:root[data-theme="light"] .sd-offers > :nth-child(4) { animation-delay: 0.21s; }
+:root[data-theme="light"] .sd-offers > :nth-child(5) { animation-delay: 0.28s; }
+:root[data-theme="light"] .sd-offers > :nth-child(6) { animation-delay: 0.35s; }
+:root[data-theme="light"] .sd-offers > :nth-child(7) { animation-delay: 0.42s; }
+:root[data-theme="light"] .sd-offers .offer.tinted .offer-ico { animation: ico-bob 3.6s ease-in-out infinite; }
+:root[data-theme="light"] .sd-offers .offer.tinted:hover .offer-ico { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .offer-tilt { transform: none !important; }
-  :root:root .sd-offers > *, :root:root .sd-offers .offer.tinted .offer-ico { animation: none; }
+  :root[data-theme="light"] .sd-offers > *, :root[data-theme="light"] .sd-offers .offer.tinted .offer-ico { animation: none; }
 }
 
-/* ---------- hover: colour sweep ----------
+/* ---------- hover: colour sweep (light theme) ----------
    A bright orange-yellow wipes across the whole tile (stub included), the text turns white, the icon spins and the arrow slides. */
-:root:root .sd-offers .offer-tilt { transform: none; }
-:root:root .sd-offers .offer.tinted::before {
+:root[data-theme="light"] .sd-offers .offer-tilt { transform: none; }
+:root[data-theme="light"] .sd-offers .offer.tinted::before {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 1;
   background: linear-gradient(100deg, #ff7a1a, #ffb02e);
   transform: translateX(-101%);
   transition: transform 0.45s cubic-bezier(0.7, 0, 0.2, 1);
 }
-:root:root .sd-offers .offer.tinted:hover::before { transform: none; opacity: 1; }
-:root:root .sd-offers .offer.tinted > span:not(.offer-ico):not(.chev),
-:root:root .sd-offers .offer.tinted .chev { z-index: 2; }
-:root:root .sd-offers .offer.tinted .offer-ico { z-index: 2; transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
-:root:root .sd-offers .offer.tinted strong,
-:root:root .sd-offers .offer.tinted small,
-:root:root .sd-offers .offer.tinted .chev { transition: color 0.3s 0.1s, transform 0.3s; }
-:root:root .sd-offers .offer.tinted:hover strong,
-:root:root .sd-offers .offer.tinted:hover .chev { color: #fff; }
-:root:root .sd-offers .offer.tinted:hover small { color: rgba(255, 255, 255, 0.88); }
-:root:root .sd-offers .offer.tinted:hover .offer-ico { transform: translateY(-50%) rotate(360deg) scale(1.1); }
-:root:root .sd-offers .offer.tinted:hover .chev { transform: translateX(8px); }
-:root:root .sd-offers .offer.tinted:hover { box-shadow: 0 16px 26px -14px rgba(232, 100, 20, 0.7); }
+:root[data-theme="light"] .sd-offers .offer.tinted:hover::before { transform: none; opacity: 1; }
+:root[data-theme="light"] .sd-offers .offer.tinted > span:not(.offer-ico):not(.chev),
+:root[data-theme="light"] .sd-offers .offer.tinted .chev { z-index: 2; }
+:root[data-theme="light"] .sd-offers .offer.tinted .offer-ico { z-index: 2; transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+:root[data-theme="light"] .sd-offers .offer.tinted strong,
+:root[data-theme="light"] .sd-offers .offer.tinted small,
+:root[data-theme="light"] .sd-offers .offer.tinted .chev { transition: color 0.3s 0.1s, transform 0.3s; }
+:root[data-theme="light"] .sd-offers .offer.tinted:hover strong,
+:root[data-theme="light"] .sd-offers .offer.tinted:hover .chev { color: #fff; }
+:root[data-theme="light"] .sd-offers .offer.tinted:hover small { color: rgba(255, 255, 255, 0.88); }
+:root[data-theme="light"] .sd-offers .offer.tinted:hover .offer-ico { transform: translateY(-50%) rotate(360deg) scale(1.1); }
+:root[data-theme="light"] .sd-offers .offer.tinted:hover .chev { transform: translateX(8px); }
+:root[data-theme="light"] .sd-offers .offer.tinted:hover { box-shadow: 0 16px 26px -14px rgba(232, 100, 20, 0.7); }
 
-/* ---------- .sd-home pages: every card in the one orange of the previous-year papers tile ---------- */
-:root:root .sd-home .sd-offers > :nth-child(n) .offer.tinted { --c1: rgba(240, 120, 40, 0.68); --c2: rgba(252, 170, 100, 0.55); }
-:root:root .sd-home .sd-offers > :nth-child(n) .offer.tinted::after { background: linear-gradient(160deg, #e8701f, #d6590f); }
+/* ---------- dashboard only (light theme): every card in the one orange of the previous-year papers tile ---------- */
+:root[data-theme="light"] .sd-home .sd-offers > :nth-child(n) .offer.tinted { --c1: rgba(240, 120, 40, 0.68); --c2: rgba(252, 170, 100, 0.55); }
+:root[data-theme="light"] .sd-home .sd-offers > :nth-child(n) .offer.tinted::after { background: linear-gradient(160deg, #e8701f, #d6590f); }
 :root[data-theme="light"] .sd-home .card.tinted { background: linear-gradient(160deg, rgba(240, 120, 40, 0.68), rgba(252, 170, 100, 0.55)); }
-:root:root .sd-home .sd-offers .offer.tinted::before { background: linear-gradient(100deg, #b23f0a, #c94a0c); }
+:root[data-theme="light"] .sd-home .sd-offers .offer.tinted::before { background: linear-gradient(100deg, #b23f0a, #c94a0c); }
 
 /* ---------- dashboard only, on phones: two compact tiles a row instead of one tall column ---------- */
 @media (max-width: 519px) {
   .sd-home .sd-offers.two, .sd-home .sd-offers.three { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; }
   .sd-home .sd-offers > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .sd-home .sd-offers .offer, :root:root .sd-home .sd-offers .offer.tinted {
+  .sd-home .sd-offers .offer, :root[data-theme="light"] .sd-home .sd-offers .offer.tinted {
     flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0.55rem; padding: 0.8rem; min-height: 122px; border-radius: 16px;
   }
   .sd-home .sd-offers .offer strong { font-size: 0.95rem; }
   .sd-home .sd-offers .offer small { font-size: 0.72rem; line-height: 1.3; }
   .sd-home .sd-offers .offer .chev { display: none; }
   /* the light theme's icon strip and floating icon do not fit a narrow tile */
-  :root:root .sd-home .sd-offers .offer.tinted::after { display: none; }
-  :root:root .sd-home .sd-offers .offer.tinted .offer-ico, :root:root .sd-home .sd-offers .offer.tinted:hover .offer-ico {
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted::after { display: none; }
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted .offer-ico, :root[data-theme="light"] .sd-home .sd-offers .offer.tinted:hover .offer-ico {
     position: static; transform: none; animation: none; width: 2.4rem; height: 2.4rem;
   }
 }
 
-/* ---------- .sd-home pages: ticket decoration ----------
+/* ---------- dashboard only (light theme): ticket decoration ----------
    The line drawing becomes a ringed stamp beside a round arrow, the tear line gets punched notches, and a few sparkles
    sit in the open part of the card. All of it is still until the card is hovered.
    Screens of 1100px and up: narrower cards have no room for it beside the words. */
 @media (min-width: 1100px) {
-  :root:root .sd-home .sd-offers .offer.tinted {
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted {
     padding-right: 8.6rem;
     background:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='96' fill='%23fff'%3E%3Cpath d='M26 6l2.5 7.5L36 16l-7.5 2.5L26 26l-2.5-7.5L16 16l7.5-2.5zM14 68l1.8 5.2L21 75l-5.2 1.8L14 82l-1.8-5.2L7 75l5.2-1.8z'/%3E%3Ccircle cx='10' cy='34' r='2'/%3E%3Ccircle cx='32' cy='86' r='2.5'/%3E%3C/svg%3E") right 6.6rem center / 48px 96px no-repeat,
@@ -238,66 +238,96 @@
     mask: radial-gradient(circle 9px at 4.4rem 0, transparent 95%, #000) top / 100% 51% no-repeat,
       radial-gradient(circle 9px at 4.4rem 100%, transparent 95%, #000) bottom / 100% 51% no-repeat;
   }
-  :root:root .sd-home .sd-offers .offer.tinted .doodle {
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted .doodle {
     position: absolute; z-index: 2; right: 3.6rem; bottom: auto; top: 50%; width: 58px; height: 58px; margin-top: -29px;
     box-sizing: border-box; padding: 12px; border-radius: 50%; overflow: visible; opacity: 1; color: #b4440c; stroke-width: 4.5;
     background: rgba(255, 255, 255, 0.55);
     box-shadow: 0 0 0 7px rgba(255, 255, 255, 0.24), 0 0 0 16px rgba(255, 255, 255, 0.12), 0 0 0 27px rgba(255, 255, 255, 0.07);
     transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.3s;
   }
-  :root:root .sd-home .sd-offers .offer.tinted:hover .doodle { transform: rotate(-10deg) scale(1.1); background: #fff; }
-  :root:root .sd-home .sd-offers .offer.tinted .chev {
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted:hover .doodle { transform: rotate(-10deg) scale(1.1); background: #fff; }
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted .chev {
     position: absolute; right: 0.75rem; top: 50%; margin-top: -0.95rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem;
     border-radius: 50%; background: #fff; color: #c2410c;
   }
-  :root:root .sd-home .sd-offers .offer.tinted:hover .chev { color: #c2410c; transform: translateX(4px); }
+  :root[data-theme="light"] .sd-home .sd-offers .offer.tinted:hover .chev { color: #c2410c; transform: translateX(4px); }
   /* three across: less room, so a smaller stamp and no sparkles */
-  :root:root .sd-home .sd-offers.three .offer.tinted {
+  :root[data-theme="light"] .sd-home .sd-offers.three .offer.tinted {
     padding-right: 5.6rem;
     background: linear-gradient(160deg, var(--c1), var(--c2)) padding-box,
       linear-gradient(135deg, rgba(255, 140, 80, 0.7), rgba(255, 214, 190, 0.3) 45%, rgba(232, 110, 50, 0.55)) border-box;
   }
-  :root:root .sd-home .sd-offers.three .offer.tinted .doodle { right: 2.7rem; width: 36px; height: 36px; margin-top: -18px; padding: 8px; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.22), 0 0 0 14px rgba(255, 255, 255, 0.1); }
-  :root:root .sd-home .sd-offers.three .offer.tinted .chev { right: 0.45rem; width: 1.6rem; height: 1.6rem; margin-top: -0.8rem; }
+  :root[data-theme="light"] .sd-home .sd-offers.three .offer.tinted .doodle { right: 2.7rem; width: 36px; height: 36px; margin-top: -18px; padding: 8px; box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.22), 0 0 0 14px rgba(255, 255, 255, 0.1); }
+  :root[data-theme="light"] .sd-home .sd-offers.three .offer.tinted .chev { right: 0.45rem; width: 1.6rem; height: 1.6rem; margin-top: -0.8rem; }
   @media (prefers-reduced-motion: reduce) {
-    :root:root .sd-home .sd-offers .offer.tinted:hover .doodle { transform: none; }
+    :root[data-theme="light"] .sd-home .sd-offers .offer.tinted:hover .doodle { transform: none; }
   }
 }
 /* phones: the tiles stack their contents, so only a small stamp in the top corner */
 @media (max-width: 519px) {
-  :root:root:root .sd-home .sd-offers .offer.tinted .doodle {
+  :root:root[data-theme="light"] .sd-home .sd-offers .offer.tinted .doodle {
     position: absolute; z-index: 2; top: 0.8rem; bottom: auto; right: 0.8rem; width: 38px; height: 38px; margin: 0;
     box-sizing: border-box; padding: 8px; border-radius: 50%; overflow: visible; opacity: 1; color: #b4440c; stroke-width: 4.5;
     background: rgba(255, 255, 255, 0.55); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.2);
   }
 }
 
-/* dark theme: white words on the orange tiles (the theme's muted brown is unreadable there) */
-:root:root:not([data-theme="light"]) .sd-offers .offer.tinted strong,
-:root:root:not([data-theme="light"]) .sd-offers .offer.tinted .chev { color: #fff; }
-:root:root:not([data-theme="light"]) .sd-offers .offer.tinted small { color: rgba(255, 255, 255, 0.9); }
-:root:root:not([data-theme="light"]) .sd-home .sd-offers .offer.tinted .chev { color: #c2410c; }
+/* ---------- dark theme: the ticket shape only; colours and hover effects stay the dark theme's own ---------- */
+@media (min-width: 520px) {
+  :root:not([data-theme="light"]) .sd-home .sd-offers .offer.tinted { border-radius: 30px 10px 30px 10px; padding-left: 5.4rem; position: relative; overflow: hidden; }
+  :root:not([data-theme="light"]) .sd-home .sd-offers .offer.tinted::after {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4.4rem; z-index: 0; pointer-events: none;
+    background: color-mix(in srgb, var(--yellow) 14%, transparent);
+    border-right: 2px dashed color-mix(in srgb, var(--sand-tone) 45%, transparent);
+  }
+  /* centred without transform, so the original icon hover animation still works */
+  :root:not([data-theme="light"]) .sd-home .sd-offers .offer.tinted .offer-ico { position: absolute; left: 0.75rem; top: calc(50% - 1.45rem); width: 2.9rem; height: 2.9rem; border-radius: 50%; }
+}
+@media (min-width: 1100px) {
+  :root:not([data-theme="light"]) .sd-home .sd-offers .offer.tinted {
+    padding-right: 8.6rem;
+    -webkit-mask: radial-gradient(circle 9px at 4.4rem 0, transparent 95%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle 9px at 4.4rem 100%, transparent 95%, #000) bottom / 100% 51% no-repeat;
+    mask: radial-gradient(circle 9px at 4.4rem 0, transparent 95%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle 9px at 4.4rem 100%, transparent 95%, #000) bottom / 100% 51% no-repeat;
+  }
+  :root:not([data-theme="light"]) .sd-home .sd-offers .offer.tinted::before { content: ""; position: absolute; right: 6.6rem; top: calc(50% - 48px); width: 48px; height: 96px; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='96' fill='%23e9bc8d' fill-opacity='.75'%3E%3Cpath d='M26 6l2.5 7.5L36 16l-7.5 2.5L26 26l-2.5-7.5L16 16l7.5-2.5zM14 68l1.8 5.2L21 75l-5.2 1.8L14 82l-1.8-5.2L7 75l5.2-1.8z'/%3E%3Ccircle cx='10' cy='34' r='2'/%3E%3Ccircle cx='32' cy='86' r='2.5'/%3E%3C/svg%3E") no-repeat; }
+  :root:not([data-theme="light"]) .sd-home .sd-offers .offer.tinted .doodle {
+    position: absolute; right: 3.6rem; bottom: auto; top: calc(50% - 29px); width: 58px; height: 58px;
+    box-sizing: border-box; padding: 12px; border-radius: 50%; overflow: visible; opacity: 0.85; stroke-width: 4.5;
+    background: color-mix(in srgb, var(--yellow) 14%, transparent);
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--yellow) 8%, transparent), 0 0 0 16px color-mix(in srgb, var(--yellow) 5%, transparent);
+  }
+  :root:not([data-theme="light"]) .sd-home .sd-offers .offer.tinted .chev {
+    position: absolute; right: 0.75rem; top: calc(50% - 0.95rem); display: grid; place-items: center; width: 1.9rem; height: 1.9rem;
+    border-radius: 50%; background: color-mix(in srgb, var(--yellow) 18%, transparent);
+  }
+  /* three across: smaller stamp, no sparkles */
+  :root:not([data-theme="light"]) .sd-home .sd-offers.three .offer.tinted { padding-right: 5.6rem; }
+  :root:not([data-theme="light"]) .sd-home .sd-offers.three .offer.tinted::before { display: none; }
+  :root:not([data-theme="light"]) .sd-home .sd-offers.three .offer.tinted .doodle { right: 2.7rem; width: 36px; height: 36px; top: calc(50% - 18px); padding: 8px; }
+  :root:not([data-theme="light"]) .sd-home .sd-offers.three .offer.tinted .chev { right: 0.45rem; width: 1.6rem; height: 1.6rem; top: calc(50% - 0.8rem); }
+}
+@media (max-width: 519px) {
+  :root:not([data-theme="light"]) .sd-home .sd-offers .offer.tinted .doodle {
+    position: absolute; top: 0.8rem; bottom: auto; right: 0.8rem; width: 38px; height: 38px;
+    box-sizing: border-box; padding: 8px; border-radius: 50%; overflow: visible; opacity: 0.85; stroke-width: 4.5;
+    background: color-mix(in srgb, var(--yellow) 14%, transparent);
+  }
+}
 
-/* ---------- dark theme: moving background (StudentBackdrop) ---------- */
-.dark-backdrop { display: none; }
-:root:not([data-theme="light"]) .dark-backdrop { display: contents; }
-.formulas, .flow { position: fixed; left: 0; right: 0; bottom: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-.formulas { top: 0; }
+/* ---------- moving background: floating formulas (components/FloatingFormulas) ---------- */
+.formulas { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .formula { position: absolute; top: 100%; white-space: nowrap; font-style: italic; color: rgba(242, 141, 91, 0.22); animation: formula-rise linear infinite; }
 .formula.f1 { color: rgba(255, 190, 90, 0.2); }
 .formula.f2 { color: rgba(233, 188, 141, 0.24); }
 .formula.f3 { color: rgba(255, 255, 255, 0.1); }
+/* light theme: deeper warm tones, or they vanish on the pale page */
+:root[data-theme="light"] .formula { color: rgba(194, 65, 12, 0.36); }
+:root[data-theme="light"] .formula.f1 { color: rgba(176, 110, 10, 0.42); }
+:root[data-theme="light"] .formula.f2 { color: rgba(138, 84, 64, 0.36); }
+:root[data-theme="light"] .formula.f3 { color: rgba(68, 34, 8, 0.22); }
 @keyframes formula-rise { from { transform: translateY(0); } to { transform: translateY(-115vh); } }
-.flow { height: 34vh; }
-.flow-wave { position: absolute; left: 0; bottom: 0; width: 200%; height: 100%; will-change: transform; animation: flow-slide 22s linear infinite; }
-.flow-wave path { stroke: rgba(242, 141, 91, 0.3); vector-effect: non-scaling-stroke; }
-.flow-wave.w2 { bottom: -8%; animation-duration: 34s; animation-direction: reverse; }
-.flow-wave.w2 path { stroke: rgba(255, 190, 90, 0.26); }
-.flow-wave.w3 { bottom: 6%; animation-duration: 48s; }
-.flow-wave.w3 path { stroke: rgba(233, 188, 141, 0.18); }
-@keyframes flow-slide { to { transform: translateX(-50%); } }
-:root[data-lite="1"] .flow { display: none; }
-@media (prefers-reduced-motion: reduce) { .flow-wave { animation: none; } }
 
 /* the picked subject on the CBSE page: every tile is the same orange, so mark it with a ring */
 .sd-offers .offer[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: -3px; }
