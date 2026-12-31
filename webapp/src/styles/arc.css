@@ -699,6 +699,7 @@ html[data-lite="1"] .arc-field { display: none; }
 @media (max-width: 350px) { .arc-brand b { display: none; } }
 @media (max-width: 600px) {
   .arc-hero { margin: 0.4rem 0.4rem 0; border-radius: 20px; padding-top: 7rem; }
+  .arc-hero .arc-cta { justify-content: center; }
   .arc-sec { padding: 2.75rem 0; }
   .arc-school-card { flex-direction: column; align-items: flex-start; }
   .arc-foot nav { grid-template-columns: repeat(2, 1fr); }
