@@ -79,7 +79,7 @@ export const PEOPLE: readonly TeamPerson[] = [
     tags: ["UI/UX", "Feedback", "Usability"],
     bio: "Reviews BoardPrep's layouts, user flows, and visual polish, providing actionable UI/UX feedback so every screen feels intuitive for students.",
     photo: "/team/pragyan-portrait-2.webp",
-    portfolio: "/team/pragyan-portfolio.pdf",
+    portfolio: "https://pragyan-prakhar.vercel.app",
     scale: 1.2,
     x: 76,
     y: 12,
