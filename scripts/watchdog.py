@@ -34,7 +34,7 @@ HOME = os.path.expanduser("~/watchdog")  # state.json (Friday reads it), report.
 MAX_REPAIRS = 3  # an hour; after that it only reports
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/"
 NVIDIA = "https://integrate.api.nvidia.com/v1"
-FREELLM = "http://127.0.0.1:31415/v1"  # FreeLLMAPI, when it is installed on this PC
+FREELLM = ("http://127.0.0.1:3001/v1", "http://127.0.0.1:31415/v1")  # FreeLLMAPI on this PC: Docker install, desktop app
 
 # Everything the AI may ask for. Log lines hold text that visitors typed, so its answer is never run, only looked up here.
 ACTIONS = {
@@ -46,6 +46,86 @@ ACTIONS = {
     "start_stopped_parts": [],  # filled in with the names when used
     "do_nothing": [],
 }
+
+
+# For the emails: part -> (its name, what it is for, what students notice while it is down)
+PARTS = {
+    SITE: ("the website", "the BoardPrep pages themselves", "Students cannot open the website."),
+    DB: ("the database", "where accounts, tests and answers are kept", "Students cannot sign in, open tests or save answers."),
+    LOGIN: ("the sign-in service", "it sends and checks the sign-in codes", "Students cannot sign in."),
+    REDIS: ("Redis", "a fast memory that keeps ready answers", "The website still works, but may be slower."),
+    f"supabase_rest_{SUPABASE}": ("the data service", "it carries data between the website and the database", "Pages cannot load or save."),
+    f"supabase_storage_{SUPABASE}": ("file storage", "it holds papers and other files", "Papers and files cannot be opened or uploaded."),
+    f"supabase_kong_{SUPABASE}": ("the database's front door", "every sign-in and data request passes through it", "Students cannot sign in or load their work."),
+    f"supabase_realtime_{SUPABASE}": ("live updates", "it refreshes screens by itself", "Screens may not refresh on their own."),
+    "tunnel": ("the internet link", "the tunnel that connects the school PC to the internet", "Students outside the school cannot open the website."),
+    "disk": ("the disk", "the PC's storage space", "Nothing yet. If it fills up, the website can stop saving."),
+    "docker": ("Docker", "the program that runs the website and the database", "The website and database are probably down."),
+}
+HAPPENED = {"stopped": "had stopped", "unhealthy": "was not working properly", "disk": "was almost full",
+            "tunnel": "was not letting people in from outside"}  # anything else: was not answering
+ASK_A_PERSON = {
+    "docker": "I cannot repair this myself. Someone needs to sign in to the school PC and run: sudo systemctl restart docker",
+    "tunnel": "Check that the internet works at the school. Then open Friday and press 13 (Start stopped).",
+    "disk": "Ask your developer to free some space on the school PC.",
+}
+
+
+def part(name):
+    helper = name.removeprefix("supabase_").split("_")[0]
+    return PARTS.get(name, (f"a helper tool ({helper})", "used by the developer only", "Students should not notice."))
+
+
+def parts_of(problem, commands):
+    """The parts of the system a problem is about."""
+    if problem == "stopped":
+        return list(commands[0][2:])
+    if problem.startswith("unhealthy "):
+        return [problem.split(" ", 1)[1]]
+    return [{"database": DB, "redis": REDIS, "website": SITE}.get(problem, problem)]
+
+
+def in_words(command):
+    """'docker restart x' as a sentence."""
+    if "prune" in command:
+        return "I removed old unused files to free space."
+    if command[0] == "systemctl":
+        return "I restarted the internet link."
+    names = " and ".join(part(name)[0] for name in command[2:])
+    return f"I {'started' if command[1] == 'start' else 'restarted'} {names}."
+
+
+def write_mail(confirmed, left, commands, used_up, words, now):
+    """The report as an email a person who does not know servers can follow. The first line is the subject."""
+    things = [(problem, name) for problem, (_, repair) in (left or confirmed).items() for name in parts_of(problem, repair)]
+    names = ", ".join(dict.fromkeys(part(name)[0] for _, name in things))
+    at = datetime.fromtimestamp(now)
+    when = f"{at:%I:%M %p}".lstrip("0") + f" on {at:%A}, {at.day} {at:%B}"
+    head = (f"At {when} something went wrong, and I could not fix it. Please look at it." if left else
+            f"At {when} something went wrong, and it is fixed now. You do not need to do anything.")
+    what = [f"  - {part(name)[0].capitalize()} {HAPPENED.get(problem.split()[0], 'was not answering')}. "
+            f"({part(name)[0].capitalize()} is {part(name)[1]}.)" for problem, name in things]
+    did = [f"  - {in_words(command)}" for command in commands] or [
+        "  - Nothing: I already tried 3 times in the last hour, and stopped so that I do not make it worse." if used_up else
+        "  - Nothing: this is something I am not allowed to repair."]
+    if not left:
+        todo = ["  Nothing."]
+    else:
+        todo = [f"  - {ASK_A_PERSON[kind]}" for kind in dict.fromkeys(problem.split()[0] for problem in left) if kind in ASK_A_PERSON] or [
+            "  - Open Friday on the school PC and press 13 (Start stopped).", "  - Still broken? Press 5 (Restart website)."]
+        todo.append("  - If that does not help, forward this email to your developer.")
+    return "\n".join([
+        f"BoardPrep {'needs your help' if left else 'is fixed'}: {names}",
+        "",
+        "Hello,", "", head, "",
+        "WHAT HAPPENED", *dict.fromkeys(what), "",
+        "WHAT IT MEANS FOR STUDENTS (while it lasts)", *dict.fromkeys(f"  - {part(name)[2]}" for _, name in things), "",
+        "WHAT I DID", *did, "",
+        "WHAT YOU NEED TO DO", *todo, "",
+        *(["WHY IT MAY HAVE HAPPENED (the AI's guess, so check it)", f"  {words}", ""] if words else []),
+        "Your BoardPrep watchdog, on the school PC", "",
+        "For the developer: " + "; ".join(text for text, _ in confirmed.values()) + ". Ran: " + ("; ".join(" ".join(c) for c in commands) or "nothing") + ".",
+    ])
 
 
 def run(*cmd):
@@ -174,8 +254,8 @@ def choose_ai(ask=input, secret=None):
                 save_ais(ais)
                 print("Removed.")
             return
-    local = status(FREELLM + "/models") is not None  # anything at all answering, even "key needed"
-    default, name = (FREELLM, "FreeLLMAPI on this PC") if local else (NVIDIA, "NVIDIA Nemotron")
+    local = next((url for url in FREELLM if status(url + "/models") in (200, 401)), None)  # 401 = "key needed"
+    default, name = (local, "FreeLLMAPI on this PC") if local else (NVIDIA, "NVIDIA Nemotron")
     print("FreeLLMAPI is running on this PC." if local else "FreeLLMAPI is not running on this PC.")
     url = ask(f"Address of the AI service, ending in /v1 (empty = {name}): ").strip() or default
     if not re.match(r"https://|http://(127\.0\.0\.1|localhost)[:/]", url):  # the key is never sent in the clear
@@ -269,7 +349,7 @@ def one_round(state, now, wait=time.sleep):
     if not confirmed:
         return None
     repairs = [at for at in state.get("repairs", []) if now - at < 3600]
-    tried = []
+    tried, ran = [], []
 
     def repair(commands):
         if not commands or len(repairs) >= MAX_REPAIRS:
@@ -277,6 +357,7 @@ def one_round(state, now, wait=time.sleep):
         repairs.append(now)
         for command in commands:
             tried.append(" ".join(command))
+            ran.append(command)
             run(*command)
         return True
 
@@ -297,18 +378,16 @@ def one_round(state, now, wait=time.sleep):
     fresh = [name for name in confirmed if now - mailed.get(name, 0) >= 3600]  # one mail per problem per hour
     if not fresh and not tried:
         return None
-    report = "\n".join([
+    write_line(" | ".join([  # one short line for report.log; Friday shows the last one
         f"BoardPrep watchdog, {datetime.fromtimestamp(now):%d %b %H:%M}",
         "Problem: " + "; ".join(text for text, _ in confirmed.values()),
-        "Tried: " + ("; ".join(tried) or ("nothing: already 3 repairs this hour" if len(repairs) >= MAX_REPAIRS else "nothing it may do")),
-        "Now: " + ("STILL BROKEN: " + "; ".join(text for text, _ in left.values()) if left else "working again"),
-        *([f"AI: {words}"] if words else []),
-    ])
-    write_line(report.replace("\n", " | "))
+        "Tried: " + ("; ".join(tried) or "nothing"),
+        "Now: " + ("STILL BROKEN" if left else "working again"),
+    ]))
     if not fresh:
         return None
     mailed.update(dict.fromkeys(fresh, now))
-    return report
+    return write_mail(confirmed, left, ran, len(repairs) >= MAX_REPAIRS and not ran, words, now)
 
 
 def write_line(text):
@@ -353,8 +432,8 @@ def send(report):
         return False
     message = EmailMessage()
     message["From"], message["To"] = mail["ADMIN_EMAIL"], to
-    message["Subject"] = "BoardPrep: " + ("working again" if "working again" in report else "needs attention")
-    message.set_content(report)
+    message["Subject"], _, body = report.partition("\n\n")
+    message.set_content(body)
     try:
         with smtplib.SMTP(mail["HOST"], int(mail["PORT"]), timeout=30) as server:
             server.starttls(context=ssl.create_default_context())
@@ -477,8 +556,8 @@ def check():
         choose_ai(lambda _: "1", lambda _: "")
     assert [ai["model"] for ai in own_ais()] == ["b"], "remove one, keep the rest"
     real_models, asked = models, []
-    for running, expected in ((401, FREELLM), (None, NVIDIA)):
-        status_was, globals()["status"] = status, lambda url: running
+    for running, expected in (({FREELLM[0]: 401}, FREELLM[0]), ({FREELLM[0]: 404, FREELLM[1]: 200}, FREELLM[1]), ({}, NVIDIA)):
+        status_was, globals()["status"] = status, lambda url: running.get(url.removesuffix("/models"))
         globals()["models"] = lambda url, key: asked.append(url) or []
         os.remove(os.path.join(HOME, "ai.json")) if os.path.exists(os.path.join(HOME, "ai.json")) else None
         answers_in = iter(["", ""])
@@ -518,13 +597,14 @@ def check():
             broken.add(problem)
             assert one_round(state, 10_000, lambda _: None) is None and not ran, "once is a hiccup"
             report = one_round(state, 10_060, lambda _: None)
-            assert ran == [command] and "working again" in report, (problem, ran, report)
+            assert ran == [command] and report.startswith("BoardPrep is fixed:") and "You do not need to do anything" in report, (problem, ran, report)
             ran.clear()
         state = {"ai": {"model": "m"}}
         broken.update({"website", "stuck"})
         one_round(state, 20_000, lambda _: None)
         report = one_round(state, 20_060, lambda _: None)
-        assert ran == [f"docker restart {SITE}", f"docker restart {LOGIN}"] and "STILL BROKEN" in report and "login service hung" in report, report
+        assert ran == [f"docker restart {SITE}", f"docker restart {LOGIN}"] and report.startswith("BoardPrep needs your help: the website") and "Press 5" in report and "login service hung" in report, report
+        assert "I restarted the website." in report and "I restarted the sign-in service." in report and "Students cannot open" in report, report
         ran.clear()
         assert one_round(state, 20_120, lambda _: None) is None and len(ran) == 1, "third repair, no second mail"
         assert one_round(state, 20_180, lambda _: None) is None and len(ran) == 1, "no fourth repair in an hour"
@@ -543,6 +623,12 @@ def check():
         assert not os.listdir(HOME), "the key must not go over plain http"
         shutil.rmtree(HOME)
         HOME = real[4]
+    stopped = {"stopped": ("x", [("docker", "start", REDIS, f"supabase_studio_{SUPABASE}")])}
+    mail = write_mail(stopped, {}, stopped["stopped"][1], False, "", 0)
+    assert "Redis had stopped" in mail and "a helper tool (studio)" in mail.lower() and "I started Redis and a helper tool (studio)." in mail, mail
+    down = {"docker": ("x", [])}
+    mail = write_mail(down, down, [], False, "", 0)
+    assert "sudo systemctl restart docker" in mail and "not allowed to repair" in mail, mail
     dirty = redact("mail a.b@school.com from 203.0.113.9 password=hunter2 Bearer abc.def eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIx.sig otp: 123456")
     assert not re.search(r"school\.com|203\.0|hunter2|abc\.def|eyJ|123456", dirty), dirty
     print("watchdog self-check passed")
@@ -557,7 +643,10 @@ if __name__ == "__main__":
     elif len(args) == 2 and args[0] == "email" and re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", args[1]):
         os.makedirs(HOME, mode=0o700, exist_ok=True)
         save("config.json", {"to": args[1]})
-        print("Test mail sent." if send("BoardPrep watchdog, test: it is working again.") else "Saved, but the test mail could not be sent.")
+        example = write_mail({"redis": ("Redis does not answer", ACTIONS["restart_redis"])}, {}, ACTIONS["restart_redis"], False, "", time.time())
+        subject, _, body = example.partition("\n\n")
+        example = f"EXAMPLE, nothing is wrong. {subject}\n\nThis is only an example of what a report looks like.\n\n{body}"
+        print("Example mail sent." if send(example) else "Saved, but the example mail could not be sent.")
     elif args == ["ai"]:
         choose_ai()
     elif args == ["ai", "off"]:
