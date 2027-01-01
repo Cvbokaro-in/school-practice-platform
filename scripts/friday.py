@@ -456,13 +456,21 @@ def update_pc():
     print(f"{G}Updates installed.{X}" if done == 0 else f"{R}The update did not finish. Read the lines above.{X}")
 
 
-def set_ai():
-    """Which AI the night watchdog asks, and its key. The watchdog does the asking and keeps the key; Friday never sees it."""
+def watchdog(command):
+    """Run one of the night watchdog's own commands: it holds the AI keys and writes the history."""
     program = os.path.expanduser("~/.local/bin/boardprep-watchdog")
     if not os.path.exists(program):
         print(f"{R}The night watchdog is not installed.{X}")
         return
-    show("python3", program, "ai")
+    show("python3", program, command)
+
+
+def set_ai():
+    watchdog("ai")
+
+
+def watchdog_history():
+    watchdog("history")
 
 
 def site_closed():
@@ -779,7 +787,7 @@ MEANINGS = [
         ("Internet", "time to reach the internet and back. Under 100 ms is good"),
         ("Busy now", "the two programs using the most processor time, 100% = one whole core (only in a taller window)"),
         ("Slowest", "the slowest request of the last minute (only in a taller window)"),
-        ("AI and robot", "green: the night watchdog runs and its AI answers. It repairs the website by itself and emails a report")]),
+        ("AI and the cup", "green: the night watchdog runs and its AI answers. It repairs the website by itself and emails a report")]),
     ("RESTARTS OF THE PC", [
         ("A line", "when the PC came back on, how long it was off, and why. The newest is at the bottom; the mouse wheel shows older ones"),
         ("suddenly", "the PC had no time to write down why: a power cut, a pulled plug or a held power button")]),
@@ -825,6 +833,7 @@ MENU = [
     ("Close or open the website to visitors", close_or_open),
     ("Install the PC's waiting updates", update_pc),
     ("Choose the AI of the night watchdog and add its key", set_ai),
+    ("What the night watchdog found and did, and when", watchdog_history),
 ]
 
 
@@ -832,7 +841,7 @@ MENU = [
 BUTTONS = ["Full status", "What is new", "Update website", "Undo update", "Restart website", "Website log",
            "Cache details", "Empty cache", "Speed & errors", "Addresses", "Load per part", "Busy programs",
            "Start stopped", "Restart PC", "Shut down PC", "What it means",
-           "Close / open", "Update PC", "AI key"]
+           "Close / open", "Update PC", "AI key", "History"]
 ASKS = {3, 4, 5, 8, 13, 14, 15, 17, 18}
 
 
@@ -1225,14 +1234,58 @@ def ai_status():
         return False, "watchdog not installed"
 
 
-def robot(t, active):
-    """Friday's helper: it blinks and steps while the AI is on, and sleeps when it is off."""
-    color = C if active else "\033[38;5;245m"
+# The watchdog's mascot, a takeaway coffee cup with its thumb up: one letter a pixel, '.' is empty.
+CUP = ["........................",
+       "........................",
+       "......DDDDDDDDDDDD......",
+       "......DddddddddDDD......",
+       "....DDDDDDDDDDDDDDDD....",
+       "....DddddddddddddDDD....",
+       ".....CCCCCCCCCCCCCc.....",
+       ".....CCBBCCCCCCBBCc.....",
+       ".HH..CWKKCCCCCCWKKc.....",
+       ".HH..CKKKCCCCCCKKKc.....",
+       "HHHH.CPPCCRRRRCCPPc.....",
+       "HccH.CCCCCCTTCCCCCc.....",
+       "HHHH.SSsSSsSSsSSsSSAA...",
+       "..AA.SSsSSBBBBSSsSS.AA..",
+       "...AAASsSBbbbbBSsS..AA..",
+       "......SsSBBbBBBSsS.HH...",
+       "......SsSSBBBBSSsSHH....",
+       "......CCCCCCCCCCCc......",
+       "........AA....AA........",
+       "......FFFF....FFFF......",
+       ".....LLLFF....FFLLL.....",
+       ".....LLLLL....LLLLL....."]
+PAINT = {"D": (92, 45, 28), "d": (135, 72, 42), "C": (246, 224, 186), "c": (220, 192, 150), "B": (98, 52, 28), "b": (228, 188, 138),
+         "K": (52, 28, 18), "W": (255, 252, 244), "P": (240, 155, 145), "R": (165, 45, 40), "T": (235, 112, 100), "S": (178, 118, 68),
+         "s": (148, 94, 52), "A": (112, 60, 32), "H": (240, 212, 168), "F": (138, 76, 40), "L": (240, 226, 198), "M": (205, 205, 210)}
+
+
+def mascot_pixels(t, active):
+    """The cup at this moment, as rows of colours (None = nothing there). Awake it blinks and steams; asleep it is grey."""
     tick = int(t * 2)
-    tip = f"{G}●{color}" if active and tick % 2 else "○"
-    eyes = "◉ ◉" if active and tick % 8 else "─ ─"
-    legs = "╰─┬─┬─╯" if active and tick % 4 > 1 else "╰┬───┬╯"
-    return [f"{color}     {tip}{X}", f"{color}  ╭──┴──╮{X}", f"{color}  │ {eyes} │{'' if active else '  z z'}{X}", f"{color}  {legs}{X}"]
+    grid = [list(row) for row in CUP]
+    if not active or tick % 8 == 0:  # eyes shut: only the lower line stays
+        grid[8] = ["C" if letter in "WK" else letter for letter in grid[8]]
+    if active:
+        for x in (9, 14):
+            grid[tick % 2][x] = grid[1 - tick % 2][x + 1] = "M"
+    paint = PAINT if active else {letter: (int(sum(rgb) / 4),) * 3 for letter, rgb in PAINT.items()}
+    return [[paint.get(pixel) for pixel in row] for row in grid]
+
+
+def mascot(t, active):
+    """The cup as terminal lines: a half block shows two pixels, one above the other."""
+    pixels, lines = mascot_pixels(t, active), []
+    ink = lambda layer, rgb: f"\033[{layer};2;{rgb[0]};{rgb[1]};{rgb[2]}m"
+    for upper, lower in zip(pixels[::2], pixels[1::2]):
+        lines.append("".join(" " if not top and not bottom else
+                             f"{ink(38, top or bottom)}{ink(48, bottom) if top and bottom else ''}{'▀' if top else '▄'}{X}"
+                             for top, bottom in zip(upper, lower)))
+    if not active:
+        lines[3] += "  z z"
+    return lines
 
 
 def trends(size, rows, t=0.0):
@@ -1256,8 +1309,7 @@ def trends(size, rows, t=0.0):
             lines.append(f"  and {len(packages) - len(shown)} more")
     active, words = ai_status()
     badge = fit(f"{G}● AI ACTIVE{X}  {words}" if active else f"{R}● AI NOT ACTIVE{X}  {words}", size).rstrip()
-    last = read(os.path.join(WATCHDOG, "report.log")).strip().rsplit("\n", 1)[-1].replace("BoardPrep watchdog, ", "")
-    block = [badge, *([fit(f"  last: {last}", size).rstrip()] if last else []), *robot(t, active)]
+    block = [badge, *mascot(t, active)]  # what happened and when is behind the History button
     if rows - len(lines) >= len(block):
         lines += [""] * (rows - len(lines) - len(block)) + block  # at the bottom
     elif rows > len(lines):
@@ -1482,8 +1534,11 @@ def check_panel():
             json.dump({"time": time.time(), "ai": {"model": "gemini-x"}, "paused": ""}, f)
         assert ai_status() == (True, "gemini-x")
         box = [ANSI.sub("", line) for line in trends(TRENDS, 20, 1.0)]
-        assert "AI ACTIVE  gemini-x" in "\n".join(box) and "╭──┴──╮" in box[-3] and len(box) == 20 and all(len(line) <= TRENDS for line in box), box
-        assert robot(0, True) != robot(0.5, True), "it must move"
+        art = [ANSI.sub("", line) for line in mascot(1.0, True)]
+        assert "AI ACTIVE  gemini-x" in "\n".join(box) and box[-len(art):] == art and len(box) == 20 and all(len(line) <= TRENDS for line in box), box
+        assert mascot(0, True) != mascot(0.5, True), "it must move"
+        assert {len(row) for row in CUP} == {24} and set("".join(CUP)) <= {".", *PAINT} and len(CUP) % 2 == 0
+        assert all(r == g == b for row in mascot_pixels(0, False) for r, g, b in filter(None, row)), "asleep it is grey"
     finally:
         shutil.rmtree(WATCHDOG)
         WATCHDOG = real_watchdog
