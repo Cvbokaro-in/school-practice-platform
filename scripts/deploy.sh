@@ -230,4 +230,9 @@ if [[ -f "$HOME/fun/server.py" ]]; then
   install -m 644 "$ROOT/scripts/server.py" "$HOME/fun/server.py" && echo "Server scene updated." || echo "Could not update the server scene." >&2
 fi
 
+# The night watchdog too, only where it was installed (python3 scripts/watchdog.py install).
+if [[ -f "$HOME/.local/bin/boardprep-watchdog" ]]; then
+  install -m 755 "$ROOT/scripts/watchdog.py" "$HOME/.local/bin/boardprep-watchdog" && echo "Watchdog updated." || echo "Could not update the watchdog." >&2
+fi
+
 echo "Deploy finished. The new version is live on port ${LIVE_PORT}."

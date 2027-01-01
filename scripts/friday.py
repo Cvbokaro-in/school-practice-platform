@@ -456,6 +456,15 @@ def update_pc():
     print(f"{G}Updates installed.{X}" if done == 0 else f"{R}The update did not finish. Read the lines above.{X}")
 
 
+def set_ai():
+    """Which AI the night watchdog asks, and its key. The watchdog does the asking and keeps the key; Friday never sees it."""
+    program = os.path.expanduser("~/.local/bin/boardprep-watchdog")
+    if not os.path.exists(program):
+        print(f"{R}The night watchdog is not installed.{X}")
+        return
+    show("python3", program, "ai")
+
+
 def site_closed():
     """True when visitors get the closed page, False when the site is open, None when this website cannot be asked or cannot close."""
     # closed.mjs is missing in a version from before this button (an undone update): the file alone would close nothing
@@ -769,7 +778,8 @@ MEANINGS = [
         ("Web RAM", "memory the website program uses"),
         ("Internet", "time to reach the internet and back. Under 100 ms is good"),
         ("Busy now", "the two programs using the most processor time, 100% = one whole core (only in a taller window)"),
-        ("Slowest", "the slowest request of the last minute (only in a taller window)")]),
+        ("Slowest", "the slowest request of the last minute (only in a taller window)"),
+        ("AI and robot", "green: the night watchdog runs and its AI answers. It repairs the website by itself and emails a report")]),
     ("RESTARTS OF THE PC", [
         ("A line", "when the PC came back on, how long it was off, and why. The newest is at the bottom; the mouse wheel shows older ones"),
         ("suddenly", "the PC had no time to write down why: a power cut, a pulled plug or a held power button")]),
@@ -814,6 +824,7 @@ MENU = [
     ("What every number on the screen means", explain),
     ("Close or open the website to visitors", close_or_open),
     ("Install the PC's waiting updates", update_pc),
+    ("Choose the AI of the night watchdog and add its key", set_ai),
 ]
 
 
@@ -821,7 +832,7 @@ MENU = [
 BUTTONS = ["Full status", "What is new", "Update website", "Undo update", "Restart website", "Website log",
            "Cache details", "Empty cache", "Speed & errors", "Addresses", "Load per part", "Busy programs",
            "Start stopped", "Restart PC", "Shut down PC", "What it means",
-           "Close / open", "Update PC"]
+           "Close / open", "Update PC", "AI key"]
 ASKS = {3, 4, 5, 8, 13, 14, 15, 17, 18}
 
 
@@ -1197,8 +1208,35 @@ def note_today():
     _now["updates"] = str(len(_now["packages"])) if listed else None  # apt always prints a heading: nothing at all = it failed
 
 
-def trends(size, rows):
-    """The panel beside the log: today's numbers."""
+WATCHDOG = os.path.expanduser("~/watchdog")  # written by scripts/watchdog.py
+
+
+def ai_status():
+    """(active, which AI or why not): is the night watchdog running, and can it reach its AI."""
+    try:
+        state = json.loads(read(os.path.join(WATCHDOG, "state.json")))
+        if time.time() - state["time"] > 600:
+            return False, "watchdog has stopped"
+        if state.get("paused"):
+            return False, "watchdog is paused"
+        model = state["ai"]["model"]
+        return (True, model) if model else (False, "the AI does not answer")
+    except (ValueError, KeyError, TypeError):
+        return False, "watchdog not installed"
+
+
+def robot(t, active):
+    """Friday's helper: it blinks and steps while the AI is on, and sleeps when it is off."""
+    color = C if active else "\033[38;5;245m"
+    tick = int(t * 2)
+    tip = f"{G}●{color}" if active and tick % 2 else "○"
+    eyes = "◉ ◉" if active and tick % 8 else "─ ─"
+    legs = "╰─┬─┬─╯" if active and tick % 4 > 1 else "╰┬───┬╯"
+    return [f"{color}     {tip}{X}", f"{color}  ╭──┴──╮{X}", f"{color}  │ {eyes} │{'' if active else '  z z'}{X}", f"{color}  {legs}{X}"]
+
+
+def trends(size, rows, t=0.0):
+    """The panel beside the log: today's numbers, and at the bottom the night watchdog's AI."""
     if size < 40:
         return [""] * rows
     known, today = _now.get, _now.get("today") or "?"
@@ -1216,6 +1254,14 @@ def trends(size, rows):
         lines += ["", f"{B}{C}Waiting updates{X}", *(fit(f"  {name}  {version}", size).rstrip() for name, version in shown)]
         if len(shown) < len(packages):
             lines.append(f"  and {len(packages) - len(shown)} more")
+    active, words = ai_status()
+    badge = fit(f"{G}● AI ACTIVE{X}  {words}" if active else f"{R}● AI NOT ACTIVE{X}  {words}", size).rstrip()
+    last = read(os.path.join(WATCHDOG, "report.log")).strip().rsplit("\n", 1)[-1].replace("BoardPrep watchdog, ", "")
+    block = [badge, *([fit(f"  last: {last}", size).rstrip()] if last else []), *robot(t, active)]
+    if rows - len(lines) >= len(block):
+        lines += [""] * (rows - len(lines) - len(block)) + block  # at the bottom
+    elif rows > len(lines):
+        lines.append(badge)
     return (lines + [""] * rows)[:rows]
 
 
@@ -1427,6 +1473,20 @@ def check_panel():
         assert len(box) == rows and all(len(line) <= TRENDS for line in box) and ("libssl3t64" in "".join(box)) == (rows > 9), box
     assert "more" in "".join(trends(TRENDS, 12))
     del _now["packages"]
+    global WATCHDOG
+    import tempfile
+    real_watchdog, WATCHDOG = WATCHDOG, tempfile.mkdtemp()
+    try:
+        assert ai_status() == (False, "watchdog not installed")
+        with open(os.path.join(WATCHDOG, "state.json"), "w") as f:
+            json.dump({"time": time.time(), "ai": {"model": "gemini-x"}, "paused": ""}, f)
+        assert ai_status() == (True, "gemini-x")
+        box = [ANSI.sub("", line) for line in trends(TRENDS, 20, 1.0)]
+        assert "AI ACTIVE  gemini-x" in "\n".join(box) and "╭──┴──╮" in box[-3] and len(box) == 20 and all(len(line) <= TRENDS for line in box), box
+        assert robot(0, True) != robot(0.5, True), "it must move"
+    finally:
+        shutil.rmtree(WATCHDOG)
+        WATCHDOG = real_watchdog
     good = {"ms": 40, "outside": True, "database": True, "redis": {"db0": "keys=4,expires=1", "keyspace_hits": "3", "keyspace_misses": "1"}, "parts": (3, 3), "signed_in": [("student", 2)],
             "active": [], "cpu": 5, "ram": 20, "disk": 30, "temp": 45, "ram_gb": "13.9/15.0 GB", "disk_gb": "873/913 GB"}
     nothing = {**dict.fromkeys(good), "disk": 99}
@@ -1461,7 +1521,7 @@ def check_panel():
     assert stop_cause("The system will reboot now!\nJournal stopped") == "restart command" and stop_cause("The system will power off now!") == "shut down command"
     assert stop_cause("Dec 30 pc sudo[9]: ravi : TTY=pts/1 ; COMMAND=/usr/sbin/shutdown -r now\nThe system will reboot now!") == "restart command by ravi"
     assert len(BUTTONS) == len(MENU) and len(grid(0, 81)) == 5 and all(width(row) <= 81 for row in grid(5, 81))
-    assert move("2", *move("1", 0, "")) == (11, "12") and move("9", *move("1", 0, "")) == (8, "9") and move("\033[A", 0, "")[0] == 0
+    assert move("2", *move("1", 0, "")) == (11, "12") and move("9", *move("1", 0, "")) == (18, "19") and move("9", *move("2", 0, "")) == (8, "9") and move("\033[A", 0, "")[0] == 0
     assert "\x1b" not in log_line('{"time":"2026-12-31T07:38:46Z","level":"warn","msg":"waf","path":"\\u001b]0;x"}').replace(Y, "").replace(X, "")
     assert "ok" in log_line('{"time":"2026-12-31T07:38:46Z","msg":"request","method":"GET","route":"/a","status":200,"ms":5}')
 
@@ -1640,7 +1700,7 @@ if __name__ == "__main__":
     if args == ["trends"]:
         for note, wait in ((note_speeds, 1), (note_requests, 5), (note_internet, 10), (note_today, 30)):
             keep_noting(note, wait)
-        live(lambda t: trends(*shutil.get_terminal_size()), list, 0.5)
+        live(lambda t: trends(*shutil.get_terminal_size(), t), list, 0.5)
     if args == ["restarts"]:
         print("\n".join(restarts()), end="" if os.environ.get("TMUX") else "\n", flush=True)
         sys.exit()
