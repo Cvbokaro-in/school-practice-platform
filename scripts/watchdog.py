@@ -18,6 +18,7 @@ import smtplib
 import ssl
 import subprocess
 import sys
+import textwrap
 import time
 import urllib.error
 import urllib.request
@@ -128,10 +129,10 @@ def write_mail(confirmed, left, commands, used_up, words, now):
     ])
 
 
-def run(*cmd):
+def run(*cmd, input=None):
     """(exit code, output and errors)."""
     try:
-        done = subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=180)
+        done = subprocess.run(cmd, input=input, capture_output=True, text=True, errors="replace", timeout=180)
         return done.returncode, (done.stdout + done.stderr).strip()
     except (OSError, subprocess.SubprocessError) as error:
         return 1, str(error)
@@ -222,7 +223,10 @@ def models(url, key):
 
 
 def pick_model(names, ask):
-    """A number picks from the list, other words shorten it. Without a list the name is typed. '' = give up."""
+    """"auto" is taken by itself: the service then picks a working model. Otherwise a number picks from the list,
+    other words search it, and '' = give up."""
+    if "auto" in names:
+        return "auto"
     if not names:
         return ask("Model name, exactly as the service writes it: ").strip()
     shown = names
@@ -361,13 +365,15 @@ def one_round(state, now, wait=time.sleep):
             run(*command)
         return True
 
-    left, words = confirmed, ""
+    left, words, asked = confirmed, "", ""
     if any([repair(commands) for _, commands in confirmed.values()]):
         wait(60)
         left = find_problems()
     model = state.get("ai", {}).get("model")
     if left and model and "docker" not in left:
         action, words = ask_ai([text for text, _ in left.values()])
+        if words or action != "do_nothing":
+            asked = f"chose {action.replace('_', ' ')}. {words}"
         stopped = ours("--filter", "status=exited") if action == "start_stopped_parts" else []
         if repair([("docker", "start", *stopped)] if stopped else ACTIONS[action]):
             wait(60)
@@ -383,11 +389,74 @@ def one_round(state, now, wait=time.sleep):
         "Problem: " + "; ".join(text for text, _ in confirmed.values()),
         "Tried: " + ("; ".join(tried) or "nothing"),
         "Now: " + ("STILL BROKEN" if left else "working again"),
+        *([f"AI: {clean(asked)}"] if asked else []),
     ]))
     if not fresh:
         return None
     mailed.update(dict.fromkeys(fresh, now))
     return write_mail(confirmed, left, ran, len(repairs) >= MAX_REPAIRS and not ran, words, now)
+
+
+def clean(text):
+    """One plain line: an AI's answer must not break the log's columns or send codes to the terminal."""
+    return "".join(letter if letter.isprintable() and letter != "|" else " " for letter in text)
+
+
+def recorded():
+    """The lines of report.log that are a problem."""
+    try:
+        with open(os.path.join(HOME, "report.log"), encoding="utf-8") as f:
+            return [line for line in f.read().split("\n") if " | Problem: " in line]
+    except OSError:
+        return []
+
+
+def event(line):
+    """One line of report.log in plain words: (when, problem, what was done, what the AI said, fixed or not)."""
+    head, *rest = [clean(field) for field in line.split(" | ")]
+    fields = dict(field.split(": ", 1) for field in rest if ": " in field)
+    problem, tried, fixed = fields.get("Problem", "?"), fields.get("Tried", "nothing"), fields.get("Now") == "working again"
+    for name, (friendly, *_) in PARTS.items():
+        if "-" in name:  # a container's name
+            problem = problem.replace(name, friendly)
+    done = " ".join(in_words(command.split()) for command in tried.split("; ") if command != "nothing") or "Nothing was done."
+    ai = fields.get("AI") or ("Not needed, the usual repair worked." if fixed else "Was not asked, or did not answer.")
+    return head.removeprefix("BoardPrep watchdog, "), problem, done, ai, fixed
+
+
+def history(entries=15):
+    """When, what broke, what was done, what the AI said, how it ended. Newest at the bottom."""
+    lines = recorded()
+    if not lines:
+        print("Nothing has gone wrong since the watchdog was installed.")
+        return
+    print(f"{len(lines)} problem(s) recorded. Showing the last {min(entries, len(lines))}, the newest at the bottom.")
+    for when, problem, done, ai, fixed in map(event, lines[-entries:]):
+        print(f"\n{when}   {'FIXED' if fixed else 'NOT FIXED'}")
+        for label, value in (("Problem", problem), ("Done", done), ("AI", ai)):
+            print(textwrap.fill(value, 100, initial_indent=f"  {label:<9}", subsequent_indent=" " * 11))
+
+
+# The history in the website's database, in a schema of its own that the website's API does not serve.
+SQL = """create schema if not exists watchdog;
+create table if not exists watchdog.history (at timestamptz not null, problem text not null, done text not null,
+  ai text not null, fixed boolean not null, unique (at, problem));
+insert into watchdog.history values (:'at', :'problem', :'done', :'ai', :'fixed') on conflict do nothing;
+"""
+
+
+def store(state, now):
+    """Copy new lines of report.log into the database. The file stays, as it also works while the database is down."""
+    for line in recorded()[state.get("stored", 0):]:
+        when, problem, done, ai, fixed = event(line)
+        at = datetime.strptime(f"{now.year} {when}", "%Y %d %b %H:%M")
+        if at > now:  # a December line read in January
+            at = at.replace(year=now.year - 1)
+        values = {"at": at.astimezone().isoformat(), "problem": problem, "done": done, "ai": ai, "fixed": "true" if fixed else "false"}
+        options = [part for name, value in values.items() for part in ("-v", f"{name}={value}")]  # psql quotes them itself
+        if run("docker", "exec", "-i", DB, "psql", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", *options, input=SQL)[0]:
+            return  # the database is down: tried again next minute
+        state["stored"] = state.get("stored", 0) + 1
 
 
 def write_line(text):
@@ -483,6 +552,7 @@ def main():
         if report:
             state["unsent"] = [*state.get("unsent", []), report][-5:]
     state["unsent"] = [report for report in state.get("unsent", []) if not send(report)]  # no internet: tried again next minute
+    store(state, datetime.now())
     state["time"] = time.time()
     save("state.json", state)
 
@@ -618,6 +688,7 @@ def check():
     with contextlib.redirect_stdout(io.StringIO()):
         assert pick_model(["a/llama", "nvidia/nemotron-a", "nvidia/nemotron-b"], lambda _: next(answers)) == "nvidia/nemotron-b"
         assert pick_model(["x"], lambda _: "") == "" and pick_model([], lambda _: " m ") == "m"
+        assert pick_model(["a", "auto"], lambda _: 1 / 0) == "auto", "auto needs no question"
         HOME = tempfile.mkdtemp()
         choose_ai(lambda _: "http://example.com/v1", lambda _: "k")
         assert not os.listdir(HOME), "the key must not go over plain http"
@@ -629,6 +700,34 @@ def check():
     down = {"docker": ("x", [])}
     mail = write_mail(down, down, [], False, "", 0)
     assert "sudo systemctl restart docker" in mail and "not allowed to repair" in mail, mail
+    import contextlib
+    import io
+
+    HOME = tempfile.mkdtemp()
+    with contextlib.redirect_stdout(io.StringIO()) as shown:
+        history()
+        write_line(f"BoardPrep watchdog, 01 Jan 16:18 | Problem: Stopped: {REDIS} | Tried: docker start {REDIS} | Now: working again")
+        write_line("BoardPrep watchdog, 02 Jan 03:00 | Problem: The website does not answer | Tried: nothing | Now: STILL BROKEN | AI: " + clean("a|b\x1b[2J"))
+        history()
+    said = shown.getvalue()
+    assert "Nothing has gone wrong" in said and "Problem  Stopped: Redis" in said and "I started Redis." in said, said
+    assert "NOT FIXED" in said and "a b [2J" in said and "\x1b" not in said and "Not needed" in said, said
+    sent, down, state = [], [True], {}
+
+    def database(*cmd, input=None):
+        sent.append(cmd)
+        return int(down[0]), ""
+
+    real_run, run = run, database
+    store(state, datetime(2027, 1, 3))
+    assert not state.get("stored") and len(sent) == 1, "database down: kept for later"
+    down[0] = False
+    store(state, datetime(2027, 1, 3))
+    store(state, datetime(2027, 1, 3))
+    assert state["stored"] == 2 and len(sent) == 3 and "problem=Stopped: Redis" in sent[1] and "fixed=false" in sent[2], (state, sent)
+    run = real_run
+    shutil.rmtree(HOME)
+    HOME = real[4]
     dirty = redact("mail a.b@school.com from 203.0.113.9 password=hunter2 Bearer abc.def eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIx.sig otp: 123456")
     assert not re.search(r"school\.com|203\.0|hunter2|abc\.def|eyJ|123456", dirty), dirty
     print("watchdog self-check passed")
@@ -649,6 +748,8 @@ if __name__ == "__main__":
         print("Example mail sent." if send(example) else "Saved, but the example mail could not be sent.")
     elif args == ["ai"]:
         choose_ai()
+    elif args == ["history"]:
+        history()
     elif args == ["ai", "off"]:
         if os.path.exists(os.path.join(HOME, "ai.json")):
             os.remove(os.path.join(HOME, "ai.json"))
