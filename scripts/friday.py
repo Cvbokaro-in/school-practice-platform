@@ -833,7 +833,7 @@ MENU = [
     ("Close or open the website to visitors", close_or_open),
     ("Install the PC's waiting updates", update_pc),
     ("Choose the AI of the night watchdog and add its key", set_ai),
-    ("What the night watchdog found and did, and when", watchdog_history),
+    ("What the night watchdog did, and ask the AI about the server", watchdog_history),
 ]
 
 
@@ -1238,25 +1238,19 @@ def ai_status():
 CUP = ["........................",
        "........................",
        "......DDDDDDDDDDDD......",
-       "......DddddddddDDD......",
        "....DDDDDDDDDDDDDDDD....",
-       "....DddddddddddddDDD....",
-       ".....CCCCCCCCCCCCCc.....",
        ".....CCBBCCCCCCBBCc.....",
        ".HH..CWKKCCCCCCWKKc.....",
        ".HH..CKKKCCCCCCKKKc.....",
        "HHHH.CPPCCRRRRCCPPc.....",
        "HccH.CCCCCCTTCCCCCc.....",
-       "HHHH.SSsSSsSSsSSsSSAA...",
-       "..AA.SSsSSBBBBSSsSS.AA..",
-       "...AAASsSBbbbbBSsS..AA..",
-       "......SsSBBbBBBSsS.HH...",
+       "HHHH.SSsSSsSSsSSsSS.AA..",
+       ".AA..SSsSSBBBBSSsSS..AA.",
+       "..AAASsSBbbbbBSsS...AA..",
        "......SsSSBBBBSSsSHH....",
        "......CCCCCCCCCCCc......",
        "........AA....AA........",
-       "......FFFF....FFFF......",
-       ".....LLLFF....FFLLL.....",
-       ".....LLLLL....LLLLL....."]
+       ".....LLLFF....FFLLL....."]
 PAINT = {"D": (92, 45, 28), "d": (135, 72, 42), "C": (246, 224, 186), "c": (220, 192, 150), "B": (98, 52, 28), "b": (228, 188, 138),
          "K": (52, 28, 18), "W": (255, 252, 244), "P": (240, 155, 145), "R": (165, 45, 40), "T": (235, 112, 100), "S": (178, 118, 68),
          "s": (148, 94, 52), "A": (112, 60, 32), "H": (240, 212, 168), "F": (138, 76, 40), "L": (240, 226, 198), "M": (205, 205, 210)}
@@ -1267,7 +1261,7 @@ def mascot_pixels(t, active):
     tick = int(t * 2)
     grid = [list(row) for row in CUP]
     if not active or tick % 8 == 0:  # eyes shut: only the lower line stays
-        grid[8] = ["C" if letter in "WK" else letter for letter in grid[8]]
+        grid[5] = ["C" if letter in "WK" else letter for letter in grid[5]]
     if active:
         for x in (9, 14):
             grid[tick % 2][x] = grid[1 - tick % 2][x + 1] = "M"
@@ -1537,6 +1531,7 @@ def check_panel():
         art = [ANSI.sub("", line) for line in mascot(1.0, True)]
         assert "AI ACTIVE  gemini-x" in "\n".join(box) and box[-len(art):] == art and len(box) == 20 and all(len(line) <= TRENDS for line in box), box
         assert mascot(0, True) != mascot(0.5, True), "it must move"
+        assert [ANSI.sub("", line) for line in trends(TRENDS, 15, 1.0)][-len(art):] == art, "the box on the school PC is 15 lines"
         assert {len(row) for row in CUP} == {24} and set("".join(CUP)) <= {".", *PAINT} and len(CUP) % 2 == 0
         assert all(r == g == b for row in mascot_pixels(0, False) for r, g, b in filter(None, row)), "asleep it is grey"
     finally:
