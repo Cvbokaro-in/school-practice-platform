@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --import ./tests/setup.mjs --experimental-strip-types --test tests/adminKey.test.mts tests/aiScan.test.ts tests/announcementExpiry.test.mts tests/clientCacheSync.test.mts tests/doubts_and_tutor.test.ts tests/failedSaves.test.mts tests/humanCheck.test.mts tests/mathText.test.ts tests/mocks_and_scoring.test.ts tests/qotd.test.mts tests/rateLimit.test.mts tests/serverCache.test.mts tests/redisCache.test.mts tests/supabaseUrl.test.mts tests/directDatabase.test.mts tests/staffTime.test.mts tests/publicKeys.test.mts tests/leaderboardFiller.test.mts tests/submitOnce.test.mts tests/progress.test.mts tests/geminiKey.test.mts tests/schoolLoad.test.mts tests/lampPhysics.test.mts tests/routes.test.mts tests/docxText.test.mts tests/hearts.test.mts",
+    "test": "node --import ./tests/setup.mjs --experimental-strip-types --test tests/adminKey.test.mts tests/aiScan.test.ts tests/announcementExpiry.test.mts tests/clientCacheSync.test.mts tests/doubts_and_tutor.test.ts tests/failedSaves.test.mts tests/humanCheck.test.mts tests/mathText.test.ts tests/mocks_and_scoring.test.ts tests/qotd.test.mts tests/rateLimit.test.mts tests/serverCache.test.mts tests/redisCache.test.mts tests/supabaseUrl.test.mts tests/directDatabase.test.mts tests/staffTime.test.mts tests/publicKeys.test.mts tests/leaderboardFiller.test.mts tests/submitOnce.test.mts tests/progress.test.mts tests/geminiKey.test.mts tests/schoolLoad.test.mts tests/lampPhysics.test.mts tests/routes.test.mts tests/docxText.test.mts tests/hearts.test.mts tests/closedSite.test.mts",
     "lint": "eslint ."
   },
   "dependencies": {
