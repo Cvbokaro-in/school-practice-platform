@@ -33,6 +33,8 @@ APP = os.path.expanduser("~/apps/boardprep")
 HOME = os.path.expanduser("~/watchdog")  # state.json (Friday reads it), report.log, config.json, pause
 MAX_REPAIRS = 3  # an hour; after that it only reports
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models/"
+NVIDIA = "https://integrate.api.nvidia.com/v1"
+FREELLM = "http://127.0.0.1:31415/v1"  # FreeLLMAPI, when it is installed on this PC
 
 # Everything the AI may ask for. Log lines hold text that visitors typed, so its answer is never run, only looked up here.
 ACTIONS = {
@@ -172,7 +174,10 @@ def choose_ai(ask=input, secret=None):
                 save_ais(ais)
                 print("Removed.")
             return
-    url = ask("Address of the AI service, ending in /v1 (empty = NVIDIA Nemotron): ").strip() or "https://integrate.api.nvidia.com/v1"
+    local = status(FREELLM + "/models") is not None  # anything at all answering, even "key needed"
+    default, name = (FREELLM, "FreeLLMAPI on this PC") if local else (NVIDIA, "NVIDIA Nemotron")
+    print("FreeLLMAPI is running on this PC." if local else "FreeLLMAPI is not running on this PC.")
+    url = ask(f"Address of the AI service, ending in /v1 (empty = {name}): ").strip() or default
     if not re.match(r"https://|http://(127\.0\.0\.1|localhost)[:/]", url):  # the key is never sent in the clear
         print("The address must start with https:// (http:// only for a service on this PC).")
         return
@@ -471,8 +476,20 @@ def check():
     with contextlib.redirect_stdout(io.StringIO()):
         choose_ai(lambda _: "1", lambda _: "")
     assert [ai["model"] for ai in own_ais()] == ["b"], "remove one, keep the rest"
+    real_models, asked = models, []
+    for running, expected in ((401, FREELLM), (None, NVIDIA)):
+        status_was, globals()["status"] = status, lambda url: running
+        globals()["models"] = lambda url, key: asked.append(url) or []
+        os.remove(os.path.join(HOME, "ai.json")) if os.path.exists(os.path.join(HOME, "ai.json")) else None
+        answers_in = iter(["", ""])
+        with contextlib.redirect_stdout(io.StringIO()):
+            choose_ai(lambda _: next(answers_in), lambda _: "k")
+        assert asked[-1] == expected, asked
+        globals()["status"] = status_was
+    save("ai.json", {"list": []})
+    globals()["models"] = real_models
     chat, run, gemini = real_chat, real_run, real_gemini
-    os.remove(os.path.join(HOME, "ai.json"))
+    os.remove(os.path.join(HOME, "ai.json"))  # left by the last choose_ai above
     broken, ran = set(), []
 
     def fake(*cmd):
