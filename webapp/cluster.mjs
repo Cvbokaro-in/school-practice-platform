@@ -4,6 +4,7 @@
 import cluster from "node:cluster";
 import http from "node:http";
 import { performance } from "node:perf_hooks";
+import { closed } from "./closed.mjs";
 
 const BASE = Number(process.env.BOARDPREP_BASE_WORKERS || 3);
 const MAX = Number(process.env.BOARDPREP_MAX_WORKERS || 4);
@@ -65,7 +66,7 @@ if (cluster.isPrimary) {
   const app = next({ dev: false, hostname, port });
   await app.prepare();
   const handle = app.getRequestHandler();
-  http.createServer((req, res) => handle(req, res)).listen(port, hostname);
+  http.createServer((req, res) => closed(req, res) || handle(req, res)).listen(port, hostname);
 
   let last = performance.eventLoopUtilization();
   setInterval(() => {

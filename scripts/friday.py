@@ -38,6 +38,7 @@ ANSI = re.compile(r"\033\[[0-9;]*m")
 SITE, REDIS = "boardprep-server-1", "boardprep-redis-1"
 APP = os.path.expanduser("~/apps/boardprep")
 PUBLIC = "https://boardprep.dpdns.org"
+CLOSED_FILE = "/app/webapp/.data/closed"  # inside the website's container; while it is there, webapp/closed.mjs turns visitors away
 
 ROBOT = ["     o     ", "  ___|___  ", " |[=] [=]| ", " |  ___  | ", " |_______| "]
 NAME = [
@@ -438,6 +439,48 @@ def restart_site():
         show("docker", "restart", SITE)
 
 
+def update_pc():
+    """Install the waiting updates. sudo asks the admin password itself; Friday never sees it."""
+    if show("sudo", "apt-get", "update") != 0:
+        print(f"{R}Could not ask for updates. Nothing was installed.{X}")
+        return
+    show("apt", "list", "--upgradable")
+    if not confirm("INSTALL these updates on the school PC? The website can go down for a few minutes. The PC is not restarted."):
+        return
+    print("Installing. This can take several minutes, and carries on even if your connection drops.")
+    # a systemd job of its own: a dropped SSH connection closes Friday, which would otherwise stop apt half way
+    # "upgrade" never adds packages, so a new Linux kernel waits until someone installs it by hand
+    done = show("sudo", "systemd-run", "--unit=friday-update", "--collect", "--wait", "--quiet", "--setenv=DEBIAN_FRONTEND=noninteractive",
+                "apt-get", "upgrade", "-y", "-o", "Dpkg::Options::=--force-confold")  # keep our own settings files
+    show("sudo", "journalctl", "-u", "friday-update", "-n", "15", "-o", "cat", "--no-pager")
+    print(f"{G}Updates installed.{X}" if done == 0 else f"{R}The update did not finish. Read the lines above.{X}")
+
+
+def site_closed():
+    """True when visitors get the closed page, False when the site is open, None when this website cannot be asked or cannot close."""
+    # closed.mjs is missing in a version from before this button (an undone update): the file alone would close nothing
+    out = sh("docker", "exec", SITE, "sh", "-c", f"test -f /app/webapp/closed.mjs || exit; test -f {CLOSED_FILE} && echo closed || echo open")
+    return {"closed": True, "open": False}.get(out)
+
+
+def close_or_open():
+    was = site_closed()
+    if was is None:
+        print(f"{R}The running website cannot be closed or opened from here. Nothing was changed.{X}")
+        return
+    question = ("The website is CLOSED. Open it to visitors again?" if was else
+                "CLOSE the website? Everyone on the internet, admins too, sees a closed page until you open it here.")
+    if not confirm(question):
+        return
+    change = ["rm", "-f", CLOSED_FILE] if was else ["sh", "-c", f"mkdir -p {os.path.dirname(CLOSED_FILE)} && touch {CLOSED_FILE}"]
+    show("docker", "exec", SITE, *change)
+    now = site_closed()
+    if now is None or now == was:
+        print(f"{R}That did not work. Check the website before you rely on it.{X}")
+    else:
+        print(f"{Y}The website is now closed to visitors.{X}" if now else f"{G}The website is open again.{X}")
+
+
 def site_logs():
     # Not followed: a running log would swallow Shift+W. The live one is the top-right side.
     show("docker", "logs", "--tail", "40", SITE)
@@ -722,7 +765,7 @@ MEANINGS = [
         ("Uptime", "how long the PC has been on")]),
     ("TODAY AND GRAPHS", [
         ("Visits", "times someone came to the website today"),
-        ("Updates", "updates for the PC that wait to be installed. They need the admin password"),
+        ("Updates", "updates for the PC that wait to be installed, named further down. Button 18 installs them and asks the admin password"),
         ("Web RAM", "memory the website program uses"),
         ("Internet", "time to reach the internet and back. Under 100 ms is good"),
         ("Busy now", "the two programs using the most processor time, 100% = one whole core (only in a taller window)"),
@@ -769,14 +812,17 @@ MENU = [
     ("Restart the school PC", restart_pc),
     ("Shut down the school PC", shut_down_pc),
     ("What every number on the screen means", explain),
+    ("Close or open the website to visitors", close_or_open),
+    ("Install the PC's waiting updates", update_pc),
 ]
 
 
 # The same commands as small buttons, in the same order. The ones in ASKS change something and ask for a "yes" first.
 BUTTONS = ["Full status", "What is new", "Update website", "Undo update", "Restart website", "Website log",
            "Cache details", "Empty cache", "Speed & errors", "Addresses", "Load per part", "Busy programs",
-           "Start stopped", "Restart PC", "Shut down PC", "What it means"]
-ASKS = {3, 4, 5, 8, 13, 14, 15}
+           "Start stopped", "Restart PC", "Shut down PC", "What it means",
+           "Close / open", "Update PC"]
+ASKS = {3, 4, 5, 8, 13, 14, 15, 17, 18}
 
 
 PANE = 46  # width of the pinned left-hand column
@@ -876,7 +922,7 @@ def facts():
     storage = shutil.disk_usage("/")
     return {
         "ms": response_ms(), "outside": slowly(outside_ok), "database": slowly(database_ok),
-        "redis": redis_info() if found else None,
+        "redis": redis_info() if found else None, "closed": site_closed(),
         "parts": (sum(c[1] == "running" and "unhealthy" not in c[2] for c in mine), len(mine)) if mine else None,
         "signed_in": role_counts(SIGNED_IN), "active": role_counts(ACTIVE),
         "cpu": cpu_and_network()[0], "ram": memory()[0], "disk": round(100 * storage.used / storage.total), "temp": temperature(),
@@ -913,6 +959,7 @@ def advice(f):
         (down, True, "The website is not answering. Press 13 to start stopped parts. If it stays down, press 5."),
         (f["database"] is False, True, "The website cannot reach its data. Press 13. If that does not help, call the person who looks after this PC."),
         (f["outside"] is False and not down, True, "The website runs, but people outside cannot open it. Check the internet cable and the router."),
+        (f.get("closed"), False, "The website is closed to visitors. Press 17 to open it again."),
         (f.get("hardware", {}).get("disk_ok") is False, True, "The hard disk says it is failing. Copy the data to another disk and replace it."),
         (f["parts"] and f["parts"][0] < f["parts"][1], False, "A part of the system has stopped or is unwell. Press 13 to start it."),
         (f["redis"] == {}, False, "Redis, the fast memory, is off. The website works, but slower. Press 13."),
@@ -957,7 +1004,7 @@ def card(f, size=CARD):
         lines.append(f"  and {len(problems) - 2} more: see below")
     parts = "{} of {} running".format(*f["parts"] or (0, 0))
     lines += ["", light("Website", ms is not None, "" if ms is None else "working, fast" if ms < 500 else "working" if ms < 1500 else "working, slow", "not answering"),
-              light("From outside", f["outside"], "people can open it", "cannot be opened"),
+              f"{Y}● {'From outside':<13}closed to visitors{X}" if f.get("closed") else light("From outside", f["outside"], "people can open it", "cannot be opened"),
               light("Database", f["database"], "working", "not reachable"),
               light("All parts", None if not f["parts"] else f["parts"][0] == f["parts"][1], parts, parts),
               light("Redis", None if f["redis"] is None else bool(redis), "working", "off")]
@@ -1133,6 +1180,11 @@ def note_internet():
         _now["reply"] = None
 
 
+def waiting_updates(text):
+    """[(package, new version)] from `apt list --upgradable`."""
+    return re.findall(r"(?m)^([^/\s]+)/\S+ (\S+) .*upgradable", text)
+
+
 def note_today():
     """Slow questions, asked twice a minute."""
     day = "(now() at time zone 'Asia/Kolkata')::date"
@@ -1140,8 +1192,9 @@ def note_today():
     out = sh("docker", "exec", database_name(), "psql", "-U", "postgres", "-tAc", f"select {visits}").strip()
     _now["today"] = out or None
     _now["memory"] = sh("docker", "stats", "--no-stream", "--format", "{{.MemUsage}}", SITE).split(" /")[0]
-    waiting = re.search(r"(\d+) updates? can be", read("/var/lib/update-notifier/updates-available"))
-    _now["updates"] = waiting[1] if waiting else "0"
+    listed = sh("apt", "list", "--upgradable")  # reading the list needs no password; installing does
+    _now["packages"] = waiting_updates(listed)
+    _now["updates"] = str(len(_now["packages"])) if listed else None  # apt always prints a heading: nothing at all = it failed
 
 
 def trends(size, rows):
@@ -1149,7 +1202,7 @@ def trends(size, rows):
     if size < 40:
         return [""] * rows
     known, today = _now.get, _now.get("today") or "?"
-    reply, slowest, waiting = known("reply"), known("slowest"), known("updates", "?")
+    reply, slowest, waiting = known("reply"), known("slowest"), known("updates") or "?"
     facts = [("Visits", today), ("Updates", waiting),
              ("Web RAM", (known("memory") or "?").replace("iB", "")), ("Internet", "?" if reply is None else f"{reply} ms")]
     lines = [f"{B}{C}{name:<9}{X}{Y if name == 'Updates' and value not in ('0', '?') else ''}{value:<8}{X}" for name, value in facts]
@@ -1157,6 +1210,12 @@ def trends(size, rows):
         lines.append(f"{B}{C}Busy now{X} " + (", ".join(f"{name[:12]} {share:.0f}%" for name, share in known("busiest", [])) or "?"))
     if len(lines) < rows:
         lines.append(f"{B}{C}Slowest{X}  " + (f"{slowest[1]} {slowest[0]} ms" if slowest else "no page asked for in this minute"))
+    packages, room = known("packages") or [], rows - len(lines) - 2  # a blank line and the heading
+    if packages and room > 0:
+        shown = packages if len(packages) <= room else packages[:room - 1]
+        lines += ["", f"{B}{C}Waiting updates{X}", *(fit(f"  {name}  {version}", size).rstrip() for name, version in shown)]
+        if len(shown) < len(packages):
+            lines.append(f"  and {len(packages) - len(shown)} more")
     return (lines + [""] * rows)[:rows]
 
 
@@ -1360,6 +1419,14 @@ def check_panel():
     assert all(len(name) <= 16 for _, names in MEANINGS for name, _ in names)
     for rows in (6, 9, 15, 24):  # before anything is measured
         assert len(trends(TRENDS, rows)) == rows and all(width(line) <= TRENDS for line in trends(TRENDS, rows))
+    listed = waiting_updates("Listing...\nlibssl3t64/noble-security 3.0.13-2 amd64 [upgradable from: 3.0.13-1]\nvim/noble-updates 2:9.1 amd64 [upgradable from: 2:9.0]\n")
+    assert listed == [("libssl3t64", "3.0.13-2"), ("vim", "2:9.1")] and waiting_updates("Listing...\n") == []
+    _now["packages"] = listed * 10
+    for rows in (9, 12, 40):
+        box = [ANSI.sub("", line) for line in trends(TRENDS, rows)]
+        assert len(box) == rows and all(len(line) <= TRENDS for line in box) and ("libssl3t64" in "".join(box)) == (rows > 9), box
+    assert "more" in "".join(trends(TRENDS, 12))
+    del _now["packages"]
     good = {"ms": 40, "outside": True, "database": True, "redis": {"db0": "keys=4,expires=1", "keyspace_hits": "3", "keyspace_misses": "1"}, "parts": (3, 3), "signed_in": [("student", 2)],
             "active": [], "cpu": 5, "ram": 20, "disk": 30, "temp": 45, "ram_gb": "13.9/15.0 GB", "disk_gb": "873/913 GB"}
     nothing = {**dict.fromkeys(good), "disk": 99}
@@ -1371,6 +1438,8 @@ def check_panel():
         assert "Something is wrong" in text["broken"] and "Press 13" in text["broken"] and not re.search("(?i)backup", "".join(text.values()))
         assert all(len(line) <= size for t in text.values() for line in t.splitlines()), "a card line is too wide"
         assert all(len(rtx(t / 3, size)) == round(size * 0.215) and all(width(row) == size for row in rtx(t / 3, size)) for t in range(32)), "RTX size"
+    shut = "\n".join(ANSI.sub("", line) for line in card({**good, "closed": True}, NARROW))
+    assert "closed to visitors" in shut and "Press 17" in shut and "people can open" not in shut
     import tempfile
     global HARDWARE
     real, folder = HARDWARE, tempfile.mkdtemp()
@@ -1391,7 +1460,7 @@ def check_panel():
     assert "suddenly" in stop_cause("kernel: [UFW BLOCK] IN=eno2") and stop_cause("Power key pressed short.\nJournal stopped") == "power button pressed"
     assert stop_cause("The system will reboot now!\nJournal stopped") == "restart command" and stop_cause("The system will power off now!") == "shut down command"
     assert stop_cause("Dec 30 pc sudo[9]: ravi : TTY=pts/1 ; COMMAND=/usr/sbin/shutdown -r now\nThe system will reboot now!") == "restart command by ravi"
-    assert len(BUTTONS) == len(MENU) and len(grid(0, 81)) == 4 and all(width(row) <= 81 for row in grid(5, 81))
+    assert len(BUTTONS) == len(MENU) and len(grid(0, 81)) == 5 and all(width(row) <= 81 for row in grid(5, 81))
     assert move("2", *move("1", 0, "")) == (11, "12") and move("9", *move("1", 0, "")) == (8, "9") and move("\033[A", 0, "")[0] == 0
     assert "\x1b" not in log_line('{"time":"2026-12-31T07:38:46Z","level":"warn","msg":"waf","path":"\\u001b]0;x"}').replace(Y, "").replace(X, "")
     assert "ok" in log_line('{"time":"2026-12-31T07:38:46Z","msg":"request","method":"GET","route":"/a","status":200,"ms":5}')
