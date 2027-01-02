@@ -42,7 +42,7 @@ export const PEOPLE: readonly TeamPerson[] = [
     tags: ["Database", "Schema", "SQL"],
     bio: "Designs and maintains BoardPrep's database schemas, queries, and data integrity so user progress, content, and records stay fast and reliable.",
     photo: "/team/vaidik-portrait.webp",
-    portfolio: "/team/vaidik-portfolio.pdf",
+    portfolio: "https://vaidikdevsen.vercel.app",
     x: 40,
     y: 20,
   },
